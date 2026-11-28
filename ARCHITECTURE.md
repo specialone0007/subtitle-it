@@ -480,6 +480,10 @@ Two examples of each kind, with invented cues:
 | `on-screen text` | On-screen text the build added as a cue has no cue that is delivered |
 | `file format` | An output file is malformed, so its cues cannot be read |
 
+Two warnings sit beside these: `left-out cue` and `sound-only cue`. Each
+means the Turkish has text for a cue the build left out, or for one that
+holds only sounds. That text is rejected and never delivered.
+
 **Warnings about reading**
 
 A fast line is a warning, never a hard fail.
