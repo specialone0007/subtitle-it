@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 520" width="1280" height="520" role="img" aria-labelledby="t d">
-<title id="t">What leaves your machine</title><desc id="d">Two rooms. The video, the audio and your credentials file stay on your machine: the audio models run there. Subtitle text and a capped number of still frames go to Claude, inside your own Claude Code session. Your film folder gets one new file, the subtitle. Subtitle searches and model downloads go to their own services, and the table below lists every one.</desc>
+<title id="t">What leaves your machine</title><desc id="d">Two rooms. The video, the audio and your credentials file stay on your machine: the audio models run there. Subtitle text and a capped number of still frames go to Claude, inside your own Claude Code session. Your film folder gets one new file, the subtitle. Subtitle searches and model downloads go to their own services, and the README's Files and privacy section lists every one.</desc>
 <rect width="1280" height="520" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -102,5 +102,5 @@
 <rect x="40" y="374" width="1200" height="58" rx="10" fill="#141418" stroke="#2a2a31"/>
 <text x="72" y="411" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#cfc8b4">Your film folder gets one new file:</text>
 <text x="424" y="411" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="21" fill="#f4efe1">Harbour Lights.srt</text>
-<text x="1208" y="410" text-anchor="end" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#8a8578">Searches and downloads are listed below.</text>
+<text x="1208" y="410" text-anchor="end" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#8a8578">Searches and downloads: see Files and privacy in the README.</text>
 </svg>
