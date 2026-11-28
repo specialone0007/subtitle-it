@@ -25,8 +25,10 @@
   Language work is an agent in `agents/` or a skill in `skills/`.
 - Every script prints a JSON result and saves it with `--result <file>`.
 - Never commit subtitles, video or credentials.
-- Docs: no paragraph over three sentences, thresholds in tables, and each
-  number in one doc only. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
+- Docs: `README.md` is for someone using the plugin, and
+  `ARCHITECTURE.md` says how it works inside. No paragraph over three
+  sentences, and each number in one place only. The full list of rules
+  and thresholds stays in the scripts and `skills/translate/SKILL.md`.
 
 ## Gotchas
 
@@ -39,4 +41,10 @@
 
 ## Docs
 
-- [docs/INDEX.md](docs/INDEX.md) - the map; read it before the folder.
+- [README.md](README.md) - the manual for someone using the plugin:
+  install, translate a film, settings, privacy and the measured numbers.
+- [ARCHITECTURE.md](ARCHITECTURE.md) - how the plugin is built and how a
+  run works, step by step. Read it before changing a script or an agent.
+- [CONTRIBUTING.md](CONTRIBUTING.md) - how to send a change: set up,
+  pull requests, the docs rules and releases.
+- `docs/assets/` holds only the pictures of those pages.

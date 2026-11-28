@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1090" width="1280" height="1090" role="img" aria-labelledby="t d">
-<title id="t">The whole run on one page</title><desc id="d">A map of a run in four acts. Act one, find: start, find the film, get subtitles. Act two, understand: audio hints run beside the bible writer and the second reader; when the audio is done the voice mapper and a second reader for voices run side by side; a script compares the answers and a judge settles any difference. Act three, translate: one translator per chunk at the same time, then a script checks every cue and broken cues go back for up to three fix rounds. Act four, finish: one reviewer per part of about 250 cues reads every line, one listener per part of about 480 cues reads the Turkish alone as a viewer would, then the file is delivered next to the video. Blue is a script, green a local model, red is Claude.</desc>
+<title id="t">The whole run in one picture</title><desc id="d">A map of a run in four acts. Act one, find: start, find the film, get subtitles. Act two, understand: audio hints run beside the bible writer and the second reader; when the audio is done the voice mapper and a second reader for voices run side by side; a script compares the answers and a judge settles any difference. Act three, translate: one translator per chunk at the same time, then a script checks every cue and broken cues go back for up to three fix rounds. Act four, finish: one reviewer per part of about 250 cues reads every line, one listener per part of about 480 cues reads the Turkish alone as a viewer would, then the file is delivered next to the video. Blue is a script, green a local model, red is Claude.</desc>
 <rect width="1280" height="1090" fill="#0b0b0d"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -185,5 +185,5 @@
 <text x="442" y="1023" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#cfc8b4">A local model, on your machine</text>
 <rect x="700" y="1011" width="14" height="14" rx="3" fill="#d9534f"/>
 <text x="722" y="1023" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#cfc8b4">Claude</text>
-<text x="1240" y="1023" text-anchor="end" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#8a8578">The numbers are the steps in ARCHITECTURE.md</text>
+<text x="1240" y="1023" text-anchor="end" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#8a8578">The numbers are the step numbers on this page</text>
 </svg>

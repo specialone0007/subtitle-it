@@ -57,5 +57,5 @@ token with it. The token in `credentials.json` is never used for it.
 
 Subtitle text and a capped number of still frames go to Claude as part
 of your Claude Code session. The video and the audio never leave.
-[Files and privacy](docs/reference/PRIVACY.md) lists everything that is
+[Files and privacy](README.md#files-and-privacy) lists everything that is
 sent, to whom, and when.
