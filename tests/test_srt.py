@@ -366,3 +366,13 @@ def test_delivered_paths_lists_earlier_names_then_the_last(tmp_path: Path):
     assert srt.delivered_paths({"delivered_to": old}) == [old]
     assert srt.delivered_paths({}) == []
     assert srt.path_key(tmp_path / "a" / ".." / "Film.srt") == srt.path_key(new)
+
+
+def test_chained_share_counts_cues_that_start_as_the_one_before_ends():
+    def cue(n: int, start: int, end: int) -> srt.Cue:
+        return srt.Cue(n, start, end, "", ["x"])
+
+    chained = [cue(1, 0, 2000), cue(2, 2002, 4000), cue(3, 4000, 5000), cue(4, 9000, 9500)]
+    assert srt.chained_share(chained) == 0.667
+    assert srt.chained_share([cue(1, 0, 1000), cue(2, 3000, 4000)]) == 0.0
+    assert srt.chained_share([cue(1, 0, 1000)]) == 0.0
