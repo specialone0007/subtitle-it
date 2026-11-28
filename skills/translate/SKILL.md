@@ -97,7 +97,7 @@ Arguments: $ARGUMENTS
 
 ## 0. Start
 
-1. Check the tools: `uv --version` and `ffprobe -version`. If one is missing, point the user to the README's Quick start section and stop.
+1. Check the tools: `uv --version` and `ffprobe -version`. If one is missing, point the user to the README's Install section and stop.
 2. Run `settings.py folder`, joined to item 1's commands with `&&`. CONFIG is its `folder`. When `moved_from` is set, the settings folder from before the plugin was renamed was moved into place: say so in one line. When `error` is set, say it in one line and go on.
 3. If `CONFIG/preferences.md` does not exist, copy `${CLAUDE_SKILL_DIR}/preferences-template.md` there and tell the user in one line.
 4. Read `CONFIG/preferences.md`.

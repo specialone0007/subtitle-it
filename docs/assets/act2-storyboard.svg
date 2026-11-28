@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="t d">
-<title id="t">Act 2 in four frames</title><desc id="d">Four film frames, one for each part of act 2. Step 3, speaker hints: a local model hears which voice speaks each line, such as voice 1 for the line You're late, Joe. It is optional and runs on your machine. Step 4, film bible: one agent reads the film once and writes the shared decisions, such as Mara says sen to Joe, Joe says siz to the Captain, and the watch is nöbet. Step 5, a second reader answers the same questions without seeing the bible. Step 5, a judge reads the cited cues where the two differ, and decides.</desc>
+<title id="t">Act 2 in four frames</title><desc id="d">Four film frames, one for each part of act 2. Step 3, audio hints: a local model hears which voice speaks each line, such as voice 1 for the line You're late, Joe. It is optional and runs on your machine. Step 4, film bible: one agent reads the film once and writes the shared decisions, such as Mara says sen to Joe, Joe says siz to the Captain, and the watch is nöbet. Step 5, a second reader answers the same questions without seeing the bible. Step 5, a judge reads the cited cues where the two differ, and decides.</desc>
 <rect width="1280" height="440" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -71,7 +71,7 @@
 <text x="182.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">You're late, Joe.</text>
 <rect x="40" y="100" width="285" height="6" rx="3" fill="#3fb27f"/>
 <text x="42" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#3fb27f">STEP 3 · LOCAL MODEL</text>
-<text x="42" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Speaker hints</text>
+<text x="42" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Audio hints</text>
 <text x="42" y="358" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Which voice speaks each line.</text>
 <text x="42" y="381" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Optional, on your machine.</text>
 <rect x="345" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>

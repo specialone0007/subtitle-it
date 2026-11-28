@@ -1,6 +1,8 @@
 # Contributing
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome. This page says how to send a
+change. [ARCHITECTURE.md](ARCHITECTURE.md) says how the plugin works
+inside, and is worth reading before you change a script or an agent.
 
 ## Reporting a bug
 
@@ -28,19 +30,7 @@ uv run --group dev ruff format --check .
 CI runs the same three commands on Linux, macOS and Windows, with ffmpeg
 installed. To try a change in Claude Code, start a session from the
 repository folder with `claude --plugin-dir .`.
-
-## How the work is split
-
-![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as nine kinds of agent](docs/assets/cast.svg)
-
-| Kind of work | Where it lives |
-| --- | --- |
-| Exact work: parsing, timing, pairing, checks, delivery | `scripts/`, with tests in `tests/` |
-| Language work in the conversation | The two skills in `skills/`: `translate` and `learn` |
-| Language work in subagents | The agent types in `agents/` |
-
-Each script prints a JSON result and, with `--result <file>`, saves it.
-[How a run works](docs/reference/ARCHITECTURE.md) walks through a run.
+[AGENTS.md](AGENTS.md) is the short brief for coding agents.
 
 ## Never name a film
 
@@ -67,12 +57,21 @@ fails on a title followed by its year in brackets.
 
 ## Writing docs
 
-- No paragraph over three sentences.
-- Thresholds and options go in a table, not in a sentence.
-- Each fact has one home. Other pages link to it. Measured figures live
-  in [Numbers](docs/reference/NUMBERS.md).
-- A new page gets a line in [docs/INDEX.md](docs/INDEX.md).
-- Every page opens with what it owns and who should read it.
+- Three pages, one reader each. `README.md` is for someone using the
+  plugin, this page for someone sending a change, and
+  [ARCHITECTURE.md](ARCHITECTURE.md) for how the plugin works inside.
+- Do not add doc pages under `docs/`. That folder holds only the
+  pictures.
+- A doc says what a step does and why. The full list of rules and
+  thresholds lives in the scripts and in `skills/translate/SKILL.md`.
+- A measurement that explains a choice stays beside that choice. The
+  measured run figures live in [Numbers](README.md#numbers).
+- Each fact has one home. Other sections link to it.
+- No paragraph over three sentences. Options go in a table, not in a
+  sentence.
+- A heading is for something a reader would jump to. A smaller part gets
+  a bold lead, not a heading.
+- Headings are unique on a page, so every link lands in one place.
 
 ## Releases
 
