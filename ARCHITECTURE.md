@@ -561,6 +561,7 @@ A fast line is a warning, never a hard fail.
 | `stray italics` | The Turkish keeps italics on a single word beside plain ones |
 | `infinitive command` | A one-line cue is a bare infinitive, such as "Durmak." |
 | `caps` | A line writes "TAMAM" or "HAYIR" in capitals |
+| `bare name` | On-screen text opens with a name in capitals and no colon, then ordinary text: "MARA Limanda buluşalım." A recap prints who speaks that way, and the pack writes it "Mara: Limanda buluşalım." |
 
 **Warnings about spelling**
 
