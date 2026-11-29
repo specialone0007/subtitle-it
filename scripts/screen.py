@@ -459,8 +459,9 @@ def _write_json(path: Path, data) -> None:
 
 
 def _clear_reading(work: Path) -> None:
-    """An earlier `frames` run's frames, batches and readings: never read
-    into this one. ends.json stays."""
+    """Delete an earlier `frames` run's frames, batches and readings. Call
+    `_earlier_readings` first: the readings it takes are all of them this
+    run keeps. ends.json stays."""
     shutil.rmtree(work / FRAMES_DIR, ignore_errors=True)
     screen = work / "screen"
     if screen.exists():

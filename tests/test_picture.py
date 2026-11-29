@@ -885,8 +885,11 @@ def test_a_frame_saved_again_unchanged_keeps_its_reading_and_only_the_others_are
         assert (item["text"], item["kind"], item["wants_read"]) == (old["text"], old["kind"], old["wants_read"])
         assert item["shows_entry"] == sorted(old["shows_entry"] or [])
     batched = {f["file"] for p in (w / "screen").glob("batch_*.json") for f in _json(p)["frames"]}
-    tail = {f["file"] for f in frames if f["why"] == "tail" and not f.get("dark") and not f.get("same_as")}
-    assert tail <= batched and again["sent"] + again["kept"] >= first["sent"] - len(kept)
+    to_read = {f["file"] for f in frames if not f.get("dark") and not f.get("same_as")}
+    tail = {n for n in to_read if by_name[n]["why"] == "tail"}
+    # Each frame a reader gets is either read again or kept, never both.
+    assert tail <= batched and batched | kept == to_read and not batched & kept
+    assert again["sent"] == len(batched) < first["sent"]
     _readers(w)
     got = screen.collect(w)
     assert got["missing"] == [] and got["read"] == len(frames)
