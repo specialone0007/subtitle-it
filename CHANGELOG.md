@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.14.2 (2026-11-29)
+
+A run with line timing no longer reads the film's frames twice. The run
+used the few minutes it waits for the film's words to read the frames,
+and the step that corrects the line times then deleted them, so they
+were all read again. On one test film that cost about 110,000 tokens and
+3 minutes in each of two runs. The frames are now read while the run
+waits, and kept whenever the corrected times ask for the same frames.
+
+- The picture step saves the frames and starts the readers right after
+  the first `build`, and the timing file is checked against the speech
+  while they read. Before, the skill put the check first.
+- When the check changes the times, a `build` with the new
+  `--keep-screen` takes them and `screen.py frames` runs again. It keeps
+  the frames and what the readers wrote when it would save the very same
+  frames (`unchanged`), and saves new ones otherwise.
+- On that film the frames picked before and after line timing were the
+  same 155 frames.
+- A shift of the whole file, or line timing that moves the film's first
+  or last spoken line, asks for other frames: they are read again, as
+  before this release.
+
 ## 0.14.1 (2026-11-29)
 
 A line the film says twice on purpose now reads the same both times.

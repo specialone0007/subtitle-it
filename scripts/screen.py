@@ -46,6 +46,14 @@ and one batch file of 20 frames at a time, W/screen/batch_NN.json, with
 the file the reader writes its lines to; `readers` gives each reader's
 batches, one reader per 40 frames.
 
+A run saves the frames before it knows the film's new times (a shift of
+the whole file, or line timing), builds again with `--keep-screen` once
+it does, and runs `frames` again. When the frames it would save are the
+ones already there (the same video and picks, each frame near the same
+entries, every file in place), it saves nothing, keeps the batches and
+what the readers wrote, and returns `unchanged: true`. Otherwise it
+starts over, and the readers read the new frames.
+
 Every frame is saved and listed, but not every one goes to a reader. A
 frame with no pixel brighter than grey 20 of 255 (DARK_LEVEL) is `dark`:
 stricter than `ends`, which lets 2% of the picture be lit, so a faint
@@ -454,12 +462,61 @@ def _clear_reading(work: Path) -> None:
     (work / READINGS_FILE).unlink(missing_ok=True)
 
 
+def _already_saved(work: Path, video: Path, plan: dict, entries: list[dict]) -> dict | None:
+    """The frames.json an earlier `frames` run left in this work folder,
+    when this run would save the very same frames: the same video and
+    picks, each frame near the same entries, and every file in place."""
+    try:
+        old = json.loads((work / prepare.FRAMES_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if old.get("video") != str(video) or old.get("picks") != [list(p) for p in plan["picks"]]:
+        return None
+    # What this run would list for each frame: the frame read for a held
+    # picture also lists the entries near the frames marked `same_as` it.
+    now = [{"file": f["file"], "entries": near(entries, f["ms"])} for f in old["frames"]]
+    at = {f["file"]: k for k, f in enumerate(now)}
+    mark_reads(now, [DARK if f.get("dark") else at.get(f.get("same_as")) for f in old["frames"]])
+    if any(n["entries"] != f["entries"] or not Path(f["path"]).exists() for n, f in zip(now, old["frames"])):
+        return None
+    return old
+
+
+def _mark_unsure(entries_path: Path, entries: list[dict], unsure: set[str]) -> None:
+    """Unsure, not left out, until `build --screen` decides."""
+    for e in entries:
+        if e["id"] in unsure:
+            e["state"] = "unsure"
+            e.pop("reason", None)
+    if unsure:
+        _write_json(entries_path, entries)
+
+
+def _frames_result(work: Path, data: dict, began: float) -> dict:
+    listed = data["frames"]
+    return {
+        "frames_file": str(work / prepare.FRAMES_FILE),
+        "frames": len(listed),
+        "sent": sum(r["frames"] for r in data["readers"]),
+        "dark": sum(1 for f in listed if f.get("dark")),
+        "repeats": sum(1 for f in listed if f.get("same_as")),
+        "head": sum(1 for f in listed if f["why"] == "head"),
+        "tail": sum(1 for f in listed if f["why"] == "tail"),
+        "unsure": len(set(data["unsure"])),
+        "readers": data["readers"],
+        "hdr": data["hdr"],
+        "tone_mapped": data["tone_mapped"],
+        "notes": data["notes"],
+        "seconds": round(time.monotonic() - began, 1),
+    }
+
+
 def frames(work: Path, video: Path) -> dict:
     """Write the frames, frames.json and the batch files (see the module
-    docstring), and mark the unsure entries in on_screen.json. Never
-    raises for ffmpeg: a failure is returned in `error`, with no
-    frames.json and on_screen.json as it was."""
-    _clear_reading(work)
+    docstring), and mark the unsure entries in on_screen.json. Frames an
+    earlier run saved for the same picks stay, with what the readers
+    wrote (`unchanged`). Never raises for ffmpeg: a failure is returned in
+    `error`, with no frames.json and on_screen.json as it was."""
     rows = json.loads((work / "cues.json").read_text(encoding="utf-8"))
     entries_path = work / prepare.ON_SCREEN_FILE
     entries = json.loads(entries_path.read_text(encoding="utf-8")) if entries_path.exists() else []
@@ -467,12 +524,24 @@ def frames(work: Path, video: Path) -> dict:
     others = info.get("other_languages") or []
     exe = shutil.which("ffmpeg")
     if not exe:
+        _clear_reading(work)
         return {"frames": None, "error": "ffmpeg not found on PATH"}
     began = time.monotonic()
     duration, hdr = _probe(exe, video)
     plan = plan_frames(rows, entries, others, duration)
     if "error" in plan:
+        _clear_reading(work)
         return {"frames": None, "error": plan["error"]}
+    old = _already_saved(work, video, plan, entries)
+    if old is not None:
+        # The windows and the unsure entries are this build's; the frames,
+        # the batches and the readers' lines are as they were.
+        keys = ("head", "tail", "first_spoken_ms", "story_end_ms", "unsure")
+        data = {**old, **{k: plan[k] for k in keys}, "other_languages": others}
+        _mark_unsure(entries_path, entries, set(plan["unsure"]))
+        _write_json(work / prepare.FRAMES_FILE, data)
+        return {**_frames_result(work, data, began), "unchanged": True}
+    _clear_reading(work)
     notes = list(plan["notes"])
     vf = SCALE
     tone_mapped = None
@@ -566,33 +635,13 @@ def frames(work: Path, video: Path) -> dict:
         "tone_mapped": tone_mapped,
         "notes": notes,
         "readers": readers,
+        # What was asked for, so a later run can tell the same frames.
+        "picks": plan["picks"],
         "frames": listed,
     }
-    # Unsure, not left out, until `build --screen` decides.
-    unsure = set(plan["unsure"])
-    for e in entries:
-        if e["id"] in unsure:
-            e["state"] = "unsure"
-            e.pop("reason", None)
-    if unsure:
-        _write_json(entries_path, entries)
+    _mark_unsure(entries_path, entries, set(plan["unsure"]))
     _write_json(work / prepare.FRAMES_FILE, data)
-    took = round(time.monotonic() - began, 1)
-    return {
-        "frames_file": str(work / prepare.FRAMES_FILE),
-        "frames": len(listed),
-        "sent": len(sent),
-        "dark": sum(1 for f in listed if f.get("dark")),
-        "repeats": sum(1 for f in listed if f.get("same_as")),
-        "head": sum(1 for f in listed if f["why"] == "head"),
-        "tail": sum(1 for f in listed if f["why"] == "tail"),
-        "unsure": len(unsure),
-        "readers": readers,
-        "hdr": hdr,
-        "tone_mapped": tone_mapped,
-        "notes": notes,
-        "seconds": took,
-    }
+    return {**_frames_result(work, data, began), "unchanged": False}
 
 
 # --- collecting the readers' lines ------------------------------------------

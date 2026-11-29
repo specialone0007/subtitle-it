@@ -409,7 +409,7 @@ frames, the words heard in the film and the report.
 | What | Goes to | When |
 | --- | --- | --- |
 | Subtitle text | Claude, in your session | Every run |
-| Still frames from the video | Claude, in your session | A video input: 300 frames at most, each 960x540 at most |
+| Still frames from the video | Claude, in your session | A video input: 300 frames at most, each 960x540 at most, and as many again when the timing check changes the times |
 | Your OpenSubtitles username and password | OpenSubtitles | When the plugin logs in |
 | The video's hash (a fingerprint of the file, not the film itself), the title or IMDb id, the year, the languages wanted | OpenSubtitles | Each search |
 | The film's title and year | Web search | Once when they are unknown, and when the bible writer and second reader look up the cast and plot |
