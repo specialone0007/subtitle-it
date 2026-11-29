@@ -839,15 +839,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     bible_lines = bible.same_word_lines(work)
     same = bible.same_word_groups(work)
     worded = bible_worded(bible_lines, drafted, rows)
-    by_place = bible_line_drift(bible_lines, drafted, rows)
-    # The cues the bible's Turkish holds that the check below tells to change.
-    moving = {n for x in by_place for n in x["cues"]} & worded
     for n, ref in repeat_drift(drafted, rows, order):
         # The bible gives this line's Turkish, and the check below holds
         # the cue to it: told to copy the cue most others match as well,
-        # two cues could swap wordings and still differ. So could a cue
-        # the bible does not list, told to copy one that is told to change.
-        if n in worded or ref in moving:
+        # two cues could swap wordings and still differ.
+        if n in worded:
             continue
         wording = " / ".join(drafted[ref])
         if any(n in g and ref in g for g in same):
@@ -864,13 +860,10 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     # says the same words it is a `bible repeat`; where they differ (one
     # character turns the other's line round) a `bible echo`, which the
     # reviewer weighs.
-    # A place with a cue the check above already named is told once. Nor
-    # is a place told to match one that the check above told to change:
-    # it counts every cue with these source words and this one only the
-    # bible's places, so the two could send a pair to each other's wording.
+    # A place with a cue the check above already named is told once.
     told = {x["cue"] for x in warn if x["check"] in REPEAT_CHECKS}
-    for x in by_place:
-        if told & {*x["cues"], *(x["at"] or [])}:
+    for x in bible_line_drift(bible_lines, drafted, rows):
+        if told & set(x["cues"]):
             continue
         ref = x["at"][0] if x["at"] else None
         where_ = "in the bible" if ref is None else f"at {_cue_span(x['at'])}"
@@ -1269,7 +1262,9 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     length now, or the translator's first draft's length, whichever is
     largest, so a line a review shortened into stiff Turkish can always go
     back. `group` names the cues that hold one source sentence, `echo` the
-    cues that say the same source line elsewhere in the film.
+    cues that say the same source line elsewhere in the film and the
+    other places of a line the bible says comes back (`bible_places`),
+    whose source may differ by a word.
 
     In a polish run, `human` is `yes` on a cue that still says the human
     file's line (`_human_cues`): the listener leaves it, and `listengate`

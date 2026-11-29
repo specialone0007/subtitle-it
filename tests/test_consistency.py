@@ -708,37 +708,6 @@ def test_the_bibles_turkish_and_not_the_first_cue_is_the_wording_to_match(tmp_pa
     assert sorted(got) == [3] and got[3]["ref"] == 1
 
 
-def test_two_cues_of_a_bible_line_are_never_told_to_copy_each_other(tmp_path: Path):
-    # A third cue outside the bible's entry says the line too. `repeat
-    # drift` counts it and tells cue 1 to match cue 3; the bible's two
-    # places alone would tie, and send cue 3 to cue 1's wording.
-    tr = ["Tutuklusun.", "Sakin olun.", "Tutuklusunuz.", "Sakin olun.", "Tutuklusunuz."]
-    w = make_work(tmp_path, [*ARREST_ENGLISH, "Calm down.", "You're under arrest."], tr)
-    (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3)\n', encoding="utf-8")
-    got = repeated(w)
-    assert sorted(got) == [1] and got[1]["check"] == "bible repeat" and got[1]["ref"] == 3
-    assert warned(w, "repeat drift") == {}
-    assemble.run_checks(w)
-    rows = part_rows(w)
-    assert "repeat match: keep this wording" in rows[3] and "repeat match" not in rows[1]
-
-
-def test_no_cue_is_told_to_copy_one_the_bibles_turkish_tells_to_change(tmp_path: Path):
-    # Cue 5 says the line too, in the bible's words, and the bible's
-    # entry misses it. Cues 1 and 3 outnumber it, so `repeat drift` would
-    # send it to the wording they are told to leave.
-    tr = ["Tutuklusun.", "Sakin olun.", "Tutuklusun.", "Sakin olun.", "Tutuklusunuz."]
-    w = make_work(tmp_path, [*ARREST_ENGLISH, "Calm down.", "You're under arrest."], tr)
-    (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3) → "Tutuklusunuz"\n', encoding="utf-8")
-    got = repeated(w)
-    assert sorted(got) == [1, 3] and not any("ref" in x for x in got.values())
-    assert warned(w, "repeat drift") == {}
-    assert "repeat match" not in part_rows(w)[1]
-    # Once the bible's places say its words, a cue it misses is told to copy them.
-    (w / "out" / "fix_r1_01.txt").write_text("1\nTutuklusunuz.\n\n3\nTutuklusunuz.\n\n5\nTutuklusun.\n", encoding="utf-8")
-    assert repeated(w) == {} and sorted(warned(w, "repeat drift")) == [5]
-
-
 FAIR_ENGLISH = ["Hello there.", "Well, fair winds, sailor.", "Hold on.", "Well, fair winds, sailor.", "Okay."]
 FAIR_BIBLE = '## Repeated lines\n- "Fair winds, sailor" (2; 4) → "Rüzgârın bol olsun denizci"\n'
 
