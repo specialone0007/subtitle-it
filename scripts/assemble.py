@@ -12,7 +12,7 @@ deliver the result next to the video.
                                    [--no-credit] [--credit-name NAME]
     uv run assemble.py where       --work W --cues 12,340
     uv run assemble.py fixround    --work W --round r1
-    uv run assemble.py listenparts --work W [--size 480]
+    uv run assemble.py listenparts --work W [--size 250]
     uv run assemble.py listengate  --work W
     uv run assemble.py listencheck --work W
     uv run assemble.py listendrop  --work W --cues 12,340
@@ -48,8 +48,11 @@ from the human file's line, with the reason its fix file gave on an
 `#address:` line; a change with no reason is a warning.
 
 `listenparts` cuts the spoken cues into parts for the listeners, who read
-the final Turkish alone, as a viewer would, and fix lines that do not
-sound like the character speaking Turkish. `listengate` drops each edit
+the final Turkish first, as a viewer would, with the source beside each
+line, and write each line that does not sound like the character
+speaking Turkish, with its fix, kind and reason, as one JSON line.
+`listengate` turns those into fix files, leaving out a change whose
+`current` is not its cue's line, and drops each edit
 that breaks a check or its cue's budget, `listencheck` lists the kept
 edits for a meaning check, and `listendrop` drops edits on cues the last
 check fails. In a polish run the listener reads the whole film but changes
@@ -1163,8 +1166,12 @@ def join_reviews(work: Path) -> dict:
 
 LISTEN_DIR = "listen"
 # A listen part: about this many spoken cues, ending at a long pause.
-LISTEN_PART_CUES = 480
+LISTEN_PART_CUES = 250
 GATE_FILE = "gate.json"
+# A listener's changes, one JSON object a line, and the reasons kept.
+FOUND_RE = re.compile(r"^found_(\d+)\.jsonl$")
+NOTES_FILE = "notes.json"
+LISTEN_KINDS = ("bookish", "word-for-word", "sentence-shape", "register", "address", "flow", "meaning")
 # New warnings of these kinds, on an edited cue, its sentence group or its
 # repeat pair, drop the edit. Reading speed is held by the budget instead.
 GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term rendering", "term variant", "term drift"}
@@ -1249,13 +1256,15 @@ def _write_blocks(path: Path, blocks: dict[int, list[str]]) -> None:
 
 def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     """Cut the spoken cues into parts for the listeners. Starts afresh:
-    deletes the listener's fix files, the meaning check's and
-    W/out/listen_before.json, then saves the Turkish now and the fix files
-    it came from as listen_before.json. Each part gets
+    deletes the listeners' change files and fix files, the meaning check's
+    and W/out/listen_before.json, then saves the Turkish now and the fix
+    files it came from as listen_before.json. Each part gets
     W/listen/listen_<NN>.txt (`n`, `time`, `speaker`, `budget`, `group`,
-    `echo`, `human`, `turkish`), the file the listener reads, and
-    listen_<NN>_en.txt (`n`, `source`, `en`), read only for lines that
-    sound wrong.
+    `echo`, `human`, `source`, `en`, `turkish`), the file the listener
+    reads, and writes its changes to W/listen/found_<NN>.jsonl, which
+    `listengate` takes. The source sits beside every line, as it did in
+    the native read that made twice as many good changes as the listeners
+    on one 2026 film.
 
     `budget` is the most characters the cue may hold, counted as the check
     counts them: 17 a second over the most time the cue can be shown, its
@@ -1302,8 +1311,8 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
         raise SystemExit("no spoken cues to listen to")
     folder = work / LISTEN_DIR
     folder.mkdir(exist_ok=True)
-    for old in folder.glob("listen_*.txt"):
-        old.unlink()
+    for old in [*folder.glob("listen_*.txt"), *folder.glob("found_*.jsonl"), folder / NOTES_FILE]:
+        old.unlink(missing_ok=True)
     budgets = {
         r["n"]: max(
             int(MAX_CPS * frame["room"][r["n"]] / 1000),
@@ -1321,10 +1330,9 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
         if human and all(r["n"] in human for r in own):
             all_human += 1
             continue
-        path, en_path = folder / f"listen_{nn}.txt", folder / f"listen_{nn}_en.txt"
-        with open(path, "w", encoding="utf-8") as f, open(en_path, "w", encoding="utf-8") as e:
-            f.write("n\ttime\tspeaker\tbudget\tgroup\techo\thuman\tturkish\n")
-            e.write("n\tsource\ten\n")
+        path = folder / f"listen_{nn}.txt"
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("n\ttime\tspeaker\tbudget\tgroup\techo\thuman\tsource\ten\tturkish\n")
             for r in own:
                 n, row = r["n"], frame["rows"][r["n"]]
                 g = frame["group"].get(n)
@@ -1332,11 +1340,10 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
                 echo = ",".join(str(m) for m in frame["echo"].get(n, []))
                 who = _who(row, speakers)
                 mark = "yes" if n in human else ""
-                tr = " / ".join(texts[n])
-                f.write(f"{n}\t{srt.fmt_ms(r['start'])[:8]}\t{who}\t{budgets[n]}\t{group}\t{echo}\t{mark}\t{tr}\n")
                 src = prepare._one_line(row.get("source") or row.get("timing_lines"))
                 en = prepare._one_line(row["en"]) if row.get("en") and row["en"] != row.get("source") else ""
-                e.write(f"{n}\t{src}\t{en}\n")
+                tr = " / ".join(texts[n])
+                f.write(f"{n}\t{srt.fmt_ms(r['start'])[:8]}\t{who}\t{budgets[n]}\t{group}\t{echo}\t{mark}\t{src}\t{en}\t{tr}\n")
         parts.append(
             {
                 "part": nn,
@@ -1344,8 +1351,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
                 "last": own[-1]["n"],
                 "cues": len(own),
                 "file": str(path),
-                "en_file": str(en_path),
-                "write_to": str(out / f"fix_listen_{nn}.txt"),
+                "write_to": str(folder / f"found_{nn}.jsonl"),
             }
         )
     (folder / "budgets.json").write_text(json.dumps({str(n): v for n, v in budgets.items()}), encoding="utf-8")
@@ -1399,8 +1405,69 @@ def _blame(x: dict, edits: dict[int, list[str]], before: dict[int, list[str]], f
     return {m for m, lines in edits.items() if counts(lines) != counts(before.get(m, []))}
 
 
+def _same_text(said: object, lines: list[str] | None) -> bool:
+    """Whether a listener's `current` is the cue's Turkish, spacing aside."""
+    if lines is None or not isinstance(said, str):
+        return False
+    return " ".join(said.split()) == " ".join(" / ".join(lines).split())
+
+
+def _take_found(work: Path, before: dict[int, list[str]]) -> tuple[dict[int, str], list[str]]:
+    """Turn each listener's W/listen/found_<NN>.jsonl (one change a line:
+    `n`, `current`, `better`, `kind`, `sure`, `why`) into
+    W/out/fix_listen_<NN>.txt, and keep each change's kind, sure and why in
+    W/listen/notes.json. A change whose `current` is not the cue's Turkish
+    now is not taken: the listener named the wrong cue, and its line would
+    land on another. Returns those cues, as drops, and the lines that are
+    not a change."""
+    folder = work / LISTEN_DIR
+    notes: dict[str, dict] = {}
+    wrong: dict[int, str] = {}
+    problems: list[str] = []
+    for f in sorted(folder.glob("found_*.jsonl")):
+        m = FOUND_RE.match(f.name)
+        if not m:
+            continue
+        blocks: dict[int, list[str]] = {}
+        for i, line in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+                n, better = int(r["n"]), r["better"]
+            except (ValueError, KeyError, TypeError):
+                problems.append(f"{f.name} line {i}: not a change with n and better")
+                continue
+            lines = [x.strip() for x in better.split(" / ") if x.strip()] if isinstance(better, str) else []
+            if not lines:
+                problems.append(f"{f.name} line {i}: cue {n} has no new line")
+                continue
+            if not _same_text(r.get("current"), before.get(n)):
+                wrong[n] = "current is not the cue's line"
+                continue
+            if lines == before[n]:
+                continue
+            if n in blocks:
+                problems.append(f"{f.name}: cue {n} appears twice")
+            blocks[n] = lines
+            kind = r.get("kind") if r.get("kind") in LISTEN_KINDS else "other"
+            notes[str(n)] = {"kind": kind, "sure": r.get("sure") is True, "why": str(r.get("why") or "")}
+        _write_blocks(work / "out" / f"fix_listen_{m.group(1)}.txt", blocks)
+    (folder / NOTES_FILE).write_text(json.dumps(notes, ensure_ascii=False, indent=1), encoding="utf-8")
+    return wrong, problems
+
+
+def _listen_notes(work: Path) -> dict[int, dict]:
+    path = work / LISTEN_DIR / NOTES_FILE
+    if not path.exists():
+        return {}
+    return {int(n): v for n, v in json.loads(path.read_text(encoding="utf-8")).items()}
+
+
 def listen_gate(work: Path) -> dict:
-    """Hold the listeners' edits to the checks. An edit is dropped when it
+    """Hold the listeners' edits to the checks. First each listener's
+    change file becomes its fix file (`_take_found`), leaving out a change
+    whose `current` is not its cue's line. An edit is dropped when it
     is not on a cue of a listen part, when it changes a human line of a
     polish run, when the cue goes over its budget,
     or when its cue, its sentence group or its repeat pair gains a hard
@@ -1414,11 +1481,12 @@ def listen_gate(work: Path) -> dict:
     budgets_file = work / LISTEN_DIR / "budgets.json"
     budgets = {int(n): v for n, v in json.loads(budgets_file.read_text(encoding="utf-8")).items()}
     frame = _listen_frame(work)
+    wrong, found_problems = _take_found(work, before)
     files = sorted(out.glob("fix_listen_*.txt"))
     edits: dict[int, list[str]] = {}
     home: dict[int, Path] = {}
-    file_problems: list[str] = []
-    dropped: dict[int, str] = {}
+    file_problems: list[str] = found_problems
+    dropped: dict[int, str] = dict(wrong)
     for f in files:
         blocks, probs = srt.read_blocks(f)
         file_problems += [f"{f.name}: {p}" for p in probs]
@@ -1461,7 +1529,7 @@ def listen_gate(work: Path) -> dict:
 
     left = _new_issues(base["hard"], res["hard"], None) + _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS)
     gate = {
-        "edits": len(edits),
+        "edits": len(edits.keys() | wrong.keys()),
         "kept": len(live),
         "kept_cues": sorted(live),
         "spoken_cues": len(budgets),
@@ -1487,10 +1555,12 @@ def _listen_edits(work: Path) -> dict[int, list[str]]:
 def listen_check(work: Path) -> dict:
     """Write W/review/listencheck.txt for the meaning check: each edit the
     gate kept, with its speaker, source, English, the line before and
-    after, the cues around it as they are now, and the other edited cues
-    of its sentence group or repeat pair (a write-back covers them all)."""
+    after, the listener's reason, the cues around it as they are now, and
+    the other edited cues of its sentence group or repeat pair (a
+    write-back covers them all)."""
     before = _listen_before(work)
     edits = _listen_edits(work)
+    notes = _listen_notes(work)
     frame = _listen_frame(work)
     speakers_file = work / "speakers.json"
     speakers = json.loads(speakers_file.read_text(encoding="utf-8")) if speakers_file.exists() else {}
@@ -1516,6 +1586,8 @@ def listen_check(work: Path) -> dict:
                 f.write("en: " + prepare._one_line(row["en"]) + "\n")
             f.write("before: " + " / ".join(before.get(n, [])) + "\n")
             f.write("after: " + " / ".join(edits[n]) + "\n")
+            if notes.get(n, {}).get("why"):
+                f.write("why: " + " ".join(notes[n]["why"].split()) + "\n")
             if prev is not None:
                 f.write(f"prev: {prev}: " + " / ".join(now[prev]) + "\n")
             if nxt is not None:
@@ -1566,6 +1638,11 @@ def listen_summary(work: Path) -> list[str]:
 
     lines = ["## Listener", ""]
     lines.append(f"- Edits kept: {gate['kept']} of {gate['spoken_cues']} spoken cues ({cues(gate['kept_cues'])})")
+    notes = _listen_notes(work)
+    kinds = Counter(notes[n]["kind"] for n in gate["kept_cues"] if n in notes)
+    if kinds:
+        sure = sum(1 for n in gate["kept_cues"] if notes.get(n, {}).get("sure"))
+        lines.append(f"- Kinds kept: {', '.join(f'{k} {v}' for k, v in kinds.most_common())}; sure {sure}")
     if gate.get("human_cues"):
         lines.append(f"- Human lines read for the scene and left as they are: {gate['human_cues']}")
     for why, ns in gate["dropped"].items():

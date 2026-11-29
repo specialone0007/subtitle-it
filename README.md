@@ -663,8 +663,9 @@ one right answer, and Claude does only the language.
   one translator per chunk. A script then checks every cue, and a cue
   that fails goes back to its translator.
 - **Finish.** Reviewers compare every Turkish line with its source.
-  Listeners then read the Turkish alone, as a viewer does, and fix lines
-  that sound translated. The file is written next to the video.
+  Listeners then read it as a native viewer does, Turkish first with the
+  source beside it, and rewrite lines that sound translated. The file is
+  written next to the video.
 
 When a human-made Turkish subtitle already exists and fits the video,
 the run polishes that file instead of translating from scratch. That is

@@ -62,11 +62,15 @@ def test_listen_parts_cut_the_film_with_budget_group_and_echo(tmp_path: Path):
     (w / "out" / "fix_review_01.txt").write_text("20\nSöyledim.\n\n", encoding="utf-8")
     (w / "out" / "fix_listen_07.txt").write_text("5\nEski.\n\n", encoding="utf-8")
     (w / "out" / "fix_listencheck.txt").write_text("5\nEski.\n\n", encoding="utf-8")
+    (w / "listen").mkdir()
+    (w / "listen" / "found_07.jsonl").write_text('{"n": 5}\n', encoding="utf-8")
 
     got = assemble.listen_parts(w, size=50)
 
     assert [(p["first"], p["last"]) for p in got["parts"]] == [(1, 50), (51, 100)]
     assert not (w / "out" / "fix_listen_07.txt").exists() and not (w / "out" / "fix_listencheck.txt").exists()
+    assert not (w / "listen" / "found_07.jsonl").exists()
+    assert got["parts"][0]["write_to"] == str(w / "listen" / "found_01.jsonl")
     before = json.loads((w / "out" / "listen_before.json").read_text(encoding="utf-8"))
     assert before["fix_files"] == ["fix_review_01.txt"] and before["texts"]["20"] == ["Söyledim."]
     one, two = _rows(Path(got["parts"][0]["file"])), _rows(Path(got["parts"][1]["file"]))
@@ -79,8 +83,9 @@ def test_listen_parts_cut_the_film_with_budget_group_and_echo(tmp_path: Path):
     assert one[20]["turkish"] == "Söyledim."
     # Not a polish run: no line is the human translator's.
     assert one[20]["human"] == "" and before["human"] == [] and got["human_cues"] == 0
-    en = _rows(Path(got["parts"][0]["en_file"]))
-    assert en[10]["source"] == "When the ferry leaves tomorrow"
+    # The source sits beside every line, in the same file.
+    assert one[10]["source"] == "When the ferry leaves tomorrow" and one[10]["en"] == ""
+    assert "en_file" not in got["parts"][0]
 
 
 # --- listengate -------------------------------------------------------------
@@ -120,6 +125,59 @@ def test_listen_gate_drops_each_edit_that_breaks_a_check_and_keeps_the_rest(tmp_
     assert (w / "out" / "fix_listen_01.txt").read_text(encoding="utf-8") == "2\nSelam.\n\n"
     texts, _ = assemble.load_translation(w)
     assert texts[2] == ["Selam."] and texts[1] == ["Gemi tabibini çağırın."] and texts[6] == ["<i>Hava soğuk.</i>"]
+
+
+def _found(w: Path, rows: list[object]) -> None:
+    lines = [r if isinstance(r, str) else json.dumps(r, ensure_ascii=False) for r in rows]
+    (w / "listen" / "found_01.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_listen_gate_takes_the_listeners_changes_with_their_reasons(tmp_path: Path):
+    w = film(tmp_path, GATE_EN, GATE_TR)
+    assemble.listen_parts(w, size=50)
+    _found(
+        w,
+        [
+            {"n": 2, "current": "Merhaba. ", "better": "Selam.", "kind": "flow", "sure": True,
+             "why": "A greeting this short says it shorter."},
+            # The listener copied cue 7's line wrong: its change could land on the wrong cue.
+            {"n": 7, "current": "Bekle.", "better": "Dur bir.", "kind": "flow", "sure": True, "why": "x"},
+            {"n": 4, "current": "Yarın vapur kalkınca", "better": "Yarın vapur kalkınca", "kind": "flow"},
+            "not a change",
+            {"n": 8, "current": "Tamam.", "better": "Peki.", "kind": "rhythm", "sure": "yes"},
+        ],
+    )  # fmt: skip
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["dropped"] == {"current is not the cue's line": [7]}
+    assert gate["kept_cues"] == [2, 8] and gate["edits"] == 3
+    assert gate["file_problems"] == ["found_01.jsonl line 4: not a change with n and better"]
+    assert (w / "out" / "fix_listen_01.txt").read_text(encoding="utf-8") == "2\nSelam.\n\n8\nPeki.\n\n"
+    notes = json.loads((w / "listen" / "notes.json").read_text(encoding="utf-8"))
+    # An unknown kind counts as "other"; only true is sure.
+    assert notes == {
+        "2": {"kind": "flow", "sure": True, "why": "A greeting this short says it shorter."},
+        "8": {"kind": "other", "sure": False, "why": ""},
+    }
+    # The meaning check reads the listener's reason; the review counts the kinds.
+    text = Path(assemble.listen_check(w)["file"]).read_text(encoding="utf-8")
+    assert "after: Selam.\nwhy: A greeting this short says it shorter.\n" in text
+    assert "why:" not in text.split("#8\n")[1]
+    assert "- Kinds kept: flow 1, other 1; sure 1" in assemble.listen_summary(w)
+
+
+def test_listen_gate_reads_a_two_line_change(tmp_path: Path):
+    w = film(tmp_path, ["Hello.", "If you go down to the harbour, take the long road.", "Okay."],
+             ["Merhaba.", "Limana inersen / uzun yoldan git.", "Tamam."])  # fmt: skip
+    assemble.listen_parts(w, size=50)
+    _found(w, [{"n": 2, "current": "Limana inersen / uzun yoldan git.",
+                "better": "Limana ineceksen / uzun yoldan git.", "kind": "flow", "sure": True, "why": "x"}])  # fmt: skip
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["kept_cues"] == [2]
+    assert assemble.load_translation(w)[0][2] == ["Limana ineceksen", "uzun yoldan git."]
 
 
 def test_listen_gate_drops_an_edit_that_breaks_a_bible_repeat(tmp_path: Path):
@@ -315,3 +373,11 @@ def test_listener_files_apply_after_the_files_it_listened_to(tmp_path: Path):
 
     assert order == ["fix_review_01.txt", "fix_post_01.txt", "fix_listen_01.txt", "fix_listencheck.txt", "fix_post_02.txt"]
     assert assemble.load_translation(w)[0] == {1: ["Selamlar."], 2: ["Peki."]}
+
+
+def test_listen_parts_default_to_about_250_cues(tmp_path: Path):
+    # 480-cue parts left each listener too much to hear with care.
+    w = film(tmp_path, [f"Line {i}." for i in range(1, 301)], [f"Satır {i}." for i in range(1, 301)])
+    got = assemble.listen_parts(w)
+    # Parts are evened out: 300 cues make two of 150, none over 250.
+    assert [(p["first"], p["last"]) for p in got["parts"]] == [(1, 150), (151, 300)]

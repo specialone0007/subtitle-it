@@ -98,7 +98,7 @@ instructions and your `CLAUDE.md` files, which it does not need.
 | Translator | 6–7, 9, 10 | Translates one chunk; fixes cues that fail a check |
 | Polish fixer | 6–7, 10 | Fixes the flagged cues of a human Turkish file |
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's edits |
-| Listener | 11 | Reads the Turkish as a viewer and fixes lines that sound translated |
+| Listener | 11 | Reads the Turkish as a native viewer and rewrites lines that sound translated |
 
 ## How a run works
 
@@ -616,10 +616,10 @@ where the opening and closing credit lines are placed.
 | Step | What happens | Done by |
 | --- | --- | --- |
 | 10. Review | Each part is compared line by line with its source | agents |
-| 11. Listen | The finished Turkish is read alone, the way a viewer reads it | agents, script |
+| 11. Listen | The finished Turkish is read first, the way a native viewer reads it | agents, script |
 | 12. Deliver | Writes `<film>.srt` next to the video and a report | script |
 
-![Three film frames for steps 10 to 12. Review: a reviewer reads every Turkish line next to its source and finds a line where the name is missing. Listen: a listener reads the Turkish alone, as a viewer does, and rewrites a line that sounds translated. Deliver: Harbour Lights.srt is written next to Harbour Lights.mkv, and report.md lists what to check after watching](docs/assets/act4-storyboard.svg)
+![Three film frames for steps 10 to 12. Review: a reviewer reads every Turkish line next to its source and finds a line where the name is missing. Listen: a listener reads the Turkish first, as a viewer does, and rewrites a line that sounds translated. Deliver: Harbour Lights.srt is written next to Harbour Lights.mkv, and report.md lists what to check after watching](docs/assets/act4-storyboard.svg)
 
 #### Step 10: Review
 
@@ -662,19 +662,29 @@ sounds translated. So the listeners read the other way round.
 
 How a listener reads:
 
-1. It reads the finished Turkish alone, in order, as a viewer reads it.
-2. It has the bible's notes on how each character talks, and each pair's
-   tone.
-3. A line that does not sound like this person saying this to this
-   listener gets a fix.
-4. Only then does it read the English, to keep everything said.
+1. Its part file has the source beside every Turkish line, and it has
+   the bible's notes on how each character talks, and each pair's tone.
+2. It reads the Turkish first, in order, as a native viewer reads it.
+3. It reads the source for each line it stops on, to keep everything
+   said.
+4. A line that reads like a translation gets a rewrite. Each rewrite is
+   one JSON line in `W/listen/found_NN.jsonl`, with the line it replaces,
+   a kind (bookish, word-for-word, sentence-shape, register, address,
+   flow, meaning), whether it is sure, and a reason.
+
+An earlier listener read the Turkish alone and opened the source only
+for lines it had marked. On one 2026 film it made half as many good
+changes as a native read with the source beside every line.
 
 **The gate.** `assemble.py listengate` is the safety net, as code. It
-runs the checks on the text before and after the listener's edits, and
-drops an edit that adds a problem.
+turns the change files into fix files, and drops a change whose line is
+not its cue's line now. It runs the checks on the text before and after
+the edits, and drops an edit that adds a problem. The kinds and reasons
+go to `W/listen/notes.json`.
 
 **The second opinion.** One reviewer reads each kept edit beside the
-line before it. It keeps the edit, or writes the old line back. It never
+line before it and the listener's reason: does it still say everything,
+and is it Turkish that reads at least as well? It keeps the edit, or writes the old line back. It never
 writes a third version, which no check would see.
 
 **In a polish run** the listeners work only on the lines the run wrote.
@@ -732,7 +742,7 @@ this way. The steps are in the four acts above.
    scripts' results, which is why a two-hour film fits in one session.
 5. **Read it twice, in two directions.** A reviewer reads each line
    against its source and catches what is missing. A listener reads the
-   Turkish alone and catches what sounds translated. See
+   Turkish first and catches what sounds translated. See
    [Act 4](#act-4-finish).
 6. **The safety net is code.** A script checks every listener edit and
    drops one that adds a problem. See [step 11](#step-11-listen).

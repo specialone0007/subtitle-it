@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 490" width="1280" height="490" role="img" aria-labelledby="t d">
-<title id="t">Act 4, step by step</title><desc id="d">Three film frames for steps 10 to 12 of a run, with an invented film. Review: a reviewer reads every Turkish line next to its source and finds a line where the name is missing; a line that passes stays as it is. Listen: a listener reads the Turkish alone, as a viewer does, and rewrites a line that sounds translated; a script drops any edit that breaks a check. Deliver: Harbour Lights.srt is written next to Harbour Lights.mkv, and report.md in the work folder lists what to check after watching.</desc>
+<title id="t">Act 4, step by step</title><desc id="d">Three film frames for steps 10 to 12 of a run, with an invented film. Review: a reviewer reads every Turkish line next to its source and finds a line where the name is missing; a line that passes stays as it is. Listen: a listener reads the Turkish first, as a viewer does, and rewrites a line that sounds translated; a script drops any edit that breaks a check. Deliver: Harbour Lights.srt is written next to Harbour Lights.mkv, and report.md in the work folder lists what to check after watching.</desc>
 <rect width="1280" height="490" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -88,7 +88,7 @@
 <rect x="447" y="100" width="386" height="6" rx="3" fill="#d9534f"/>
 <text x="449" y="320" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#d9534f">STEP 11 · CLAUDE</text>
 <text x="449" y="348" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Listen</text>
-<text x="449" y="374" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A listener reads the Turkish alone, as a</text>
+<text x="449" y="374" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A listener reads the Turkish first, as a</text>
 <text x="449" y="397" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">viewer does. A script drops any edit that</text>
 <text x="449" y="420" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">breaks a check.</text>
 <rect x="854" y="100" width="386" height="190" rx="6" fill="url(#sky)" stroke="#2a2a31"/>

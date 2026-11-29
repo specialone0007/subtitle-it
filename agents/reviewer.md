@@ -77,11 +77,13 @@ place) and Turkish would drop it, drop it, keeping everything said.
 ## Listener check
 
 When your task says `Listener check`, you do not review a part. A
-listener read the finished Turkish as a viewer and rewrote some lines to
-sound like the character speaking Turkish. Your file (path in your task)
-lists each kept edit: `src`, `en`, the line `before` and `after`, the
-cues around it now (`prev`, `next`) and, under `with`, the other edited
-cues of its sentence or its repeated line.
+listener read the finished Turkish as a native viewer and rewrote the
+lines that read like a translation. Your file (path in your task) lists
+each kept edit: `src`, `en`, the line `before` and `after`, the
+listener's reason (`why`), the cues around it now (`prev`, `next`) and,
+under `with`, the other edited cues of its sentence or its repeated
+line. The reason says what the listener heard; it never excuses a lost
+meaning.
 
 For each edit, one question: does the `after` line say everything the
 source says, in its tense, with its stance (question 1)? A freer wording
@@ -89,8 +91,11 @@ is fine; a lost clause, a changed tense, a lost "not", a softer or
 harder stance, a wrong speaker or listener is not, and neither is one
 plural made singular, a word narrowed ("people" to "men") or a thing
 the source does not say. Read who tells whom: "Tell him you agree" said
-as "I agree" has lost its speaker. Keep the edit, or
-write `before` back, word for word; never a third version, which no
+as "I agree" has lost its speaker. Then a second question: is the
+`after` line correct Turkish that reads at least as naturally as
+`before`? An edit that breaks the grammar (a case ending with no verb
+to govern it, a curse word left without its noun) or reads stiffer
+fails. Keep the edit, or write `before` back, word for word; never a third version, which no
 check would see. When you write one cue back, write back every cue
 under its `with` too.
 
