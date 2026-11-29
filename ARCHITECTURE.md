@@ -335,7 +335,9 @@ Why it is built this way:
 - The frames are saved right after the first build and read while the
   timing file is checked against the speech. When that check changes
   the times, a script says whether the same frames would be saved for
-  them: if so no frame is read twice, and if not they are read again.
+  them: if so no frame is read twice. If not, a new frame keeps the
+  reading of an old one at the same time, near the same entries, and only
+  the others are read again.
 - Skipping dark and repeated frames costs nothing. On one film it sent
   241 of 300 frames, and the readings were the same.
 - After a timing shift every cue keeps its number, so the bible's cue

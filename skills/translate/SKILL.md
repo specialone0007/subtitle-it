@@ -272,7 +272,7 @@ subtitle file. In this order:
 4. Start one `subtitle-it:screen-reader` subagent per item of its
    `readers`, all in one message. Each prompt: that item's `batches`
    paths, one per line, and nothing else. When `readers` is empty (every
-   frame was dark), start none. Do not wait for them: go on with item 5
+   frame was dark, or every frame kept its reading in item 6), start none. Do not wait for them: go on with item 5
    while they read.
 5. The timing file against the speech. A timing file can sit a constant
    amount off the film's speech, even a built-in track (one 2026
@@ -357,9 +357,11 @@ subtitle file. In this order:
    and `--keep-screen`, then `screen.py frames --work WORK --video V`
    again. When its `unchanged` is true, the frames it would save for the
    new times are the ones the readers read: go on. Otherwise it saved new
-   frames and deleted what the readers wrote: start the readers again as
-   in item 4, wait for them, and say in one line of the report that the
-   frames were read twice. With an `error` from this run, do as item 3
+   frames, and each one that is the same picture near the same entries
+   kept what its reader wrote (`kept` counts them): start readers for its
+   `readers` as in item 4, wait for them, and say in one line of the
+   report how many frames were read again (its `sent`) and how many kept
+   their reading. With an `error` from this run, do as item 3
    says for its own: one line in the report, no readers, and item 7 left
    out.
 7. When the readers are done, run `screen.py collect --work WORK`. When its

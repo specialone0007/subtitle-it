@@ -52,7 +52,12 @@ it does, and runs `frames` again. When the frames it would save are the
 ones already there (the same video and picks, each frame near the same
 entries, every file in place), it saves nothing, keeps the batches and
 what the readers wrote, and returns `unchanged: true`. Otherwise it
-starts over, and the readers read the new frames.
+saves the frames again, and a frame that is the same picture as one a
+reader already read (the same video, time and tone mapping) near the
+same entries keeps that reading: it is written to W/screen/read_kept.jsonl
+and goes into no batch, and `kept` counts them. Only the other frames go
+to the readers, so a few moved lines no longer have every frame read
+again.
 
 Every frame is saved and listed, but not every one goes to a reader. A
 frame with no pixel brighter than grey 20 of 255 (DARK_LEVEL) is `dark`:
@@ -180,6 +185,9 @@ SCALE = f"scale={FRAME_W}:{FRAME_H}:force_original_aspect_ratio=decrease"
 FRAMES_DIR = Path("screen") / "frames"
 READINGS_FILE = Path("screen") / "readings.json"
 REDO = "redo"
+# The readings an earlier `frames` run's readers gave, for the frames saved
+# again unchanged: read by `collect` like a reader's file.
+KEPT_FILE = Path("screen") / "read_kept.jsonl"
 # A frame is dark, and not read, when no pixel of it is brighter than this
 # grey level (of 255), measured at full size. Stricter than the cut to black
 # (`ends`), which lets 2% of the picture be lit: one brighter pixel keeps
@@ -451,8 +459,9 @@ def _write_json(path: Path, data) -> None:
 
 
 def _clear_reading(work: Path) -> None:
-    """An earlier `frames` run's frames, batches and readings: never read
-    into this one. ends.json stays."""
+    """Delete an earlier `frames` run's frames, batches and readings. Call
+    `_earlier_readings` first: the readings it takes are all of them this
+    run keeps. ends.json stays."""
     shutil.rmtree(work / FRAMES_DIR, ignore_errors=True)
     screen = work / "screen"
     if screen.exists():
@@ -482,6 +491,49 @@ def _already_saved(work: Path, video: Path, plan: dict, entries: list[dict]) -> 
     return old
 
 
+def _entries_key(entries: list[dict]) -> str:
+    return json.dumps(entries, ensure_ascii=False, sort_keys=True)
+
+
+def _earlier_readings(work: Path, video: Path) -> dict | None:
+    """What the readers wrote for the frames an earlier `frames` run saved
+    from this video, keyed by each frame's time and the entries it listed:
+    only frames a reader read itself, each with exactly one valid line.
+    None when there is no earlier run of this video to take them from."""
+    try:
+        old = json.loads((work / prepare.FRAMES_FILE).read_text(encoding="utf-8"))
+        if old.get("video") != str(video):
+            return None
+        by_name = {f["file"]: f for f in old["frames"]}
+        read = _direct_readings(work, by_name)
+        keyed = {
+            (f["ms"], _entries_key(f["entries"])): read[name]
+            for name, f in by_name.items()
+            if name in read and not f.get("dark") and not f.get("same_as")
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return {"hdr": old.get("hdr"), "tone_mapped": old.get("tone_mapped"), "readings": keyed}
+
+
+def _keep_earlier(work: Path, sent: list[dict], earlier: dict | None, hdr: bool, tone_mapped: bool | None) -> list[dict]:
+    """Write W/screen/read_kept.jsonl with the earlier reading of each frame
+    in `sent` that is the same picture (same time, same tone mapping) near
+    the same entries; returns the frames still to be read."""
+    if not earlier or (earlier["hdr"], earlier["tone_mapped"]) != (hdr, tone_mapped):
+        return sent
+    fresh, kept = [], []
+    for f in sent:
+        r = earlier["readings"].get((f["ms"], _entries_key(f["entries"])))
+        if r is None:
+            fresh.append(f)
+        else:
+            kept.append(json.dumps({"frame": f["file"], **r}, ensure_ascii=False))
+    if kept:
+        (work / KEPT_FILE).write_text("\n".join(kept) + "\n", encoding="utf-8")
+    return fresh
+
+
 def _mark_unsure(entries_path: Path, entries: list[dict], unsure: set[str]) -> None:
     """Unsure, not left out, until `build --screen` decides."""
     for e in entries:
@@ -498,6 +550,7 @@ def _frames_result(work: Path, data: dict, began: float) -> dict:
         "frames_file": str(work / prepare.FRAMES_FILE),
         "frames": len(listed),
         "sent": sum(r["frames"] for r in data["readers"]),
+        "kept": data.get("kept", 0),
         "dark": sum(1 for f in listed if f.get("dark")),
         "repeats": sum(1 for f in listed if f.get("same_as")),
         "head": sum(1 for f in listed if f["why"] == "head"),
@@ -541,6 +594,7 @@ def frames(work: Path, video: Path) -> dict:
         _mark_unsure(entries_path, entries, set(plan["unsure"]))
         _write_json(work / prepare.FRAMES_FILE, data)
         return {**_frames_result(work, data, began), "unchanged": True}
+    earlier = _earlier_readings(work, video)
     _clear_reading(work)
     notes = list(plan["notes"])
     vf = SCALE
@@ -609,6 +663,8 @@ def frames(work: Path, video: Path) -> dict:
         sent = listed
     else:
         sent = mark_reads(listed, plan_reads(stats))
+    to_read = _keep_earlier(work, sent, earlier, hdr, tone_mapped)
+    kept, sent = len(sent) - len(to_read), to_read
     readers = []
     batch_no = 0
     for r in range(math.ceil(len(sent) / PER_READER)):
@@ -635,6 +691,7 @@ def frames(work: Path, video: Path) -> dict:
         "tone_mapped": tone_mapped,
         "notes": notes,
         "readers": readers,
+        "kept": kept,
         # What was asked for, so a later run can tell the same frames.
         "picks": plan["picks"],
         "frames": listed,
@@ -757,6 +814,27 @@ def join_readings(listed: list[dict], read: dict[str, dict]) -> list[dict]:
     return out
 
 
+def _direct_readings(work: Path, by_name: dict[str, dict]) -> dict[str, dict]:
+    """Each frame's reading from the lines written for it: the batches'
+    readers' and the kept readings of an earlier `frames` run, then the
+    redo reader's for a frame those left without one. Dark frames and
+    repeats are not filled in here."""
+    screen = work / "screen"
+    outs = [Path(json.loads(b.read_text(encoding="utf-8"))["out"]) for b in sorted(screen.glob("batch_[0-9]*.json"))]
+    got: dict[str, list[dict | None]] = {}
+    for out in [*outs, work / KEPT_FILE]:
+        for name, lines in _read_lines(out, by_name).items():
+            got.setdefault(name, []).extend(lines)
+    read = {name: r for name in by_name if (r := _one(got.get(name))) is not None}
+    redo_batch = screen / f"batch_{REDO}.json"
+    if redo_batch.exists():
+        redo_lines = _read_lines(Path(json.loads(redo_batch.read_text(encoding="utf-8"))["out"]), by_name)
+        for name in by_name:
+            if name not in read and (r := _one(redo_lines.get(name))) is not None:
+                read[name] = r
+    return read
+
+
 def collect(work: Path) -> dict:
     """Write W/screen/readings.json from the readers' lines (see the module
     docstring)."""
@@ -767,18 +845,8 @@ def collect(work: Path) -> dict:
     listed = data["frames"]
     by_name = {f["file"]: f for f in listed}
     screen = work / "screen"
-    got: dict[str, list[dict | None]] = {}
-    for batch in sorted(screen.glob("batch_[0-9]*.json")):
-        out = Path(json.loads(batch.read_text(encoding="utf-8"))["out"])
-        for name, lines in _read_lines(out, by_name).items():
-            got.setdefault(name, []).extend(lines)
-    read = {name: r for name in by_name if (r := _one(got.get(name))) is not None}
+    read = _direct_readings(work, by_name)
     redo_batch = screen / f"batch_{REDO}.json"
-    if redo_batch.exists():
-        redo_lines = _read_lines(Path(json.loads(redo_batch.read_text(encoding="utf-8"))["out"]), by_name)
-        for name in by_name:
-            if name not in read and (r := _one(redo_lines.get(name))) is not None:
-                read[name] = r
     # Frames no reader got: a dark one is read with no text, a repeat takes
     # the reading of the frame read for its run.
     for f in listed:
