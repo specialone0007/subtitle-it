@@ -1325,7 +1325,9 @@ def chunks(work: Path, target: int) -> list[dict]:
                         f.write(f"also: {lang}: " + _one_line(lines) + "\n")
                 f.write("\n")
         _swap(tmp, path)
-        info.append({"chunk": k, "file": str(path), "first": first, "last": last, "out": str(work / "out" / f"tr_{k:02d}.txt")})
+        cue_numbers = [r["n"] for r in rows[first - 1 : last] if not left_out(r)]
+        out = str(work / "out" / f"tr_{k:02d}.txt")
+        info.append({"chunk": k, "file": str(path), "first": first, "last": last, "out": out, "cues": cue_numbers})
     (work / "chunks.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     return info
 

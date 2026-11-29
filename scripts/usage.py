@@ -7,7 +7,7 @@
     uv run usage.py step    --work W --name NAME [--new] [--at-file F] [--agent KIND:TOKENS:MS ...]
     uv run usage.py agent   --work W --agent KIND:TOKENS:MS [--agent ...]
     uv run usage.py summary --work W
-    uv run usage.py wait    --file F [--file ...] [--settle-s 20] [--timeout-min 60]
+    uv run usage.py wait    --file F [--file ...] [--work W] [--settle-s 20] [--timeout-min 60]
 
 `step` marks the start of a group of steps (`find`, `hints_bible`,
 `translate`, `polish`, `check`, `review`, `listen`, `deliver`), and `done` marks the
@@ -34,7 +34,12 @@ needs the split.
 `--settle-s` seconds: a subagent's output is written. A subagent's
 completion notice can come many minutes after its last file, so the skill
 runs `wait` in the background beside the subagent and goes on when either
-ends. It gives up after `--timeout-min` minutes with `"ready": false`.
+ends. With `--work W`, a file that is a chunk's translation in
+W/chunks.json counts only once it holds every cue of its chunk: a
+translator that writes its file twice, or a part at a time, can pause
+longer than the settle time between writes. It gives up after
+`--timeout-min` minutes with `"ready": false` and names each file still
+missing or `incomplete`.
 """
 
 from __future__ import annotations
@@ -49,6 +54,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
+import srt  # noqa: E402
 
 GROUPS = {
     "find": "0–2 · film and source subtitles",
@@ -271,21 +277,57 @@ def _state(files: list[Path]) -> tuple | None:
     return tuple(out)
 
 
-def wait(files: list[Path], settle_s: float, timeout_min: float, poll_s: float = 2.0) -> dict:
-    """Return once every file exists and stayed unchanged for settle_s seconds."""
+def chunk_cues(work: Path | None) -> dict[Path, set[int]]:
+    """The cue numbers each chunk's translation must hold, by output file."""
+    if work is None:
+        return {}
+    try:
+        info = json.loads((work / "chunks.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {Path(c["out"]).resolve(): set(c["cues"]) for c in info if "cues" in c}
+
+
+def _incomplete(files: list[Path], expect: dict[Path, set[int]]) -> list[str]:
+    """The files that do not yet hold every cue they must."""
+    out = []
+    for f in files:
+        cues = expect.get(f.resolve())
+        if not cues:
+            continue
+        try:
+            blocks, _ = srt.read_blocks(f)
+        except (OSError, ValueError):
+            blocks = {}
+        if not cues <= blocks.keys():
+            out.append(str(f))
+    return out
+
+
+def wait(files: list[Path], settle_s: float, timeout_min: float, poll_s: float = 2.0, work: Path | None = None) -> dict:
+    """Return once every file exists, stayed unchanged for settle_s seconds
+    and, for a chunk's translation, holds every cue of the chunk."""
+    expect = chunk_cues(work)
     start = time.monotonic()
     deadline = start + timeout_min * 60
-    last, since = None, start
+    last, since, short = None, start, None
     while True:
         now = time.monotonic()
         state = _state(files)
         if state != last:
-            last, since = state, now
+            last, since, short = state, now, None
         elif state is not None and now - since >= settle_s:
-            return {"ready": True, "files": [str(f) for f in files], "waited_s": round(now - start)}
+            if short is None:
+                short = _incomplete(files, expect)
+            if not short:
+                return {"ready": True, "files": [str(f) for f in files], "waited_s": round(now - start)}
         if now >= deadline:
             missing = [str(f) for f in files if not f.exists()]
-            return {"ready": False, "missing": missing, "waited_s": round(now - start)}
+            out = {"ready": False, "missing": missing, "waited_s": round(now - start)}
+            short = _incomplete([f for f in files if f.exists()], expect)
+            if short:
+                out["incomplete"] = short
+            return out
         time.sleep(poll_s)
 
 
@@ -306,6 +348,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--work", type=result.path, required=True)
     s = sub.add_parser("wait")
     s.add_argument("--file", type=result.path, action="append", required=True)
+    s.add_argument("--work", type=result.path, help="check each chunk's translation holds every cue of its chunk")
     s.add_argument("--settle-s", type=float, default=20)
     s.add_argument("--timeout-min", type=float, default=60)
     result.add_argument(p)
@@ -315,7 +358,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "agent":
         result.emit(record(a.work, None, a.agent), a.result)
     elif a.cmd == "wait":
-        result.emit(wait(a.file, a.settle_s, a.timeout_min), a.result)
+        result.emit(wait(a.file, a.settle_s, a.timeout_min, work=a.work), a.result)
     else:
         result.emit(summary(a.work), a.result)
 

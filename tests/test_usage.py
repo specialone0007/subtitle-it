@@ -177,3 +177,36 @@ def test_wait_waits_for_a_file_to_stop_changing(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(usage.time, "monotonic", lambda: next(clock))
     out = usage.wait([a], settle_s=3, timeout_min=10, poll_s=1)
     assert out["ready"] is True and a.read_text(encoding="utf-8") == "123" and out["waited_s"] >= 5
+
+
+def _chunk(tmp_path: Path, cues: list[int]) -> Path:
+    out = tmp_path / "out" / "tr_01.txt"
+    out.parent.mkdir()
+    info = [{"chunk": 1, "file": "chunk_01.txt", "first": cues[0], "last": cues[-1], "out": str(out), "cues": cues}]
+    (tmp_path / "chunks.json").write_text(json.dumps(info), encoding="utf-8")
+    return out
+
+
+def test_wait_with_work_holds_a_half_written_translation(tmp_path: Path):
+    # The translator's first write stopped at cue 4, and it paused longer
+    # than the settle time before writing the whole file.
+    out = _chunk(tmp_path, [2, 4, 7])
+    out.write_text("2\nGel.\n\n4\nTamam.\n", encoding="utf-8")
+    r = usage.wait([out], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path)
+    assert r["ready"] is False and r["incomplete"] == [str(out)] and r["missing"] == []
+    out.write_text("2\nGel.\n\n4\nTamam.\n\n7\nGidelim.\n", encoding="utf-8")
+    assert usage.wait([out], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path)["ready"] is True
+
+
+def test_wait_with_work_holds_a_misnumbered_cue(tmp_path: Path):
+    out = _chunk(tmp_path, [2, 4, 7])
+    out.write_text("2\nGel.\n\n4\nTamam.\n\n6\nGidelim.\n", encoding="utf-8")
+    r = usage.wait([out], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path)
+    assert r["ready"] is False and r["incomplete"] == [str(out)]
+
+
+def test_wait_with_work_leaves_other_files_to_the_settle_time(tmp_path: Path):
+    _chunk(tmp_path, [2, 4, 7])
+    notes = tmp_path / "review.md"
+    notes.write_text("done", encoding="utf-8")
+    assert usage.wait([notes], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path)["ready"] is True
