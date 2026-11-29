@@ -510,9 +510,11 @@ longer.
 
 ![Two cues before and after the layout script. A cue whose second line starts with "diye" is rewrapped so the break reads well. A cue with two speakers, where the first line is over 42 characters, is split at the speaker change into one cue per speaker](docs/assets/act3-layout.svg)
 
-**Cue numbers.** The draft is numbered from 1, as delivered.
-`cue_map.json` leads each delivered cue back to the timing file's cue.
-The rest of the work folder keeps the timing file's numbers.
+**Cue numbers.** The draft is numbered from 1, and `cue_map.json` leads
+each draft cue back to the timing file's cue. A credit cue at the top
+moves every delivered number up by one, so `delivered_map.json` does the
+same for the delivered file. The rest of the work folder keeps the
+timing file's numbers.
 
 #### Steps 8–9: The checks
 
