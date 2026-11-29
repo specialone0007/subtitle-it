@@ -1466,6 +1466,20 @@ def test_entries_shown_in_too_few_languages_are_unsure_whatever_the_count():
     assert screen.unsure_ids([again], many) == [few["id"]]
 
 
+def test_a_one_language_line_placed_at_the_top_is_unsure_whatever_the_count():
+    # A track captions text in the picture at the top of the screen. With two
+    # or more other languages a one-language line is otherwise left out
+    # without a look.
+    card = {**_unsure_entry(0), "texts": {"fr": ["{\\an8}Le vent tourne..."]}}
+    old_style = {**_unsure_entry(1), "texts": {"fr": ["{\\a6}Sortie"]}}
+    shout = {**_unsure_entry(2), "texts": {"fr": ["Hé!"]}}
+    bottom = {**_unsure_entry(3), "texts": {"fr": ["{\\an2}Allez!"]}}
+    credit = {**_unsure_entry(4), "texts": {"fr": ["{\\an8}Sous-titres: Ada Lune"]}, "reason": prepare.CREDIT}
+    entries = [card, old_style, shout, bottom, credit]
+    assert screen.unsure_ids(entries, ["es", "fr"]) == [card["id"], old_style["id"]]
+    assert screen.unsure_ids(entries, MANY) == [card["id"], old_style["id"]]
+
+
 MANY = ["fr", "es", "de", "it", "nl", "pl", "sv", "fi"]
 
 

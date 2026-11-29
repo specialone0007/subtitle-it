@@ -35,7 +35,9 @@ end of the last spoken cue) to 2.5 minutes after it: one frame every
 are saved as they are and `notes` says so. The entries left out as shown
 in too few languages become `unsure` in on_screen.json, and so do, when
 the tracks hold exactly one other language (build.json
-`other_languages`), that language's one-language entries; each unsure
+`other_languages`), that language's one-language entries. A one-language
+entry a track places at the top of the screen (`{\\an8}`) is unsure
+whatever the count, since tracks caption text in the picture that way; each unsure
 entry outside the head and the tail gets 5 frames across its time widened by
 2 s on each side, since the sync shift is not known yet. At most 300
 frames: the unsure entries' frames are thinned first, down to 1 each,
@@ -204,6 +206,11 @@ DARK_LEVEL = 20
 TILES_W, TILES_H = 96, 54
 TILE_NOISE = 4
 DARK = "dark"
+# A line a track moves to the top of the screen: {\an7}, {\an8} or {\an9},
+# or the older {\a5} to {\a7}. Tracks caption the text in the picture this
+# way, so the line stays clear of it: in one test film five chapter cards
+# were shown by one French track alone, each placed at the top.
+TOP_TAG_RE = re.compile(r"\{[^}]*\\(?:an[789]|a[567])(?![0-9])[^}]*\}")
 # What `collect` records for a dark frame: read, with no text.
 BLANK = {"text": "", "kind": "background", "wants_read": False, "shows_entry": []}
 
@@ -222,10 +229,18 @@ def spoken_spans(rows: list[dict]) -> list[tuple[int, int]]:
     return out
 
 
+def placed_at_top(e: dict) -> bool:
+    """Whether a track puts the entry at the top of the screen (TOP_TAG_RE),
+    as tracks do with a caption for text in the picture."""
+    return any(TOP_TAG_RE.search(ln) for lines in e.get("texts", {}).values() for ln in lines)
+
+
 def unsure_ids(entries: list[dict], other_languages: list[str]) -> list[str]:
     """The entries the picture decides: those left out as shown in too few
     languages, whatever the count, and with exactly one other language its
-    one-language entries. An entry an earlier run marked unsure stays so."""
+    one-language entries. A one-language entry a track places at the top of
+    the screen is unsure whatever the count. An entry an earlier run marked
+    unsure stays so."""
     one = other_languages[0] if len(other_languages) == 1 else None
     out = []
     for e in entries:
@@ -236,6 +251,8 @@ def unsure_ids(entries: list[dict], other_languages: list[str]) -> list[str]:
         if reason == prepare.FEW_LANGUAGES or (state == "unsure" and len(langs) >= 2):
             out.append(e["id"])
         elif one and (state == "unsure" or reason == prepare.ONE_LANGUAGE) and langs == [one]:
+            out.append(e["id"])
+        elif (state == "unsure" or reason == prepare.ONE_LANGUAGE) and placed_at_top(e):
             out.append(e["id"])
     return out
 
