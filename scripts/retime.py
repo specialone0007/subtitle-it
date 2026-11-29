@@ -301,20 +301,26 @@ def shared_starts(
     are where the speech puts the lines read on their own. With `timing`,
     a track that srt.fit lines up with it is searched around that offset,
     so one more than TRACK_SEARCH_MS off as a whole is still found, and
-    `offset_ms` is the whole offset."""
+    `offset_ms` is the whole offset. A track srt.fit had to stretch is
+    stretched by its `scale` first, and `offset_ms` is the offset after
+    that."""
     info, placed = [], []
     for lang, cues in tracks:
         fitted = srt.fit(timing, cues) if timing and cues else {"fits": False}
         # srt.fit gives the shift that puts the track on the timing file;
         # track_offset counts track start minus target.
         coarse = -fitted["offset_ms"] if fitted["fits"] else 0
-        starts = sorted(c.start - coarse for c in cues)
+        scale = fitted["scale"] if fitted["fits"] else 1.0
+        own = sorted(round(c.start * scale) for c in cues)
+        starts = [s - coarse for s in own]
         offset, hit = track_offset(starts, targets)
         if offset is not None:
             offset += coarse
-            starts = sorted(c.start for c in cues)
+            starts = own
         used = offset is not None and hit >= TRACK_MIN_HIT
-        info.append({"language": lang, "cues": len(cues), "offset_ms": offset, "share": round(hit, 3), "used": used})
+        info.append(
+            {"language": lang, "cues": len(cues), "offset_ms": offset, "scale": scale, "share": round(hit, 3), "used": used}
+        )
         if used:
             placed.extend((s - offset, lang) for s in starts)
     placed.sort()

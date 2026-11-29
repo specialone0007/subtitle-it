@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.15.1 (2026-11-30)
+
+A film in another language is now translated from its own language
+more often: a run looks for the original even when the video has an
+English track, and takes an original-language file made for a release
+at another frame rate. On one 2023 film neither worked before, so the
+run translated from English; its original-language file now fits. Lines
+where a left-out song shares a cue with speech no longer fail every
+check.
+
+- Step 2 searches OpenSubtitles for the original language whenever the
+  video has no file in it, even when an English one is there.
+- `srt.py fit` tries the common frame-rate stretches (23.976, 24 and 25
+  fps, both ways) when a file does not fit as it is, and gives the
+  stretch as `scale`. `srt.py shift --scale` applies it, and
+  `prepare.py build` and `retime.py` use it for the other tracks. A
+  stretched track does not count towards the hint that the timing file
+  sits off the speech.
+- `srt.py fit` counts a line landing on a song of the timing file as
+  landing on speech. A translation that subtitles the songs leaves the ♪
+  off them, so on one test film 170 of 653 lines counted as landing in
+  silence.
+- `prepare.py songs` marks a cue that mixes speech with a line of a song
+  left out (`lyric_left_out`). `assemble.py check` measures its italics
+  and dashes against the speech alone, and fails a ♪ in its Turkish. On
+  one test film 12 such lines failed three fix rounds, and one round put
+  the song back in to pass.
+
 ## 0.15.0 (2026-11-30)
 
 The last readers of a run now catch far more of the lines that sound

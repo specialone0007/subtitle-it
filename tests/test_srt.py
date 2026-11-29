@@ -344,7 +344,69 @@ def test_fit_command_writes_the_result(tmp_path: Path):
     path = tmp_path / "fit.json"
     srt.main(["--result", str(path), "fit", str(a), str(a)])
     out = json.loads(path.read_text(encoding="utf-8"))
-    assert out["fits"] is True and out["offset_ms"] == 0
+    assert out["fits"] is True and out["offset_ms"] == 0 and out["scale"] == 1.0
+
+
+def test_fit_stretches_a_file_made_for_another_frame_rate(monkeypatch):
+    # A file made for a 24 fps release of a 23.976 fps video, 7 s off at
+    # the start: it drifts 0.1% further off, 6 s more by the end.
+    timing = _film(minutes=100)
+    other = srt.shift(timing, 7_000, 1 / 1.001)
+    r = srt.fit(timing, other)
+    assert r["fits"], r["reason"]
+    assert r["scale"] == 1.001 and abs(r["offset_ms"] + 7_007) <= 50
+    assert r["covered"] >= 0.99 and r["median_start_diff_ms"] == 0
+    # Put back with the numbers fit gives, the file lines up.
+    back = srt.shift(other, r["offset_ms"], r["scale"])
+    assert max(abs(a.start - b.start) for a, b in zip(timing, back)) <= 50
+    # Without the stretches the same file is a different cut or drift.
+    monkeypatch.setattr(srt, "FIT_STRETCHES", ())
+    plain = srt.fit(timing, other)
+    assert not plain["fits"] and plain["scale"] == 1.0 and "different cut or drift" in plain["reason"]
+
+
+def test_fit_says_why_a_file_fits_no_stretch():
+    # A different cut stays refused, and the reason is the one for the
+    # file as it is.
+    timing = _film(minutes=30)
+    other = [c if c.start < 600_000 else _cue(c.n, c.start + 20_000, c.end + 20_000) for c in timing]
+    r = srt.fit(timing, other)
+    assert not r["fits"] and r["scale"] == 1.0 and "different cut" in r["reason"]
+
+
+def test_fit_counts_lines_on_the_timing_files_songs_as_speech():
+    # The timing file marks every fourth line a song; a translation that
+    # subtitles the songs shows them as plain lines. They land on the
+    # songs, not in a silence.
+    timing = [_cue(c.n, c.start, c.end, f"♪ la {c.n} ♪") if c.n % 4 == 0 else c for c in _film(minutes=20)]
+    other = [_cue(c.n, c.start, c.end, f"satır {c.n}") for c in timing]
+    r = srt.fit(timing, other)
+    assert r["fits"], r["reason"]
+    assert r["on_speech"] >= 0.99 and r["covered"] >= 0.99
+    # Sound descriptions are no song: lines over them still land on nothing.
+    sounds = [_cue(c.n, c.start, c.end, "[♪ soft music]") if c.n % 4 == 0 else c for c in _film(minutes=20)]
+    r = srt.fit(sounds, other)
+    assert not r["fits"] and "land on speech or songs" in r["reason"]
+
+
+def test_is_sung():
+    assert srt.is_sung(_cue(1, 0, 1, "♪ Lanterns on the water ♪"))
+    assert srt.is_sung(_cue(1, 0, 1, "# Lanterns on the water #"))
+    assert not srt.is_sung(_cue(1, 0, 1, "[♪ soft music]"))
+    assert not srt.is_sung(_cue(1, 0, 1, "♪ ♪"))
+    assert not srt.is_sung(_cue(1, 0, 1, "Who sang that?"))
+
+
+def test_shift_stretches_from_the_start_then_moves(tmp_path: Path):
+    cues = [_cue(1, 1000, 2000), _cue(2, 3_600_000, 3_602_000)]
+    out = srt.shift(cues, 500, 1.001)
+    assert [(c.start, c.end) for c in out] == [(1501, 2502), (3_604_100, 3_606_102)]
+    assert srt.shift(cues, -500) == srt.shift(cues, -500, 1.0)
+    src, dest, path = tmp_path / "in.srt", tmp_path / "out.srt", tmp_path / "shift.json"
+    srt.write(src, cues)
+    srt.main(["--result", str(path), "shift", str(src), str(dest), "--ms", "500", "--scale", "1.001"])
+    assert json.loads(path.read_text(encoding="utf-8"))["scale"] == 1.001
+    assert [(c.start, c.end) for c in srt.parse(dest)[0]] == [(1501, 2502), (3_604_100, 3_606_102)]
 
 
 def test_looks_turkish(tmp_path: Path):

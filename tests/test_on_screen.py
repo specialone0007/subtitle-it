@@ -807,3 +807,28 @@ def test_tracks_offset_stays_quiet_when_tracks_disagree_or_are_few():
 def test_tracks_offset_counts_early_files_and_leaves_out_forced_tracks():
     tracks = [_track(x, -900) for x in ("de", "fr", "es")] + [_track("it", -900, forced=True)]
     assert prepare.tracks_offset(tracks) == {"fitting": 3, "agreeing": 3, "offset_ms": -900, "check_audio": True}
+
+
+def test_tracks_offset_leaves_out_tracks_made_for_another_frame_rate():
+    # A file that fits only once stretched was made for another release:
+    # its offset says nothing about where this video's speech is.
+    tracks = [_track(x, -900) for x in ("de", "fr", "es")]
+    for t in tracks[1:]:
+        t["scale"] = 1.001
+    assert prepare.tracks_offset(tracks) == {"fitting": 1, "agreeing": 1, "offset_ms": None, "check_audio": False}
+
+
+def test_build_stretches_a_track_made_for_another_frame_rate(tmp_path: Path):
+    # The French file was made for a 25 fps release, so every time in it is
+    # 24/25 of this video's. Stretched back, its card lines up with the
+    # Spanish one and is added.
+    fr = _film(tmp_path, "fr.srt", "Ligne", [(*CARD, "Trois jours plus tôt...")])
+    srt.write(fr, srt.shift(_cues(fr), 0, 24 / 25))
+    es = _film(tmp_path, "es.srt", "Línea", [(*CARD, "TRES DÍAS ANTES...")])
+    w = tmp_path / "work"
+    summary = prepare.build(w, _timing(tmp_path), None, None, tracks=[("fr", fr), ("es", es)])
+    on = summary["on_screen"]
+    assert [(t["language"], t["fits"], t["scale"]) for t in on["tracks"]] == [("fr", True, 1.0416667), ("es", True, 1.0)]
+    assert [(e["start"], e["end"], e["lines"]) for e in _added(_entries(w))] == [(*CARD, ["Trois jours plus tôt..."])]
+    # Only the Spanish track counts towards the hint that the timing file is off.
+    assert on["tracks_offset"]["fitting"] == 1

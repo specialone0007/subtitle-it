@@ -297,6 +297,24 @@ def test_a_track_far_off_as_a_whole_is_lined_up_with_the_timing_file_first():
     assert [t["offset_ms"] for t in info] == [200, -120] and near == targets
 
 
+def test_a_track_made_for_another_frame_rate_is_stretched_before_the_search():
+    # A file made for a 24 fps release of a 23.976 fps video: every line
+    # comes 0.1% too early, 6 s by the end of a 100-minute film.
+    gaps = [3100, 4700, 2600, 5300, 3900, 2200, 6100, 3400]
+    targets, t = [], 40_000
+    while t < 6_000_000:
+        targets.append(t)
+        t += gaps[len(targets) % len(gaps)] + 37 * (len(targets) % 11)
+    timing = [_cue(i, s, s + 1500, f"Line {i}") for i, s in enumerate(targets, 1)]
+    fast = [("fr", _track([round(s / 1.001) for s in targets])), ("de", _track([round(s / 1.001) - 80 for s in targets]))]
+    plain, _ = retime.shared_starts(fast, targets)
+    assert len(plain) < len(targets) / 2
+    shared, info = retime.shared_starts(fast, targets, timing)
+    assert [t["scale"] for t in info] == [1.001, 1.001] and all(t["used"] for t in info)
+    # Stretched back, a start can round a millisecond off.
+    assert len(shared) == len(targets) and max(abs(a - b) for a, b in zip(shared, targets)) <= 1
+
+
 def _write_words(path: Path, words) -> Path:
     path.write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
     return path

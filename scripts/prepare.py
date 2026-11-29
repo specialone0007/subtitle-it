@@ -473,11 +473,11 @@ def on_screen(
         info = {"language": lang, "path": str(path), "forced": is_forced, "cues": len(cues)}
         if not is_forced and cues:
             f = srt.fit(timing, cues)
-            info.update(fits=f["fits"], offset_ms=f["offset_ms"], reason=f["reason"])
+            info.update(fits=f["fits"], offset_ms=f["offset_ms"], scale=f["scale"], reason=f["reason"])
             if not f["fits"]:
                 summary_tracks.append(info)
                 continue
-            cues = srt.shift(cues, f["offset_ms"])
+            cues = srt.shift(cues, f["offset_ms"], f["scale"])
         summary_tracks.append(info)
         for c, covered in zip(cues, srt._coverage(cues, cover) if cues and timing else []):
             if c.end <= c.start:
@@ -615,7 +615,9 @@ def tracks_offset(tracks: list[dict], timing_language: str | None = None) -> dic
     """Whether the other tracks agree that the timing file sits off them:
     `fitting` counts the tracks that fit (forced ones and, when known, those
     in the timing file's own language left out: a second track of one
-    language usually shares the timing file's times, right or wrong),
+    language usually shares the timing file's times, right or wrong; and
+    those that fit only once stretched, which were made for another
+    release, so their offset says nothing about this video),
     `agreeing` those off by more than TRACKS_OFF_MS the way most are,
     `offset_ms` their median offset (positive: the timing file comes
     later than they do), and `check_audio` whether that is enough to check
@@ -624,7 +626,10 @@ def tracks_offset(tracks: list[dict], timing_language: str | None = None) -> dic
     offs = [
         t["offset_ms"]
         for t in tracks
-        if not t.get("forced") and t.get("fits") and not (own and t["language"].lower().split("-")[0] == own)
+        if not t.get("forced")
+        and t.get("fits")
+        and t.get("scale", 1.0) == 1.0
+        and not (own and t["language"].lower().split("-")[0] == own)
     ]
     late = [o for o in offs if o > TRACKS_OFF_MS]
     early = [o for o in offs if o < -TRACKS_OFF_MS]
@@ -1262,6 +1267,8 @@ def read_song_choice(work: Path, key: str = "keep") -> list[tuple[int, int]]:
 
 # A song cue the bible writer found (songs.json `sung`) rather than the build.
 SONG_BY_BIBLE = "bible"
+# The row key `songs` sets on a cue whose lyric line belongs to a song left out.
+LYRIC_LEFT_OUT = "lyric_left_out"
 
 
 def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
@@ -1296,6 +1303,24 @@ def is_musical(work: Path) -> bool:
     except (OSError, ValueError):
         return False
     return isinstance(data, dict) and data.get("musical") is True
+
+
+def _song_kept_next_to(rows: list[dict], i: int) -> bool:
+    """Whether a kept song cue lies next to the mixed cue rows[i], before
+    or after it, with no cue of speech alone between them: other mixed
+    cues and cues left out of the file do not part them."""
+    for step in (-1, 1):
+        j = i + step
+        while 0 <= j < len(rows):
+            r = rows[j]
+            if r.get("song"):
+                if not r.get("left_out"):
+                    return True
+                break
+            if not (r.get("left_out") or r.get("sound_only") or any(srt.lyric_lines(r["timing_lines"]))):
+                break
+            j += step
+    return False
 
 
 def songs(work: Path, mode: str) -> dict:
@@ -1333,6 +1358,22 @@ def songs(work: Path, mode: str) -> dict:
             r.pop("left_out", None)
         else:
             r["left_out"] = "song"
+    # A cue that mixes a lyric line with speech is translated for its
+    # speech. When its song is left out, the Turkish holds the speech alone,
+    # and `assemble.py check` measures it against that. A kept range is
+    # drawn over the cues marked as songs, so a mixed cue that starts or
+    # ends a song falls just outside it: a kept song next to it decides.
+    mixed = 0
+    for i, r in enumerate(rows):
+        r.pop(LYRIC_LEFT_OUT, None)
+        if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get("sound_only"):
+            continue
+        if not any(srt.lyric_lines(r["timing_lines"])):
+            continue
+        n = r["n"]
+        if not (mode == "all" or any(a <= n <= b for a, b in keep) or _song_kept_next_to(rows, i)):
+            r[LYRIC_LEFT_OUT] = True
+            mixed += 1
     tmp = work / "cues.json.tmp"
     tmp.write_text(json.dumps(rows, ensure_ascii=False, indent=0), encoding="utf-8")
     _swap(tmp, work / "cues.json")
@@ -1343,6 +1384,7 @@ def songs(work: Path, mode: str) -> dict:
         "found_by_bible": found,
         "kept": len(song_rows) - len(left),
         "left_out": len(left),
+        "mixed_cues_left_out": mixed,
         "note": note,
     }
 

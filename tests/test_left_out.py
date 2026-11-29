@@ -67,6 +67,20 @@ def test_lyric(lines, lyric):
     assert srt.is_lyric(lines) is lyric
 
 
+@pytest.mark.parametrize(
+    ("lines", "sung"),
+    [
+        (["<i>♪ Lanterns on the water ♪</i>", "- Who sang that?"], [True, False]),
+        (["Who is it?", "<i>- ♪ Down by the harbour ♪</i>"], [False, True]),
+        (["♪ Every lamp along the pier", "and every boat at rest...", "- Quiet!"], [True, True, False]),
+        (["♪ ♪", "Turn it off!"], [False, False]),
+        (["Turn it off!"], [False]),
+    ],
+)
+def test_lyric_lines(lines, sung):
+    assert srt.lyric_lines(lines) == sung
+
+
 FILM = """1
 00:00:01,000 --> 00:00:02,000
 Come here.
@@ -133,7 +147,15 @@ def chunk_cues(w: Path) -> list[int]:
 def test_story_mode_keeps_only_the_songs_the_bible_lists(work: Path):
     (work / "songs.json").write_text(json.dumps({"keep": [{"first": 7, "last": 7, "why": "sung on screen"}]}))
     out = prepare.songs(work, "story")
-    assert out == {"mode": "story", "song_cues": 2, "found_by_bible": 0, "kept": 1, "left_out": 1, "note": None}
+    assert out == {
+        "mode": "story",
+        "song_cues": 2,
+        "found_by_bible": 0,
+        "kept": 1,
+        "left_out": 1,
+        "mixed_cues_left_out": 0,
+        "note": None,
+    }
     assert chunk_cues(work) == [1, 3, 4, 7, 8]
 
 
@@ -191,8 +213,119 @@ def test_a_film_with_no_songs_gets_no_song_note(tmp_path: Path):
         "found_by_bible": 0,
         "kept": 0,
         "left_out": 0,
+        "mixed_cues_left_out": 0,
         "note": None,
     }
+
+
+MIXED = """1
+00:00:01,000 --> 00:00:02,000
+Come here.
+
+2
+00:00:03,000 --> 00:00:04,000
+<i>♪ Lanterns on the water ♪</i>
+
+3
+00:00:05,000 --> 00:00:06,000
+<i>♪ Lanterns on the water ♪</i>
+- Who sang that?
+
+4
+00:00:07,000 --> 00:00:08,000
+- Where?
+<i>- ♪ Down by the harbour ♪</i>
+
+5
+00:00:09,000 --> 00:00:10,000
+Goodbye.
+"""
+
+
+@pytest.fixture
+def mixed(tmp_path: Path) -> Path:
+    src = tmp_path / "film.en.srt"
+    src.write_text(MIXED, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, src, None, None)
+    (w / "out").mkdir(exist_ok=True)
+    return w
+
+
+def _check(w: Path, tr: str) -> list[tuple[int, str]]:
+    (w / "out" / "tr_01.txt").write_text(tr, encoding="utf-8")
+    return [(x["cue"], x["check"]) for x in assemble.run_checks(w)["hard"]]
+
+
+def test_a_cue_that_mixes_a_left_out_song_with_speech_is_checked_on_its_speech(mixed: Path):
+    # In one 2023 film twelve such cues failed every check and fix round:
+    # the translators wrote the speech alone, as they should, and the
+    # checks wanted the song's italics and dashes too.
+    out = prepare.songs(mixed, "skip")
+    assert (out["left_out"], out["mixed_cues_left_out"]) == (1, 2)
+    assert [n for n, r in rows(mixed).items() if r.get(prepare.LYRIC_LEFT_OUT)] == [3, 4]
+    speech = "1\nGel buraya.\n\n3\nKim söyledi?\n\n4\nNerede?\n\n5\nHoşça kal.\n"
+    assert _check(mixed, speech) == []
+    # The song put back in: the check names it, and the dashes and italics
+    # of a second speaker that is a song are wrong too.
+    sung = "1\nGel buraya.\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n4\nNerede?\n\n5\nHoşça kal.\n"
+    assert _check(mixed, sung) == [(3, "left-out song"), (3, "italic tags"), (3, "dialogue dashes")]
+    # Song italics without the ♪ are caught as italics.
+    italic = "1\nGel buraya.\n\n3\n<i>Kim söyledi?</i>\n\n4\nNerede?\n\n5\nHoşça kal.\n"
+    assert _check(mixed, italic) == [(3, "italic tags")]
+
+
+def test_a_cue_whose_song_is_kept_is_checked_whole(mixed: Path):
+    (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 4, "why": "sung on screen"}]}))
+    assert prepare.songs(mixed, "story")["mixed_cues_left_out"] == 0
+    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
+    tr += "4\n- Nerede?\n<i>- ♪ Limanın orada ♪</i>\n\n5\nHoşça kal.\n"
+    assert _check(mixed, tr) == []
+    # Running again recomputes: `skip` leaves the songs out after all.
+    assert prepare.songs(mixed, "skip")["mixed_cues_left_out"] == 2
+    assert prepare.songs(mixed, "all")["mixed_cues_left_out"] == 0
+    assert not any(r.get(prepare.LYRIC_LEFT_OUT) for r in rows(mixed).values())
+
+
+def test_a_mixed_cue_just_outside_a_kept_range_keeps_its_song(mixed: Path):
+    # The bible writer draws its range over the cues marked as songs, here
+    # cue 2 alone. Cues 3 and 4 carry on that song, so their lyrics stay.
+    (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 2, "why": "sung on screen"}]}))
+    assert prepare.songs(mixed, "story")["mixed_cues_left_out"] == 0
+    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
+    tr += "4\n- Nerede?\n<i>- ♪ Limanın orada ♪</i>\n\n5\nHoşça kal.\n"
+    assert _check(mixed, tr) == []
+
+
+# One letter per cue: K a kept song cue, L a left-out one, M a cue mixing
+# a lyric with speech, m the mixed cue asked about, S speech alone, x a
+# cue left out of the file (a bare sound).
+_KINDS = {
+    "K": {"song": True, "timing_lines": ["♪ Lanterns on the water ♪"]},
+    "L": {"song": True, "left_out": "song", "timing_lines": ["♪ Lanterns on the water ♪"]},
+    "M": {"timing_lines": ["♪ Lanterns on the water ♪", "- Who sang that?"]},
+    "S": {"timing_lines": ["Who sang that?"]},
+    "x": {"left_out": "sound", "timing_lines": ["Oh."]},
+}
+
+
+@pytest.mark.parametrize(
+    ("cues", "expected"),
+    [
+        ("Km", True),  # just after a kept song
+        ("mK", True),  # just before one
+        ("KMm", True),  # a second mixed cue carries the song on too
+        ("Kxm", True),  # a cue left out of the file does not part them
+        ("KSm", False),  # speech alone between them: another scene
+        ("KSSSm", False),
+        ("Lm", False),  # its song is left out
+        ("LmK", True),  # a kept song on either side is enough
+        ("SmS", False),  # no song at all
+    ],
+)
+def test_song_kept_next_to(cues: str, expected: bool):
+    rows = [dict(_KINDS[c.upper() if c == "m" else c], n=k) for k, c in enumerate(cues, 1)]
+    assert prepare._song_kept_next_to(rows, cues.index("m")) is expected
 
 
 # A file that marks no lyric: no ♪, no italics. An opening song (1-2), a
@@ -270,7 +403,15 @@ def test_unmarked_songs_the_bible_writer_found_are_marked_then_chosen(unmarked: 
     out = prepare.songs(unmarked, "story")
     # The bare sound at 6 stays a bare sound: a range never takes a cue
     # the build already left out.
-    assert out == {"mode": "story", "song_cues": 4, "found_by_bible": 4, "kept": 2, "left_out": 2, "note": None}
+    assert out == {
+        "mode": "story",
+        "song_cues": 4,
+        "found_by_bible": 4,
+        "kept": 2,
+        "left_out": 2,
+        "mixed_cues_left_out": 0,
+        "note": None,
+    }
     r = rows(unmarked)
     assert [n for n in r if r[n].get("song")] == [1, 2, 4, 5] and r[1]["song_by"] == "bible"
     assert r[6]["left_out"] == "sound" and "song" not in r[6]

@@ -136,6 +136,12 @@ def song_cue(row: dict) -> bool:
     return bool(row.get("song")) or any("♪" in ln or "♫" in ln for ln in lines)
 
 
+def speech_of(lines: list[str]) -> list[str]:
+    """The lines of a cue that are speech: neither a song lyric nor a line
+    with no words. Empty when the whole cue is sung."""
+    return [ln for ln, sung in zip(lines, srt.lyric_lines(lines)) if not sung and WORDISH_RE.search(srt.strip_tags(ln))]
+
+
 REVIEW_FIX_RE = re.compile(r"^fix_review(?:_\d+)?\.txt$")
 LISTEN_FIX_RE = re.compile(r"^fix_listen_\d+\.txt$")
 LISTEN_CHECK_FIX = "fix_listencheck.txt"
@@ -714,6 +720,14 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             continue
         src = c.lines
         ref = rows[c.n]["en"] or rows[c.n]["source"] or src
+        sung_here = song_cue(rows[c.n])
+        speech = speech_of(src) if rows[c.n].get(prepare.LYRIC_LEFT_OUT) else None
+        if speech:
+            # A line of a song left out shares this cue with speech: the
+            # Turkish holds the speech alone, one speaker's with no dash.
+            if any("♪" in ln or "♫" in ln for ln in tr):
+                h(c.n, "left-out song", "this cue's song is left out: keep only the speech, with no ♪ and no song italics")
+            src, sung_here = speech, False
         src_italic, tr_italic = bool(ITALIC_RE.search("".join(src))), bool(ITALIC_RE.search("".join(tr)))
         if src_italic and word_italics(src):
             if tr_italic:
@@ -722,11 +736,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
                     "stray italics",
                     "the source has italics on one word only, mostly a slip in its file: drop them unless that word is stressed",
                 )
-        elif src_italic != tr_italic and not (tr_italic and song_cue(rows[c.n])):
+        elif src_italic != tr_italic and not (tr_italic and sung_here):
             # A song is in italics in Turkish (the pack's Songs rule), also
             # where the source file shows it plain.
             h(c.n, "italic tags", "source and Turkish differ")
-        src_dashes = srt.dialogue_dashes(src, prev_lines.get(c.n))
+        src_dashes = 0 if speech and srt.dash_lines(src) < 2 else srt.dialogue_dashes(src, prev_lines.get(c.n))
         if src_dashes != srt.dash_lines(tr):
             h(c.n, "dialogue dashes", f"source {src_dashes}, Turkish {srt.dash_lines(tr)}")
         if any(LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in tr) and not any(
