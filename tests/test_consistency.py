@@ -567,6 +567,21 @@ def test_brackets_of_one_place_each_are_one_line_together(tmp_path: Path):
     ]
 
 
+def test_a_number_in_the_prose_between_two_brackets_is_no_cue(tmp_path: Path):
+    note = (
+        "## Tone notes\n"
+        '- "Fair winds" (2), thrown back 50 minutes later (5-6): identical Turkish\n'
+        "## Repeated lines\n"
+        '- "Mind the tide" (3), then 40 minutes on (9) → "Akıntıya dikkat"; "Softie" (20, 30) twice in 12 seconds\n'
+    )
+    (tmp_path / "bible.md").write_text(note, encoding="utf-8")
+    assert bible.same_word_lines(tmp_path) == [
+        {"places": [[2], [5, 6]], "turkish": None},
+        {"places": [[3], [9]], "turkish": "Akıntıya dikkat"},
+        {"places": [[20], [30]], "turkish": None},
+    ]
+
+
 def test_a_number_inside_a_quoted_line_is_no_cue(tmp_path: Path):
     note = '## Repeated lines\n- "Pier 12 at 9; not before" (3; 7) → "Saat 9\'da 12. iskele"\n'
     (tmp_path / "bible.md").write_text(note, encoding="utf-8")
@@ -645,6 +660,21 @@ def test_the_bibles_turkish_and_not_the_first_cue_is_the_wording_to_match(tmp_pa
     (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3)\n', encoding="utf-8")
     got = repeated(w)
     assert sorted(got) == [3] and got[3]["ref"] == 1
+
+
+def test_two_cues_of_a_bible_line_are_never_told_to_copy_each_other(tmp_path: Path):
+    # A third cue outside the bible's entry says the line too. `repeat
+    # drift` counts it and tells cue 1 to match cue 3; the bible's two
+    # places alone would tie, and send cue 3 to cue 1's wording.
+    tr = ["Tutuklusun.", "Sakin olun.", "Tutuklusunuz.", "Sakin olun.", "Tutuklusunuz."]
+    w = make_work(tmp_path, [*ARREST_ENGLISH, "Calm down.", "You're under arrest."], tr)
+    (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3)\n', encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [1] and got[1]["check"] == "bible repeat" and got[1]["ref"] == 3
+    assert warned(w, "repeat drift") == {}
+    assemble.run_checks(w)
+    rows = part_rows(w)
+    assert "repeat match: keep this wording" in rows[3] and "repeat match" not in rows[1]
 
 
 FAIR_ENGLISH = ["Hello there.", "Well, fair winds, sailor.", "Hold on.", "Well, fair winds, sailor.", "Okay."]

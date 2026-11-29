@@ -261,6 +261,7 @@ def test_review_parts_keep_only_the_notes_a_reviewer_acts_on(tmp_path: Path):
         {"check": "term drift", "cue": 4, "detail": "x" * 300},
         {"check": "spelling", "cue": 5, "detail": "same"},
         {"check": "spelling", "cue": 5, "detail": "same"},
+        {"check": "repeat drift", "cue": 6, "detail": "y" * 300},
     ]
     (w / "checks.json").write_text(json.dumps({"hard": [], "warnings": warn}), encoding="utf-8")
     rows = {
@@ -272,6 +273,8 @@ def test_review_parts_keep_only_the_notes_a_reviewer_acts_on(tmp_path: Path):
     assert "only the Turkish is fast" in rows["2"] and rows["3"] == ""
     assert len(rows["4"]) == assemble.NOTE_CHARS and rows["4"].endswith("…")
     assert rows["5"] == "spelling: same"
+    # A repeat note quotes a wording to copy and says where: it is cut later.
+    assert len(rows["6"]) == assemble.REPEAT_NOTE_CHARS and rows["6"].endswith("…")
 
 
 def test_reviews_join_the_parts_notes_and_name_the_missing(tmp_path: Path):

@@ -1310,10 +1310,13 @@ def same_word_lines(work: Path) -> list[dict]:
     brackets parts two places of one line, never two lines: '"Fair winds"
     (212, Mara; 1480-1481, Joe)' is one line. A ";" outside brackets
     parts two items, and within an item the brackets that name one place
-    each and the numbers outside brackets are one line together: '"Fair
-    winds" (212), thrown back (1480-1481)'. A number inside quotes is
-    part of the line quoted, never a cue. Every entry of the "Repeated
-    lines" section counts, whatever its words."""
+    each are one line together: '"Fair winds" (212), thrown back
+    (1480-1481)'. A number outside brackets is a place of that line only
+    when the item's brackets name fewer than two: '"Fair winds" (212)
+    comes back at 1480', but not the 50 of '(212), thrown back 50 minutes
+    later (1480-1481)'. A number inside quotes is part of the line
+    quoted, never a cue. Every entry of the "Repeated lines" section
+    counts, whatever its words."""
     lines = []
     for section, ln in _bible_lines(work):
         if section != REPEATS_SECTION and not SAME_WORDS_RE.search(ln):
@@ -1338,13 +1341,18 @@ def _item_lines(ln: str, bare: str, flat: str, start: int, end: int) -> list[dic
 
     out = []
     single: list[tuple[int, list[list[int]]]] = []
+    named = 0
     for m in BRACKET_RE.finditer(bare, start, end):
         places = _places(m.group(1))
+        named += len(places)
         if len(places) > 1:
             out.append({"places": places, "turkish": turkish_after(m.end())})
         elif places:
             single.append((m.end(), places))
-    single += [(m.end(), _places(m.group(0))) for m in CUE_SPAN_RE.finditer(flat, start, end)]
+    # Brackets that name two places hold the whole line: a number in the
+    # prose around them ("50 minutes later") is then no cue.
+    if named < 2:
+        single += [(m.end(), _places(m.group(0))) for m in CUE_SPAN_RE.finditer(flat, start, end)]
     if single:
         single.sort()
         places = []

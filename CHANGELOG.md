@@ -34,8 +34,12 @@ the two match.
 - Where the bible gives a line's Turkish, that is the wording to match,
   and `repeat drift` no longer tells a cue that already says it to copy
   an earlier cue that does not.
-- A repeated-line note may give each place its own brackets, and a
-  number inside the quoted line is not read as a cue.
+- A repeated-line note may give each place its own brackets. A number
+  inside the quoted line is not read as a cue, and neither is one in the
+  words around two such brackets ("50 minutes later").
+- Two cues of a line the bible lists with no Turkish are no longer told
+  to copy each other when a third cue outside the entry says the line
+  too.
 - The note quotes the Turkish to match, so the reviewer of one part can
   match a line in a part it never reads. A repeat note in a review part
   is cut at 250 characters, not 100, so the wording, its cue and the

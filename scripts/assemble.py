@@ -842,10 +842,13 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     # says the same words it is a `bible repeat`; where they differ (one
     # character turns the other's line round) a `bible echo`, which the
     # reviewer weighs.
-    # A place with a cue the check above already named is told once.
+    # A place with a cue the check above already named is told once. Nor
+    # is a place told to match one that the check above told to change:
+    # it counts every cue with these source words and this one only the
+    # bible's places, so the two could send a pair to each other's wording.
     told = {x["cue"] for x in warn if x["check"] in REPEAT_CHECKS}
     for x in bible_line_drift(bible_lines, drafted, rows):
-        if told & set(x["cues"]):
+        if told & {*x["cues"], *(x["at"] or [])}:
             continue
         ref = x["at"][0] if x["at"] else None
         where_ = "in the bible" if ref is None else f"at {_cue_span(x['at'])}"
