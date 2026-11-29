@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.14.1 (2026-11-29)
+
+A line the film says twice on purpose now reads the same both times.
+When one character throws another's words back at them an hour later,
+the viewer should hear the same line again. The two places are
+translated by different agents that never see each other's work, so
+until now they could come out in other words. The film bible now gives
+one Turkish wording for each such line, and a new check compares the
+places even when the line is cut over other cues the second time. On one
+2026 film, a line said in one cue came back 50 minutes later over two
+cues in another word order: the check now names it, and is quiet once
+the two match.
+
+- The bible has a new section, "Repeated lines": each line the film says
+  again on purpose, the cues of each time it is said, and its Turkish.
+  The translator writes that Turkish in every place.
+- `bible.py` reads a repeated-line note by its brackets. Before, a ";"
+  inside brackets cut one line in two and paired cues of different
+  lines. On that film it built 2 wrong groups from a note of 3 lines; it
+  now builds the 3 right ones.
+- `assemble.py check` compares each such line place by place. A place is
+  the cues that say the line once, up to 3. `repeat drift` matches one
+  cue against one cue with the same source words, so it could not see a
+  line cut over other cues.
+- Where the source says the same words each time, a difference is a
+  `bible repeat`. Where a word changes, it is the new warning
+  `bible echo`, which goes to the reviewer and not to the polish fixer.
+  A place that holds every word of the bible's Turkish, with any ending,
+  passes.
+- The note quotes the Turkish to match, so the reviewer of one part can
+  match a line in a part it never reads. The listener's file lists such
+  places under `echo`, and an edit that makes them differ is dropped.
+- Docs: `cue_map.json` maps the draft's numbers, not the delivered
+  file's. A credit cue at the top moves every delivered number up by
+  one, and `delivered_map.json` is the map for those. The skill and
+  `ARCHITECTURE.md` said otherwise.
+
 ## 0.14.0 (2026-11-29)
 
 A line now shows when it is said. Some subtitle files start every line
