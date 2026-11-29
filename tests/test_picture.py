@@ -793,6 +793,40 @@ def test_frames_are_saved_again_after_a_shift_of_the_whole_file(tmp_path: Path, 
     assert (sign["state"], sign["picture"]) == ("cue", "shown")
 
 
+def test_frames_of_a_held_card_are_kept_and_an_entry_that_moved_saves_them_again(tmp_path: Path, monkeypatch, capsys):
+    def held(count):
+        # The card is held from 1.5 to 4.5 s: one frame is read for the three.
+        stats = _distinct(count)
+        stats[1:4] = [(255, _card(200))] * 3
+        return stats
+
+    calls = _fake_ffmpeg(monkeypatch, measure=held)
+    plan = {"n": 2, "start": 14_000, "end": 16_500, "new_start": 14_600, "new_end": 17_000}
+    w, again = _picture_steps(tmp_path / "run", True, calls, plan)
+    assert again["unchanged"] is True and again["repeats"] == 2
+    # The frame read for the card lists the credit line too, which only the
+    # two frames after it are near.
+    read, repeat = _json(w / prepare.FRAMES_FILE)["frames"][1:3]
+    assert len(read["entries"]) == 2 and len(screen.near(list(_entries(w).values()), read["ms"])) == 1
+    assert repeat["same_as"] == read["file"]
+    w2, _ = _picture_steps(tmp_path / "longer", False, calls, plan)
+    _ends_the_same(w, w2)
+    # An entry with no frames of its own moves away from the frames near
+    # it: the picks stay, and the frames are saved again.
+    (tmp_path / "moved").mkdir()
+    w, ids = _screen_film(tmp_path / "moved")
+    video = tmp_path / "moved" / "Film.mkv"
+    screen.frames(w, video)
+    assert screen.frames(w, video)["unchanged"] is True
+    rows = _json(w / prepare.ON_SCREEN_FILE)
+    for e in rows:
+        if e["id"] == ids["Sous-titres : Jean"]:
+            e["start"], e["end"] = e["start"] + 60_000, e["end"] + 60_000
+    (w / prepare.ON_SCREEN_FILE).write_text(json.dumps(rows), encoding="utf-8")
+    picks = _json(w / prepare.FRAMES_FILE)["picks"]
+    assert screen.frames(w, video)["unchanged"] is False and _json(w / prepare.FRAMES_FILE)["picks"] == picks
+
+
 def test_a_build_clears_the_frames_unless_it_is_told_to_keep_them(tmp_path: Path, monkeypatch):
     _fake_ffmpeg(monkeypatch)
     w = _one_language_build(tmp_path)

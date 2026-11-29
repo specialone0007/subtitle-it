@@ -472,7 +472,12 @@ def _already_saved(work: Path, video: Path, plan: dict, entries: list[dict]) -> 
         return None
     if old.get("video") != str(video) or old.get("picks") != [list(p) for p in plan["picks"]]:
         return None
-    if any(f["entries"] != near(entries, f["ms"]) or not Path(f["path"]).exists() for f in old["frames"]):
+    # What this run would list for each frame: the frame read for a held
+    # picture also lists the entries near the frames marked `same_as` it.
+    now = [{"file": f["file"], "entries": near(entries, f["ms"])} for f in old["frames"]]
+    at = {f["file"]: k for k, f in enumerate(now)}
+    mark_reads(now, [DARK if f.get("dark") else at.get(f.get("same_as")) for f in old["frames"]])
+    if any(n["entries"] != f["entries"] or not Path(f["path"]).exists() for n, f in zip(now, old["frames"])):
         return None
     return old
 

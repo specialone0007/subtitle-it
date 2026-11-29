@@ -359,7 +359,9 @@ subtitle file. In this order:
    new times are the ones the readers read: go on. Otherwise it saved new
    frames and deleted what the readers wrote: start the readers again as
    in item 4, wait for them, and say in one line of the report that the
-   frames were read twice.
+   frames were read twice. With an `error` from this run, do as item 3
+   says for its own: one line in the report, no readers, and item 7 left
+   out.
 7. When the readers are done, run `screen.py collect --work WORK`. When its
    `redo` is set, start one more `subtitle-it:screen-reader` with that
    batch file, then run `collect` again; never a third time. Frames still
@@ -371,9 +373,9 @@ subtitle file. In this order:
    the picture showed to the entries: an unsure entry the picture shows
    is added, and a story text that no track and no timing cue holds
    becomes a cue of its own. Keep its `on_screen.picture` counts for the
-   report. When item 3 gave an `error`, leave `--screen` out: the build
-   takes the shifted files and `--retime` as item 6 lists them, and when
-   item 5 changed nothing, run only `chunks`.
+   report. When `frames` gave an `error`, in item 3 or in item 6, leave
+   `--screen` out: the build takes the shifted files and `--retime` as
+   item 6 lists them, and when item 5 changed nothing, run only `chunks`.
 
 The readers' usage goes with the `hints_bible` mark, as
 `--agent screen-reader:<tokens>:<ms>`, so the report counts them in the
