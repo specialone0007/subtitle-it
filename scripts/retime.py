@@ -87,7 +87,10 @@ ALONE_LATE_MS = 400
 
 # A track is put on the file's times by the one offset most of its starts
 # share, looked for this far either way; a track with fewer than
-# TRACK_MIN_HIT of the readings near one of its starts is not used.
+# TRACK_MIN_HIT of the readings near one of its starts is not used. Another
+# edition's track can sit further off as a whole (a promo or a studio logo
+# before the film): srt.fit lines it up with the timing file first, as
+# `prepare.py build` does, and the search runs around that offset.
 TRACK_SEARCH_MS = 10_000
 TRACK_BIN_MS = 50
 TRACK_HIT_MS = 150
@@ -290,14 +293,26 @@ def needed(languages: int) -> int:
     return 1 if languages <= 1 else max(2, math.ceil(TRACK_SHARE * languages))
 
 
-def shared_starts(tracks: list[tuple[str, list[srt.Cue]]], targets: list[int]) -> tuple[list[int], list[dict]]:
+def shared_starts(
+    tracks: list[tuple[str, list[srt.Cue]]], targets: list[int], timing: list[srt.Cue] | None = None
+) -> tuple[list[int], list[dict]]:
     """The starts the tracks agree on, on the timing file's times, and what
     was found about each track. `tracks` are (language, cues); `targets`
-    are where the speech puts the lines read on their own."""
+    are where the speech puts the lines read on their own. With `timing`,
+    a track that srt.fit lines up with it is searched around that offset,
+    so one more than TRACK_SEARCH_MS off as a whole is still found, and
+    `offset_ms` is the whole offset."""
     info, placed = [], []
     for lang, cues in tracks:
-        starts = sorted(c.start for c in cues)
+        fitted = srt.fit(timing, cues) if timing and cues else {"fits": False}
+        # srt.fit gives the shift that puts the track on the timing file;
+        # track_offset counts track start minus target.
+        coarse = -fitted["offset_ms"] if fitted["fits"] else 0
+        starts = sorted(c.start - coarse for c in cues)
         offset, hit = track_offset(starts, targets)
+        if offset is not None:
+            offset += coarse
+            starts = sorted(c.start for c in cues)
         used = offset is not None and hit >= TRACK_MIN_HIT
         info.append({"language": lang, "cues": len(cues), "offset_ms": offset, "share": round(hit, 3), "used": used})
         if used:
@@ -493,7 +508,7 @@ def plan(timing: list[srt.Cue], words: list[transcribe.Word], tracks: list[tuple
     if lead is None:
         return {**out, "verdict": f"too little speech matched: fewer than {MIN_READINGS} lines read; nothing moves"}
     targets = sorted(r.start + lead for r in readings.values() if r.strong and r.start is not None)
-    shared, info = shared_starts(tracks, targets)
+    shared, info = shared_starts(tracks, targets, timing)
     moves, kept, disputed = decide(timing, readings, lead, shared)
     carry(timing, moves, readings, shared)
     new, given_up, held = settle(timing, moves, readings)

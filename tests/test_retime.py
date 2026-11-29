@@ -275,6 +275,28 @@ def test_a_start_is_shared_when_enough_languages_have_it():
     assert retime.shared_starts(extra, targets)[0] == targets
 
 
+def test_a_track_far_off_as_a_whole_is_lined_up_with_the_timing_file_first():
+    # Another edition without the promo the timing file's video opens
+    # with: its every line 32.6 s earlier. The search alone looks 10 s
+    # either way and finds only noise there; srt.fit finds the offset, as
+    # the build does, and the search runs around it.
+    gaps = [3100, 4700, 2600, 5300, 3900, 2200, 6100, 3400]
+    targets, t = [], 40_000
+    for i in range(60):
+        targets.append(t)
+        t += gaps[i % len(gaps)] + 37 * i
+    timing = [_cue(i, s, s + 1500, f"Line {i}") for i, s in enumerate(targets, 1)]
+    far = [("fr", _track(targets, -32_600 + 200)), ("de", _track(targets, -32_600 - 120))]
+    alone, info = retime.shared_starts(far, targets)
+    assert not any(t["used"] for t in info) and alone == []
+    shared, info = retime.shared_starts(far, targets, timing)
+    assert [(t["language"], t["offset_ms"], t["used"]) for t in info] == [("fr", -32_400, True), ("de", -32_720, True)]
+    assert shared == targets
+    # A track near the timing file is found as before.
+    near, info = retime.shared_starts(_tracks(targets), targets, timing)
+    assert [t["offset_ms"] for t in info] == [200, -120] and near == targets
+
+
 def _write_words(path: Path, words) -> Path:
     path.write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
     return path
