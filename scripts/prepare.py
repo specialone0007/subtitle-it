@@ -297,8 +297,8 @@ def need_languages(n: int) -> int:
 
 
 def is_story_kind(kind: str | None) -> bool:
-    """A kind of text that is story text: not credits, a logo or the
-    background."""
+    """A kind of text that is story text: not credits, a logo, a promo for
+    another title or the background."""
     return kind in READER_KINDS and kind not in NOT_STORY_KINDS
 
 

@@ -248,6 +248,19 @@ def test_a_file_that_marks_its_lyrics_is_not_unmarked(work: Path, tmp_path: Path
     assert out["song_cues"] == 0 and out["lyrics_unmarked"] is False
 
 
+def test_a_source_file_that_marks_a_lyric_counts_too(tmp_path: Path):
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(UNMARKED, encoding="utf-8")
+    # The source marks one ♪, in a cue mixed with speech, so no cue is a
+    # song; the plain timing file alone would read as unmarked.
+    source = tmp_path / "film.de.srt"
+    source.write_text(UNMARKED.replace("Down by the harbour wall", "♪ La la ♪\nTurn it off!"), encoding="utf-8")
+    out = prepare.build(tmp_path / "w", timing, source, timing)
+    assert out["song_cues"] == 0 and out["lyrics_unmarked"] is False
+    source.write_text(UNMARKED, encoding="utf-8")
+    assert prepare.build(tmp_path / "w2", timing, source, timing)["lyrics_unmarked"] is True
+
+
 def test_unmarked_songs_the_bible_writer_found_are_marked_then_chosen(unmarked: Path):
     songs = {
         "sung": [{"first": 1, "last": 2, "why": "opening song"}, {"first": 4, "last": 6, "why": "sung on screen"}],
