@@ -525,6 +525,101 @@ def test_same_word_groups_skip_looser_words(tmp_path: Path):
     assert bible.same_word_groups(tmp_path) == []
 
 
+def test_a_semicolon_inside_brackets_parts_two_places_of_one_line(tmp_path: Path):
+    # One note, three lines; each bracket holds the places of one of them.
+    note = (
+        "## Tone notes\n"
+        '- "Fair winds" (2, Mara; 9, Joe): same Turkish both times. Likewise "Mind the tide" '
+        '(4 Mara; 11-12 Joe) and "very seaworthy" (6, 14).\n'
+    )
+    (tmp_path / "bible.md").write_text(note, encoding="utf-8")
+    assert [x["places"] for x in bible.same_word_lines(tmp_path)] == [[[2], [9]], [[4], [11, 12]], [[6], [14]]]
+    assert bible.same_word_groups(tmp_path) == [{2, 9}, {4, 11, 12}, {6, 14}]
+
+
+def test_every_entry_of_the_repeated_lines_section_counts_with_its_turkish(tmp_path: Path):
+    note = (
+        "## Repeated lines\n"
+        '- "Fair winds, sailor" (2; 5-6) → "Rüzgârın bol olsun denizci"\n'
+        '- "Mind the tide" (3, 8)\n'
+        "## Tone notes\n"
+        '- "Softie" (20, 30) → "korkak"\n'
+    )
+    (tmp_path / "bible.md").write_text(note, encoding="utf-8")
+    assert bible.same_word_lines(tmp_path) == [
+        {"places": [[2], [5, 6]], "turkish": "Rüzgârın bol olsun denizci"},
+        {"places": [[3], [8]], "turkish": None},
+    ]
+
+
+def repeated(w: Path) -> dict[int, dict]:
+    kinds = ("bible repeat", "bible echo")
+    return {x["cue"]: x for x in assemble.run_checks(w, write=False)["warnings"] if x["check"] in kinds}
+
+
+def test_a_bible_line_cut_over_other_cues_each_time_is_matched_as_a_whole(tmp_path: Path):
+    english = ["Hello there.", "Fair winds, and a calm sea to you.", "Hold on.", "Fair winds,", "and a calm sea to you.", "Okay."]
+    tr = ["Merhaba.", "Rüzgârın bol, denizin sakin olsun.", "Dur.", "Denizin sakin,", "rüzgârın bol olsun.", "Peki."]
+    w = make_work(tmp_path, english, tr)
+    (w / "bible.md").write_text('## Repeated lines\n- "Fair winds, and a calm sea to you" (2; 4-5)\n', encoding="utf-8")
+    # No cue says the same words as another, so `repeat drift` sees nothing.
+    assert warned(w, "repeat drift") == {}
+    got = repeated(w)
+    assert sorted(got) == [4, 5] and {x["check"] for x in got.values()} == {"bible repeat"}
+    assert got[4]["ref"] == 2 and got[4]["detail"] == (
+        '"Rüzgârın bol, denizin sakin olsun." at cue 2: the bible says this line is said word for word; '
+        "write it so here, over cues 4-5 together"
+    )
+    # Both places are in view of whoever listens to one of them.
+    assert assemble._listen_frame(w)["echo"] == {2: [4, 5], 4: [2], 5: [2]}
+    (w / "out" / "fix_r1_01.txt").write_text("4\nRüzgârın bol,\n\n5\ndenizin sakin olsun.\n", encoding="utf-8")
+    assert repeated(w) == {}
+
+
+ECHO_ENGLISH = [
+    "Hello there.",
+    "Such a long way, rowing to the far pier.",
+    "Hold on.",
+    "It's a long way",
+    "rowing to the far pier.",
+    "Okay.",
+]
+ECHO_TR = [
+    "Merhaba.",
+    "Uzak iskeleye kürek çekmek ne uzun yol.",
+    "Dur.",
+    "Uzun yoldur",
+    "uzak iskeleye kürek çekmek.",
+    "Peki.",
+]
+
+
+def test_a_line_that_comes_back_with_a_word_changed_is_a_bible_echo(tmp_path: Path):
+    w = make_work(tmp_path, ECHO_ENGLISH, ECHO_TR)
+    (w / "bible.md").write_text('## Repeated lines\n- "a long way rowing to the far pier" (2; 4-5)\n', encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [4, 5] and {x["check"] for x in got.values()} == {"bible echo"}
+    assert got[5]["detail"].startswith('"Uzak iskeleye kürek çekmek ne uzun yol." at cue 2: the bible says this line comes back')
+    # The fixer copies a wording; only the reviewer weighs a changed word.
+    polish.flags(w)
+    assert "bible echo" not in (w / polish.FLAG_FILE).read_text(encoding="utf-8")
+    part = Path(assemble.review_parts(w)["parts"][0]["file"]).read_text(encoding="utf-8")
+    rows = {int(ln.split("\t")[0]): ln for ln in part.splitlines() if ln[:1].isdigit()}
+    assert "bible echo: " in rows[4] and "repeat match: keep this wording; cue 4, 5 says this line again" in rows[2]
+
+
+def test_a_bible_echo_is_quiet_where_each_place_holds_the_bibles_turkish(tmp_path: Path):
+    w = make_work(tmp_path, ECHO_ENGLISH, ECHO_TR)
+    line = '## Repeated lines\n- "a long way rowing to the far pier" (2; 4-5) → "uzak iskeleye kürek çekmek"\n'
+    (w / "bible.md").write_text(line, encoding="utf-8")
+    # The words around the part that stays differ, as the source's do.
+    assert repeated(w) == {}
+    (w / "out" / "fix_r1_01.txt").write_text("2\nKarşı iskeleye kürek çekmek ne uzun yol.\n", encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [2] and "ref" not in got[2]
+    assert got[2]["detail"].startswith('"uzak iskeleye kürek çekmek" in the bible: the bible says this line comes back')
+
+
 def repeat_work(tmp_path: Path) -> Path:
     english = ["You're under arrest.", "Calm down.", "Who does this?", "Hold on.", "Thank you.", "Okay.", "Calm down.",
                "You're under arrest.", "Who does this?", "Thank you."]  # fmt: skip

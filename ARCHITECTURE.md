@@ -584,7 +584,8 @@ line said twice, and the bible's *sen* or *siz* for each pair.
 | `term rendering` | The source says a term the bible decided, and the Turkish lacks a word of the bible's rendering |
 | `term drift` | A second form of a word the rest of the film writes one way: "ağabey" among "abi" |
 | `repeat drift` | A line the film says again in the same words is written two ways in Turkish |
-| `bible repeat` | The same, for a line the bible says is said word for word |
+| `bible repeat` | The same, for a line the bible says is said word for word, also when it is cut over other cues each time |
+| `bible echo` | A line the bible says comes back with a word changed does not share its Turkish with the first time |
 | `split sentence` | A sentence that runs over several cues is broken badly |
 | *Sen* or *siz* | A line uses another form than the bible gives for that pair |
 | `address changed` | In a polish run, a fix changes the human file's *sen* or *siz* and gives no reason |

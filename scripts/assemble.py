@@ -532,6 +532,73 @@ def repeat_drift(texts: dict[int, list[str]], rows: dict[int, dict], order: list
     return sorted(out)
 
 
+# A place is the cues that say a repeated line once. A place of more cues
+# than this is a scene (a replayed video), which `repeat_drift` matches
+# cue by cue.
+BIBLE_PLACE_CUES = 3
+
+
+def _place_words(rows: dict[int, dict], cues: list[int]) -> tuple[str, ...]:
+    """The source words of a place, as `_repeat_key` reads a cue's, over
+    all its cues: the same line cut over one cue or two reads the same."""
+    lines = [
+        srt.strip_tags(ln)
+        for n in cues
+        for ln in (rows[n].get("source") or rows[n].get("en") or rows[n].get("timing_lines") or [])
+    ]
+    return _distinct([w.casefold() for w in turkish.WORD_RE.findall(" ".join(lines))])
+
+
+def _cue_span(cues: list[int]) -> str:
+    """'cue 212' or 'cues 1480-1481'."""
+    return f"cue {cues[0]}" if len(cues) == 1 else f"cues {cues[0]}-{cues[-1]}"
+
+
+def bible_places(lines: list[dict]) -> list[list[list[int]]]:
+    """The lines of `bible.same_word_lines` that are matched place by
+    place: said twice or more, each time over a few cues."""
+    return [x["places"] for x in lines if len(x["places"]) > 1 and all(len(p) <= BIBLE_PLACE_CUES for p in x["places"])]
+
+
+def bible_line_drift(lines: list[dict], texts: dict[int, list[str]], rows: dict[int, dict]) -> list[dict]:
+    """Places of a line the bible says comes back (`bible.same_word_lines`)
+    whose Turkish differs from the wording to match: the Turkish the bible
+    gives, else the wording most places use (the earliest on a tie). A
+    place is read whole, so the line may be cut over other cues each
+    time, which `repeat_drift` cannot see. Each entry names the place's
+    `cues`, the `wording` to match, the cues it is `at` (none for the
+    bible's own Turkish) and whether the source says the `same` words in
+    every place. Where it does not, a place that holds every word of the
+    bible's Turkish, in any form, is not named. A line with a song cue, a cue with no Turkish or a place
+    longer than BIBLE_PLACE_CUES is left to `repeat_drift`."""
+    out = []
+    for line in lines:
+        places = line["places"]
+        cues = [n for place in places for n in place]
+        if places not in bible_places([line]):
+            continue
+        if any(n not in texts or n not in rows or rows[n].get("song") for n in cues):
+            continue
+        said = [_wording([ln for n in place for ln in texts[n]]) for place in places]
+        if line["turkish"]:
+            want, wording, at = _wording([line["turkish"]]), line["turkish"], None
+        else:
+            counts = Counter(said)
+            i = max(range(len(places)), key=lambda k: (counts[said[k]], -k))
+            want, wording, at = said[i], " / ".join(ln for n in places[i] for ln in texts[n]), places[i]
+        same = len({_place_words(rows, place) for place in places}) == 1
+        for place, words in zip(places, said):
+            if words == want:
+                continue
+            # A line that comes back with a word changed keeps the bible's
+            # Turkish with other endings ("tutuşur", "tutuşurum").
+            text = " ".join(ln for n in place for ln in texts[n])
+            if not same and line["turkish"] and turkish.has_rendering(text, line["turkish"], every=True):
+                continue
+            out.append({"cues": place, "wording": wording, "at": at, "same": same})
+    return out
+
+
 def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: bool = True) -> dict:
     """Run every check on the Turkish now (`load_translation`), or on
     `texts` when given. With `write` it writes the draft, the cue map and
@@ -737,6 +804,26 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             )
         else:
             w(n, "repeat drift", f'"{wording}" at cue {ref}: same source line, say it this way here too', ref=ref)
+    # The same line cut over other cues, or said in slightly other words,
+    # each time: only the bible knows it is one line. Where the source
+    # says the same words it is a `bible repeat`; where they differ (one
+    # character turns the other's line round) a `bible echo`, which the
+    # reviewer weighs.
+    # A place with a cue the check above already named is told once.
+    told = {x["cue"] for x in warn if x["check"] in REPEAT_CHECKS}
+    for x in bible_line_drift(bible.same_word_lines(work), drafted, rows):
+        if told & set(x["cues"]):
+            continue
+        ref = x["at"][0] if x["at"] else None
+        where_ = "in the bible" if ref is None else f"at {_cue_span(x['at'])}"
+        whole = f", over {_cue_span(x['cues'])} together" if len(x["cues"]) > 1 else ""
+        if x["same"]:
+            kind, ask = "bible repeat", "the bible says this line is said word for word; write it so here"
+        else:
+            kind, ask = "bible echo", "the bible says this line comes back; say what the two share in these words"
+        extra = {} if ref is None else {"ref": ref}
+        for n in x["cues"]:
+            w(n, kind, f'"{x["wording"]}" {where_}: {ask}{whole}', **extra)
 
     # A sentence spread over several cues: each part must appear exactly once.
     for group in sentence_groups(kept, rows):
@@ -813,7 +900,7 @@ PART_SLACK = 20
 # needs the kind of problem and its key words, not the whole detail.
 NOTE_CHARS = 100
 # A repeated line written two ways: the note names the cue to match (`ref`).
-REPEAT_CHECKS = {"repeat drift", "bible repeat"}
+REPEAT_CHECKS = {"repeat drift", "bible repeat", "bible echo"}
 FLAG_LINE_RE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?\s*:\s*(.+)$")
 
 
@@ -1018,7 +1105,7 @@ LISTEN_PART_CUES = 480
 GATE_FILE = "gate.json"
 # New warnings of these kinds, on an edited cue, its sentence group or its
 # repeat pair, drop the edit. Reading speed is held by the budget instead.
-GATE_WARNINGS = {"repeat drift", "bible repeat", "split sentence", "address form", "term rendering", "term variant", "term drift"}
+GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term rendering", "term variant", "term drift"}
 # Kinds a change on one cue can raise on another cue anywhere in the film.
 FILM_WIDE = {"term drift", "term variant"}
 QUOTE_RE = re.compile(r"'([^']+)'")
@@ -1055,6 +1142,14 @@ def _listen_frame(work: Path) -> dict:
         if key:
             by_key.setdefault(key, []).append(c.n)
     echo = {n: [m for m in cues if m != n] for cues in by_key.values() if len(cues) > 1 for n in cues}
+    # A line the bible says comes back, whatever its cues' cut each time.
+    spoken = {c.n for c in kept}
+    for places in bible_places(bible.same_word_lines(work)):
+        for place in places:
+            others = [m for other in places if other != place for m in other if m in spoken]
+            for n in place:
+                if n in spoken and others:
+                    echo[n] = sorted({*echo.get(n, []), *others})
     return {"rows": rows, "by_start": by_start, "room": room, "group": group, "echo": echo}
 
 
