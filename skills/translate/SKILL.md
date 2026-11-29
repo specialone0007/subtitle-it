@@ -270,8 +270,9 @@ subtitle file. In this order:
    report and leave items 4, 6 and 7 out: the entries stay as `build` found
    them. Its `notes` go in the report.
 4. Start one `subtitle-it:screen-reader` subagent per item of its
-   `readers`, all in one message. Each prompt: that item's `batches`
-   paths, one per line, and nothing else. When `readers` is empty (every
+   `readers`, all in one message. Each prompt: the line
+   `Film: <title> (<year>)`, then that item's `batches` paths, one per
+   line, and nothing else. When `readers` is empty (every
    frame was dark, or every frame kept its reading in item 6), start none. Do not wait for them: go on with item 5
    while they read.
 5. The timing file against the speech. A timing file can sit a constant
@@ -365,8 +366,8 @@ subtitle file. In this order:
    says for its own: one line in the report, no readers, and item 7 left
    out.
 7. When the readers are done, run `screen.py collect --work WORK`. When its
-   `redo` is set, start one more `subtitle-it:screen-reader` with that
-   batch file, then run `collect` again; never a third time. Frames still
+   `redo` is set, start one more `subtitle-it:screen-reader` with the
+   `Film:` line and that batch file, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
 8. `prepare.py build` once more, then
    `prepare.py chunks --work WORK`, in one Bash call. The build takes the

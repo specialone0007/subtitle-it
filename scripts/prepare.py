@@ -185,7 +185,10 @@ ON_SCREEN_REASONS = (
     UNDER_TIMING,
 )
 # What the reader agent says a frame shows. A story reading is one the film
-# wants read, of a kind that is not credits, a logo or the background.
+# wants read, of a kind that is not credits, a logo, a promo or the
+# background. A promo is an advert for another film or show that some
+# streaming files play before the film: its title card is never this
+# film's text.
 READER_KINDS = (
     "title card",
     "caption",
@@ -196,9 +199,10 @@ READER_KINDS = (
     "closing text",
     "credits",
     "logo",
+    "promo",
     "background",
 )
-NOT_STORY_KINDS = ("credits", "logo", "background")
+NOT_STORY_KINDS = ("credits", "logo", "promo", "background")
 PICTURE = "picture"
 FRAMES_FILE = Path("screen") / "frames.json"
 # The speaker hint of a cue that is text on screen, in the chunks and in the
@@ -662,7 +666,9 @@ def read_picture(work: Path, readings_path: Path) -> dict:
     for r in readings.get("readings", []):
         ids = set(r.get("shows_entry") or [])
         named |= ids
-        if is_story(r.get("kind"), r.get("wants_read")):
+        # A reading `screen.py collect` put inside a promo is never story
+        # text, whatever kind its reader gave it.
+        if is_story(r.get("kind"), r.get("wants_read")) and not r.get("in_promo"):
             story |= ids
             if not ids:
                 new.append(r)

@@ -79,7 +79,10 @@ frame, so a held card keeps its full time on screen. Every frame sent
 must have exactly one valid line. The first time some do not, it writes
 W/screen/batch_redo.json with those frames for one more reader and
 returns it in `redo`; after that, frames still without a reading
-(a sent frame or a repeat of it) are listed in `missing`.
+(a sent frame or a repeat of it) are listed in `missing`. A promo for
+another film or show can play before the film: every head reading up to
+the last one the reader called a `promo` is marked `in_promo` and is not
+story text (mark_promo), and `promo_readings` counts them.
 `prepare.py build --screen W/screen/readings.json` then uses them.
 """
 
@@ -814,6 +817,30 @@ def join_readings(listed: list[dict], read: dict[str, dict]) -> list[dict]:
     return out
 
 
+def mark_promo(listed: list[dict], readings: list[dict]) -> int:
+    """A promo for another film or show plays as one block at the very
+    start of some streaming files. A reading in the head that ends no later
+    than the last head reading of kind `promo` is part of that block: it
+    gets `in_promo` and is not story text, whatever kind its reader gave it
+    (a promo's own title card read as a `title card`). Returns how many
+    readings it marked."""
+    why = {f["file"]: f.get("why") for f in listed}
+
+    def head(r: dict) -> bool:
+        return all(why.get(name) == "head" for name in r["frames"])
+
+    ends = [r["last_ms"] for r in readings if r["kind"] == "promo" and head(r)]
+    if not ends:
+        return 0
+    marked = 0
+    for r in readings:
+        if head(r) and r["last_ms"] <= max(ends):
+            r["in_promo"] = True
+            r["story"] = False
+            marked += 1
+    return marked
+
+
 def _direct_readings(work: Path, by_name: dict[str, dict]) -> dict[str, dict]:
     """Each frame's reading from the lines written for it: the batches'
     readers' and the kept readings of an earlier `frames` run, then the
@@ -865,6 +892,7 @@ def collect(work: Path) -> dict:
         )
         redo = str(redo_batch)
     readings = join_readings(listed, read)
+    promo = mark_promo(listed, readings)
     _write_json(
         work / READINGS_FILE,
         {"frames": len(listed), "read": len(read), "missing": missing, "readings": readings},
@@ -877,6 +905,7 @@ def collect(work: Path) -> dict:
         "redo": redo,
         "readings": len(readings),
         "story_readings": sum(1 for r in readings if r["story"]),
+        "promo_readings": promo,
     }
 
 

@@ -309,8 +309,10 @@ other track it is empty and no earlier run's rows survive.
 ![Four frames. Story text is added when there is room: title cards and captions, and signs, messages and letters the film wants read. Credits, logos, background text and text the film does not want read are never added](docs/assets/screen-kinds.svg)
 
 Credits, logos, background text and text the film does not want read are
-never added. A line that enough other tracks show is still added,
-whatever the picture's reader said.
+never added. Nor is a promo for another show that some streaming files
+play before the film: the reader marks it, and every opening reading up
+to its last promo frame is left out. A line that enough other tracks
+show is still added, whatever the picture's reader said.
 
 Reading the picture runs for a video input, in six steps:
 
