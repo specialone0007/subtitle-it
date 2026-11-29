@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 import srt
 import transcribe
 from transcribe import Word
@@ -100,6 +102,7 @@ def test_run_writes_the_srt_in_the_detected_language(tmp_path: Path, monkeypatch
 
     monkeypatch.setattr(transcribe.speakers, "extract_audio", fake_extract)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
+    (tmp_path / "film.mkv").write_bytes(b"film")
     out_path = tmp_path / "out.json"
     transcribe.main(["--result", str(out_path), "run", "--video", str(tmp_path / "film.mkv"), "--work", str(tmp_path / "w")])
     out = json.loads(out_path.read_text(encoding="utf-8"))
@@ -127,9 +130,45 @@ def test_run_passes_a_given_language_and_model(tmp_path: Path, monkeypatch):
 
     monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest: dest)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
+    (tmp_path / "film.mkv").write_bytes(b"film")
     out = transcribe.run(tmp_path / "film.mkv", tmp_path / "w", "ja", "small")
     assert seen["args"] == ("small", "ja")
     assert out["language_given"] and out["path"].endswith("asr.ja.srt") and out["cues"] == 0
+
+
+def _count_transcribing(monkeypatch) -> list:
+    calls = []
+
+    def fake_transcribe(wav, model_name, language):
+        calls.append((model_name, language))
+        return _words((1.0, 1.5, " Bonjour."), (3.0, 3.6, " Ça va?")), "fr", 0.97, "cpu"
+
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
+    return calls
+
+
+def test_words_are_transcribed_once_for_the_same_video_model_and_language(tmp_path: Path, monkeypatch):
+    calls = _count_transcribing(monkeypatch)
+    video, w = tmp_path / "film.mkv", tmp_path / "w"
+    video.write_bytes(b"film")
+    first = transcribe.words_command(video, w, "fr", "large-v3-turbo")
+    assert first["path"] == str(w / "words.json") and first["words"] == 2 and first["cached"] is False
+    assert (first["language"], first["device"], first["model"]) == ("fr", "cpu", "large-v3-turbo")
+    assert [(x.start, x.end, x.text) for x in transcribe.read_words(w / "words.json")] == [
+        (1.0, 1.5, " Bonjour."),
+        (3.0, 3.6, " Ça va?"),
+    ]
+    assert transcribe.words_command(video, w, "fr", "large-v3-turbo")["cached"] is True
+    # `run` reads the same words instead of transcribing again.
+    assert transcribe.run(video, w, "fr", "large-v3-turbo")["cues"] == 2
+    assert calls == [("large-v3-turbo", "fr")]
+    # Another model, another language or another video is transcribed anew.
+    assert transcribe.words_command(video, w, "fr", "small")["cached"] is False
+    assert transcribe.words_command(video, w, None, "small")["cached"] is False
+    video.write_bytes(b"another film")
+    assert transcribe.words_command(video, w, None, "small")["cached"] is False
+    assert len(calls) == 4
 
 
 def test_a_gpu_library_error_falls_back_to_the_cpu(tmp_path: Path, monkeypatch):
@@ -283,6 +322,28 @@ def test_sync_check_finds_a_late_file_and_passes_one_in_sync():
     assert late["verdict"].endswith("ms late") and abs(late["shift_ms"] + 650) <= 30
     ok = transcribe.sync_verdict(transcribe.text_offsets(cues, _said(cues, 0, jitter)), lead_ms=0)
     assert ok["verdict"] == "in sync"
+
+
+def test_sync_reads_the_whole_film_from_saved_words(tmp_path: Path):
+    cues = _lines(120, first=1000)
+    srt.write(
+        tmp_path / "t.srt",
+        [srt.Cue(c.n + 1, c.start, c.end, f"{srt.fmt_ms(c.start)} --> {srt.fmt_ms(c.end)}", c.lines) for c in cues],
+    )
+    said = [[w.start, w.end, w.text] for w in _said(cues, 650 + transcribe.WHISPER_LEAD_MS)]
+    (tmp_path / "words.json").write_text(json.dumps({"words": said, "model": "small", "device": "cpu"}), encoding="utf-8")
+    out_path = tmp_path / "out.json"
+    transcribe.main(
+        ["--result", str(out_path), "sync", "--timing", str(tmp_path / "t.srt"), "--words", str(tmp_path / "words.json")]
+    )
+    out = json.loads(out_path.read_text(encoding="utf-8"))
+    assert out["verdict"] == "subtitles are 650 ms late" and out["shift_ms"] == -650
+    assert out["whole_film"] is True and len(out["windows"]) == transcribe.SYNC_PARTS and out["model"] == "small"
+
+
+def test_sync_needs_a_video_or_saved_words(tmp_path: Path):
+    with pytest.raises(SystemExit):
+        transcribe.main(["sync", "--timing", str(tmp_path / "t.srt")])
 
 
 def test_sync_verdict_gives_no_offset_to_a_stretch_with_few_matches():

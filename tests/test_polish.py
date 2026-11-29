@@ -108,6 +108,54 @@ def test_seed_places_the_turkish_by_time_when_numbers_are_out_of_time_order(tmp_
     assert (texts[1], texts[2]) == (["Hava soğuk."], ["Buraya gel."])
 
 
+FOUR = """1
+00:00:01,000 --> 00:00:03,000
+{a}
+
+2
+00:00:{b1},000 --> 00:00:{b2},500
+{b}
+
+3
+00:00:{c1},000 --> 00:00:{c2},500
+{c}
+
+4
+00:00:20,000 --> 00:00:22,000
+{d}
+"""
+FOUR_TR = {"a": "Buraya gel.", "b": "Hava soğuk.", "c": "Şimdi gitmem lazım.", "d": "Hoşça kal."}
+
+
+def test_seed_pairs_a_turkish_file_cut_like_the_timing_file_by_the_times_before_line_timing(tmp_path: Path):
+    old = {"b1": 10, "b2": 11, "c1": 12, "c2": 13}
+    new = {"b1": 12, "b2": 13, "c1": 14, "c2": 15}
+    en = FOUR.format(a="Come here.", b="It's cold.", c="I need to go now.", d="Goodbye.", **old)
+    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
+    # Two late lines in a row: line 2 moves onto the time line 3 came with.
+    moves = [
+        {"n": 2, "start": 10_000, "end": 11_500, "new_start": 12_000, "new_end": 13_500, "why": "speech alone"},
+        {"n": 3, "start": 12_000, "end": 13_500, "new_start": 14_000, "new_end": 15_500, "why": "speech alone"},
+    ]
+    (tmp_path / "retime.json").write_text(json.dumps({"cues": moves}), encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt", retime_path=tmp_path / "retime.json")
+    rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
+    assert [r.get("came_with") for r in rows] == [None, [10_000, 11_500], [12_000, 13_500], None]
+    # The Turkish file still has the times the timing file came with.
+    (tmp_path / "tr.srt").write_text(FOUR.format(**FOUR_TR, **old), encoding="utf-8")
+    out = polish.seed(w, tmp_path / "tr.srt")
+    assert out["seeded"] == 4 and out["without_turkish"] == 0
+    texts = _seeded(w)
+    assert (texts[2], texts[3]) == (["Hava soğuk."], ["Şimdi gitmem lazım."])
+    assert json.loads((w / polish.PLACEMENT_FILE).read_text(encoding="utf-8"))["unplaced"] == []
+    # A Turkish file with times of its own is paired by the new times.
+    (tmp_path / "tr2.srt").write_text(FOUR.format(**FOUR_TR, **new), encoding="utf-8")
+    assert polish.seed(w, tmp_path / "tr2.srt")["seeded"] == 4
+    texts = _seeded(w)
+    assert (texts[2], texts[3]) == (["Hava soğuk."], ["Şimdi gitmem lazım."])
+
+
 def test_seed_rewraps_joined_cues_that_grow_past_two_lines(tmp_path: Path):
     (tmp_path / "en.srt").write_text("1\n00:00:01,000 --> 00:00:05,000\nOne long English line here.\n", encoding="utf-8")
     parts = "".join(f"{i + 1}\n00:00:0{i + 1},000 --> 00:00:0{i + 1},900\nbir iki üç dört\n\n" for i in range(4))

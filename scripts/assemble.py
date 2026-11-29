@@ -650,6 +650,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         for ln in tr:
             if CAPS_RE.search(ln):
                 w(c.n, "caps", ln)
+        # A recap on screen prints who says each line. Copied as it stands,
+        # the name reads as the line's first word.
+        name = srt.bare_name(tr) if rows[c.n].get("on_screen") else None
+        if name:
+            w(c.n, "bare name", f'"{name}": when this names who says the line, write it with a colon, as "Mara: ..."')
         for word, meant in turkish.accent_slips(" ".join(tr)):
             w(c.n, "accent", f'"{word}": probably {meant}')
         for word, right in turkish.spelling_slips(" ".join(tr)):

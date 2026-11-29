@@ -728,6 +728,26 @@ def _is_name(name: str) -> bool:
     return 1 <= len(words) <= 3 and all(_NAME_WORD_RE.fullmatch(w) for w in words) and not _not_a_name(name)
 
 
+def bare_name(lines: list[str]) -> str | None:
+    """The name in capitals a cue's text opens with, when no colon follows
+    it and text in ordinary letters does: "MARA Wait for me.", or "MARA"
+    alone on the first line. A recap on screen prints who speaks that way.
+    None for any other text: all in capitals is a sign or a title card,
+    capitals that end in a colon, a full stop or another mark are a heading
+    or a shout, and a word such as WARNING names no one (`_is_name`)."""
+    words = " ".join(strip_tags(ln) for ln in lines).split()
+    lead = []
+    for word in words:
+        if not (word.isupper() and sum(ch.isalpha() for ch in word) >= 2 and _NAME_WORD_RE.fullmatch(word)):
+            break
+        lead.append(word)
+    rest = " ".join(words[len(lead) :])
+    if not lead or lead[-1].endswith(".") or not any(ch.islower() for ch in rest):
+        return None
+    name = " ".join(lead)
+    return name if _is_name(name) else None
+
+
 def _paren_is_speech(rest: str, m: re.Match) -> bool:
     """A parenthesis that is speech, not a sound: it ends in ? or !
     ("(Are you there?)"), or it holds a sentence of 3 words or more with
@@ -1253,6 +1273,21 @@ def shift(cues: list[Cue], ms: int) -> list[Cue]:
         start, end = max(c.start + ms, 0), max(c.end + ms, 0)
         out.append(Cue(n=c.n, start=start, end=end, ts=f"{fmt_ms(start)} --> {fmt_ms(end)}", lines=list(c.lines)))
     return out
+
+
+# Cues that start within this of the end of the cue before are chained.
+CHAINED_MS = 50
+
+
+def chained_share(cues: list[Cue]) -> float:
+    """The share of cues that start within CHAINED_MS of the end of the cue
+    before, either side of it. A file timed by hand chains few; one made by
+    a machine chains most, and a line then starts whenever the last one
+    ends, before it is said if the speaker pauses first. A cue that starts
+    well inside the one before overlaps it, and is not chained."""
+    order = sorted(cues, key=lambda c: (c.start, c.n))
+    gaps = [b.start - a.end for a, b in zip(order, order[1:])]
+    return round(sum(abs(g) < CHAINED_MS for g in gaps) / len(gaps), 3) if gaps else 0.0
 
 
 # --- command line --------------------------------------------------------

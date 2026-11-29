@@ -18,8 +18,9 @@
 """Subtitles made from the film's own audio: the last resort when no usable
 subtitle file exists on disk or on OpenSubtitles.
 
-    uv run transcribe.py run  --video V --work W [--language xx] [--model NAME]
-    uv run transcribe.py sync --video V --timing T [--language xx] [--model NAME]
+    uv run transcribe.py run   --video V --work W [--language xx] [--model NAME]
+    uv run transcribe.py words --video V --work W [--language xx] [--model NAME]
+    uv run transcribe.py sync  --timing T (--video V | --words W/words.json) [--language xx] [--model NAME]
 
 `run` extracts the audio with ffmpeg and transcribes it with faster-whisper
 (default model large-v3-turbo) on the GPU when there is one, else on the
@@ -30,6 +31,11 @@ detects the language from the first 30 seconds. The timing comes from the
 audio itself, so no sync check is needed. Nothing leaves the machine except
 the one-time model download from Hugging Face, which needs no token.
 Progress goes to stderr.
+
+`words` transcribes the whole film once and saves every word with its
+times as W/words.json. The file is kept for the same video, model and
+language, so a second call, `run` and `retime.py` all read it instead of
+transcribing again.
 
 `sync` measures how far the timing file T sits from the film's speech. It
 transcribes SYNC_WINDOWS short stretches spread over the film (about a
@@ -43,6 +49,8 @@ spread, the number of lines matched, the offset per stretch (one that
 changes means a different cut or drift, which no single shift fixes), a
 verdict, and `shift_ms`, the `srt.py shift` amount that puts the file on
 the speech (0 unless the verdict says the subtitles are late or early).
+With --words it reads the whole film's words from that file instead of
+transcribing stretches, and gives an offset for each sixth of the film.
 --language is the timing file's language; the check needs the film's
 speech to be in that language.
 
@@ -54,6 +62,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import json
 import re
 import statistics
 import subprocess
@@ -314,19 +323,61 @@ def transcribe(wav: Path, model_name: str, language: str | None) -> tuple[list[W
     return (*found, device)
 
 
-def run(video: Path, work: Path, language: str | None, model_name: str) -> dict:
+WORDS_FILE = "words.json"
+
+
+def film_words(video: Path, work: Path, language: str | None, model_name: str) -> dict:
+    """Every word of the film with its times, as W/words.json holds them:
+    read from that file when it was made from this video (same path and
+    size) with this model and language, else transcribed and saved.
+    `cached` says which."""
+    dest = work / WORDS_FILE
+    key = {"video": str(video.resolve()), "size": video.stat().st_size, "model": model_name, "language_asked": language}
+    if dest.exists():
+        try:
+            old = json.loads(dest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            old = {}
+        if all(old.get(k) == v for k, v in key.items()) and isinstance(old.get("words"), list):
+            return {**old, "cached": True}
     with tempfile.TemporaryDirectory() as tmp:
         speakers._say("transcribe: extracting the audio")
         wav = speakers.extract_audio(video, Path(tmp) / "audio.wav")
         speakers._say("transcribe: transcribing (a few minutes on a GPU, about the film's length or more on a CPU)")
         words, lang, prob, device = transcribe(wav, model_name, language)
+    out = {
+        **key,
+        "language": lang,
+        "language_probability": round(prob, 3),
+        "device": device,
+        "words": [[round(w.start, 3), round(w.end, 3), w.text] for w in words],
+    }
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    return {**out, "cached": False}
+
+
+def read_words(path: Path) -> list[Word]:
+    """The words `words` saved."""
+    return [Word(*w) for w in json.loads(path.read_text(encoding="utf-8"))["words"]]
+
+
+def words_command(video: Path, work: Path, language: str | None, model_name: str) -> dict:
+    found = film_words(video, work, language, model_name)
+    return {"path": str(work / WORDS_FILE), **{k: v for k, v in found.items() if k != "words"}, "words": len(found["words"])}
+
+
+def run(video: Path, work: Path, language: str | None, model_name: str) -> dict:
+    found = film_words(video, work, language, model_name)
+    words = [Word(*w) for w in found["words"]]
+    lang, prob, device = found["language"], found["language_probability"], found["device"]
     cues = to_srt_cues(drop_repeats(words_to_cues(words)))
     dest = work / "sources" / f"asr.{lang}.srt"
     srt.write(dest, cues)
     return {
         "path": str(dest),
         "language": lang,
-        "language_probability": round(prob, 3),
+        "language_probability": prob,
         "language_given": language is not None,
         "cues": len(cues),
         "words": len(words),
@@ -389,6 +440,23 @@ def window_words(video: Path, spans: list[tuple[int, int]], model_name: str, lan
     return on_gpu_or_cpu(attempt)
 
 
+# With the whole film's words, each of this many equal parts of the film
+# gets an offset of its own.
+SYNC_PARTS = 6
+
+
+def sync_from_words(timing: Path, words_path: Path) -> dict:
+    """The sync check over the whole film, from the words `words` saved."""
+    cues, _ = srt.parse(timing)
+    found = json.loads(words_path.read_text(encoding="utf-8"))
+    words = [Word(*w) for w in found["words"]]
+    end = max([c.end for c in cues] + [round(w.end * 1000) for w in words], default=0)
+    spans = [(end * i // SYNC_PARTS, end * (i + 1) // SYNC_PARTS) for i in range(SYNC_PARTS)]
+    out = sync_verdict(text_offsets(cues, words), spans)
+    made = {"model": found.get("model"), "device": found.get("device")}
+    return {"timing": str(timing), **out, "words": len(words), **made, "whole_film": True}
+
+
 def sync(video: Path, timing: Path, language: str | None, model_name: str) -> dict:
     cues, _ = srt.parse(timing)
     duration = sources.probe(video)["duration_ms"] or max((c.end for c in cues), default=0)
@@ -408,15 +476,26 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--work", type=result.path, required=True)
     r.add_argument("--language", help="the film's original language as a two-letter code; skips the guess")
     r.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default {MODEL})")
+    w = sub.add_parser("words")
+    w.add_argument("--video", type=result.path, required=True)
+    w.add_argument("--work", type=result.path, required=True)
+    w.add_argument("--language", help="the film's original language as a two-letter code; skips the guess")
+    w.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default {MODEL})")
     y = sub.add_parser("sync")
-    y.add_argument("--video", type=result.path, required=True)
+    y.add_argument("--video", type=result.path)
+    y.add_argument("--words", type=result.path, help="W/words.json from `words`: check the whole film without transcribing")
     y.add_argument("--timing", type=result.path, required=True)
     y.add_argument("--language", help="the timing file's language as a two-letter code")
     y.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default {MODEL})")
     result.add_argument(p)
     a = result.parse(p, argv)
     if a.cmd == "sync":
-        result.emit(sync(a.video, a.timing, a.language, a.model), a.result)
+        if a.words is None and a.video is None:
+            p.error("sync needs --video or --words")
+        found = sync_from_words(a.timing, a.words) if a.words is not None else sync(a.video, a.timing, a.language, a.model)
+        result.emit(found, a.result)
+    elif a.cmd == "words":
+        result.emit(words_command(a.video, a.work, a.language, a.model), a.result)
     else:
         result.emit(run(a.video, a.work, a.language, a.model), a.result)
 

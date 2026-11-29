@@ -1,5 +1,60 @@
 # Changelog
 
+## 0.14.0 (2026-11-29)
+
+A line now shows when it is said. Some subtitle files start every line
+the moment the one before ends, so a line can show a second or more
+before its speaker opens their mouth, or after they are done. A run now
+listens to the whole film on your computer, compares each line with the
+subtitle tracks in other languages, and gives such a line its own time.
+The text of a line never changes, only its times. On one 2026 film,
+lines more than 0.6 seconds off their speech fell from 42 to 17, and the
+run took no longer than before.
+
+- New setting `Line timing` (`yes`, `no`, `auto`; default `auto`). `auto`
+  runs it when an NVIDIA GPU is found. A preferences file without the
+  section means `auto`.
+- `transcribe.py words` transcribes the whole film once and saves every
+  word with its time as `words.json` in the work folder. A later run on
+  the same video reads the file. On that film it took 3 minutes 50
+  seconds on a laptop GPU, beside the other steps.
+- `transcribe.py sync --words` checks the timing file against the whole
+  film from those words, in place of six 3-minute stretches.
+- New script `retime.py`. `plan` reads each line against two witnesses:
+  where the speech says the line's own first and last words, and a start
+  that tracks in other languages share. A line moves when both agree, or
+  when the speech alone is clear. It stays when other languages share a
+  start at its own time, and when a move would leave a neighbour no
+  room. A line also stays on screen until its last word is said.
+- `prepare.py build --retime` applies the plan. Cue numbers and text stay
+  as they were. Its result gains `timing_chained`, the share of lines
+  that start within 50 ms of the end of the one before, and
+  `retimed_cues`.
+- `retime.py check` measures the delivered file against the speech. The
+  report has a new "Line timing" part, and "Check after watching" lists
+  each line still more than 0.6 seconds off, by its time.
+- Without line timing, the report warns when `timing_chained` is 0.3 or
+  more.
+- On that film, 229 of 2,047 lines got a new start, 29 of them by more
+  than 0.6 seconds. Of the 997 lines the speech reads clearly, those
+  within 0.3 seconds of it rose from 72.0% to 90.5%, and lines cut off
+  before their last word fell from 39 to 9. The run took 40.2 minutes
+  against 41.5, with the same agents.
+- Not fixed, by design: lines in fast exchanges, where they overlap or
+  leave each other no room. They stay as the timing file has them.
+- On-screen text that prints who says a line, as a recap does, keeps the
+  name as `Mara: ...`: ordinary letters, a colon, on the line with the
+  speech. The language pack and the translator and reviewer briefs say
+  so. A new warning, `bare name`, goes to the reviewer for on-screen
+  text that opens with a name in capitals and no colon. On that film it
+  finds the 3 lines of the opening recap, among 48 on-screen texts.
+- The doc pages under `docs/` are merged into three files: `README.md`
+  for using the plugin, `ARCHITECTURE.md` for how it works inside, and
+  `CONTRIBUTING.md` for sending a change. An old link to a `docs/...md`
+  page no longer works, and `docs/` now holds only the pictures.
+- The translate and learn skills point to the README's Install section
+  when a tool is missing. That section was called Quick start before.
+
 ## 0.13.9 (2026-11-28)
 
 The docs are easier to read, and nothing in the repository points at a

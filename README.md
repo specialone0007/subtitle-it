@@ -220,20 +220,22 @@ not settle for certain, each with a timestamp.
   the picture showed no end cards
 - three timestamps to spot-check in a player, when the timing is not
   certain
+- each line that still starts well off its speech, when line timing ran
 - when the text was written from the audio: a note that names and quiet
   or overlapping lines may be misheard, and the cues flagged as such
 
 </details>
 
-Two more sections are for the curious: on-screen text, and time and
-usage.
+Three more sections are for the curious: on-screen text, line timing,
+and time and usage.
 
 <details>
-<summary><b>What those two sections tell you</b></summary>
+<summary><b>What those three sections tell you</b></summary>
 
 | Section | Tells you |
 | --- | --- |
 | On-screen text | Which title cards and signs were added, and which were left out and why. In a polish run, also the human file's lines that sit under no on-screen cue |
+| Line timing | How many lines got a new start and why, and how the delivered file sits on the film's speech |
 | Time and usage | How long each step took, and how many tokens each kind of agent used |
 
 </details>
@@ -279,7 +281,7 @@ Read this if you want a run to behave differently: keep sound
 descriptions, translate every song, change the credit or pick another
 model.
 
-![The call sheet: every setting in preferences.md at its default. Translator model is session, audio hints auto, hearing-impaired tags remove, songs story, swearing match the source, titles Bay/Bayan + surname, credit on. Media folders are asked on the first run, and learned rules start empty](docs/assets/prefs-call-sheet.svg)
+![The call sheet: every setting in preferences.md at its default. Translator model is session, audio hints auto, line timing auto, hearing-impaired tags remove, songs story, swearing match the source, titles Bay/Bayan + surname, credit on. Media folders are asked on the first run, and learned rules start empty](docs/assets/prefs-call-sheet.svg)
 
 `preferences.md` lives in your settings folder:
 
@@ -302,6 +304,7 @@ Every setting, with the values it takes:
 | Media folders | One folder per line | Asked on the first run | Where a film is searched when you give a name, not a path |
 | Translator model | `session`, `sonnet`, `opus`, `haiku`, `fable` | `session` | The model the translators run on. `session` is the model of your conversation |
 | Audio hints | `yes`, `no`, `auto` | `auto` | Whether voices are found from the film's audio. `auto` runs them when an NVIDIA GPU is found |
+| Line timing | `yes`, `no`, `auto` | `auto` | Whether a line that starts well off its speech gets its own time. `auto` runs it when an NVIDIA GPU is found |
 | Hearing-impaired tags | `remove`, `keep` | `remove` | Whether sound descriptions and speaker labels are taken out |
 | Songs | `story`, `skip`, `all` | `story` | Which song lyrics are translated |
 | Swearing | `match the source`, `one step softer` | `match the source` | How strong the swearing is in Turkish |
@@ -315,6 +318,12 @@ Every setting, with the values it takes:
 **Audio hints** need a free Hugging Face token.
 [The three extras](#the-three-extras) show how to add it and how long
 they take.
+
+**Line timing** needs no setup and no token. It transcribes the whole
+film on your computer with the speech-to-text model, so it takes as long
+as [speech-to-text](#the-three-extras) does. It only moves times, never
+text, and [Step 2: Line timing](ARCHITECTURE.md#step-2-line-timing) has
+the rules.
 
 **Hearing-impaired tags.** `remove` takes sound descriptions
 (`[door slams]`) and speaker labels (`MARA:`, `[Mara]`) out of the text
@@ -391,7 +400,7 @@ plugin was renamed is moved there once, without opening the files in it.
 
 **The plugin's data folder** is `~/.claude/plugins/data/subtitle-it-.../`.
 A film's work folder holds the bible, the delivered copy, the saved
-frames and the report.
+frames, the words heard in the film and the report.
 
 </details>
 
@@ -643,8 +652,9 @@ one right answer, and Claude does only the language.
 
 - **Find.** The run finds the video and gets subtitles to translate
   from: your disk first, then OpenSubtitles, then the film's own speech.
-  It makes sure their timing fits this exact video, and looks for title
-  cards and signs in the picture.
+  It makes sure their timing fits this exact video, moves a line that
+  starts off its speech, and looks for title cards and signs in the
+  picture.
 - **Understand.** One agent reads the film once and writes the film
   bible: the characters, the terms, and who says *sen* or *siz* to whom.
   A second reader answers the same questions without seeing the bible,

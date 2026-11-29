@@ -6,7 +6,7 @@
 
     uv run prepare.py build  --work W --timing T [--source S] [--en E] [--keep-bible-check] [--hi remove|keep]
                              [--track LANG=PATH ...] [--forced-track LANG=PATH ...] [--timing-language L]
-                             [--shift-ms N | --screen W/screen/readings.json]
+                             [--retime W/retime.json] [--shift-ms N | --screen W/screen/readings.json]
     uv run prepare.py songs  --work W [--mode story|skip|all]
     uv run prepare.py chunks --work W [--target 250]
 
@@ -30,6 +30,14 @@ yes or no said as a sound ("Uh-huh") right after a question stays. A cue
 whose words are all song lyrics is marked `song`; `songs` then marks the
 songs that are not translated `left_out: "song"`, from the bible writer's
 songs.json and the preferences' "Songs".
+
+`--retime` gives each line the times `retime.py plan` found for it: the
+plan lists each cue whose times change, by its number and the times it
+came with, and `build` refuses a plan made for another file. Text and cue
+numbers stay as they are. Every later step reads the new times from
+W/timing.srt and W/cues.json. A moved cue's row in cues.json keeps the
+times it came with as `came_with`: `polish.py seed` pairs a Turkish file
+cut like the timing file by them.
 
 `--keep-bible-check` is for a rebuild that only shifts the times of the same
 cues: the bible check's files stay, since its answers cite cue numbers.
@@ -393,6 +401,7 @@ def on_screen(
     forced: list[tuple[str, Path]],
     picture: dict | None = None,
     timing_language: str | None = None,
+    came_with: dict[int, tuple[int, int]] | None = None,
 ) -> tuple[list[dict], dict]:
     """Lines the other tracks show where the timing file shows nothing.
 
@@ -415,6 +424,10 @@ def on_screen(
     recorded, though not added (a track also translates lyrics marked by
     italics alone).
 
+    `came_with` holds the times each cue had before `--retime` moved it
+    (retimed). The tracks still show such a line at its old time, so a
+    track line over that time is the timing file's own line too.
+
     `picture` (read_picture) is what the frames showed: `unsure` the ids
     the tracks left unsure (one language alone, or too few languages), `story` the ids a story reading named,
     `named` those any reading named, `looked` those a frame listed,
@@ -431,7 +444,12 @@ def on_screen(
         c.n for c in timing if srt.is_sound(c) or srt.is_bare_sound(srt.strip_hi(c.lines, True)[0])
     }
     starts = [c.start for c in timing]
-    longest = max((c.duration for c in timing), default=0)
+    # What the timing file covers: its cues, and the old times of those
+    # `--retime` moved.
+    old = [srt.Cue(c.n, *came_with[c.n], c.ts, c.lines) for c in timing if c.n in came_with] if came_with else []
+    cover = by_start(timing + old) if old else timing
+    cover_starts = [c.start for c in cover]
+    longest = max((c.duration for c in cover), default=0)
     found: dict[str | None, list[Found]] = {None: [], CREDIT: [], SONG_LINE: [], DURING_SONG: []}
     summary_tracks = []
     covered_lines = 0
@@ -447,7 +465,7 @@ def on_screen(
                 continue
             cues = srt.shift(cues, f["offset_ms"])
         summary_tracks.append(info)
-        for c, covered in zip(cues, srt._coverage(cues, timing) if cues and timing else []):
+        for c, covered in zip(cues, srt._coverage(cues, cover) if cues and timing else []):
             if c.end <= c.start:
                 continue
             # Read as a hearing-impaired line: "HARTLEY: Hmm..." is a sound.
@@ -458,8 +476,8 @@ def on_screen(
                 continue
             kind = CREDIT if CREDIT_RE.search(c.plain) else SONG_LINE if srt.LYRIC_HASH_RE.search(c.plain) else None
             if covered >= GAP_MAX_COVERED:
-                i = bisect.bisect_left(starts, c.start - longest)
-                under = [t for t in timing[i:] if t.start < c.end and min(t.end, c.end) > max(t.start, c.start)]
+                i = bisect.bisect_left(cover_starts, c.start - longest)
+                under = [t for t in cover[i:] if t.start < c.end and min(t.end, c.end) > max(t.start, c.start)]
                 if kind is None and under and all(t.n in sung for t in under):
                     kind = DURING_SONG
                 else:
@@ -703,6 +721,46 @@ BIBLE_CHECK_FILES = (
 )
 
 
+def retimed(timing: list[srt.Cue], plan_path: Path) -> dict[int, tuple[int, int]]:
+    """Give the timing cues the times `retime.py plan` found, and return the
+    times each changed cue came with, by cue number. The plan must be for
+    this file: each entry names a cue's number and the times it had."""
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    by_n = {c.n: c for c in timing}
+    came_with: dict[int, tuple[int, int]] = {}
+    for e in plan.get("cues", []):
+        c = by_n.get(e["n"])
+        if c is None or (c.start, c.end) != (e["start"], e["end"]):
+            raise SystemExit(f"{plan_path} was planned for another timing file (cue {e['n']}): run `retime.py plan` on this one")
+        came_with[c.n] = (c.start, c.end)
+        c.start, c.end = e["new_start"], e["new_end"]
+        c.ts = f"{srt.fmt_ms(c.start)} --> {srt.fmt_ms(c.end)}"
+    return came_with
+
+
+# A file shares the timing file's times when more than half of the retimed
+# cues have a cue of that file starting within this of their old start.
+SAME_TIMES_MS = 50
+
+
+def pairing_view(timing: list[srt.Cue], came_with: dict[int, tuple[int, int]], other: list[srt.Cue]) -> list[srt.Cue]:
+    """The timing cues as `srt.pair` reads them for `other`. A second file
+    cut like the timing file (the hearing-impaired track of the same
+    video) is paired by the times the timing file came with, where its
+    cues still sit; any other file by the retimed ones."""
+    if not came_with:
+        return by_start(timing)
+    starts = sorted(c.start for c in other)
+
+    def near(at: int) -> bool:
+        k = bisect.bisect_left(starts, at)
+        return any(0 <= x < len(starts) and abs(starts[x] - at) <= SAME_TIMES_MS for x in (k - 1, k))
+
+    if 2 * sum(near(s) for s, _ in came_with.values()) <= len(came_with):
+        return by_start(timing)
+    return by_start([srt.Cue(c.n, *came_with.get(c.n, (c.start, c.end)), c.ts, c.lines) for c in timing])
+
+
 def build(
     work: Path,
     timing_path: Path,
@@ -715,8 +773,10 @@ def build(
     shift_ms: int | None = None,
     timing_language: str | None = None,
     screen_path: Path | None = None,
+    retime_path: Path | None = None,
 ) -> dict:
-    """Write the work folder. `shift_ms` is for the sync rebuild: the same
+    """Write the work folder. `retime_path` is the plan of `retime.py plan`
+    for this timing file (retimed). `shift_ms` is for the sync rebuild: the same
     files moved by that many ms. The on-screen entries of the build before
     are then moved too, not found again, and the timing cues it dropped
     under them are dropped again, so every cue keeps its number. A work
@@ -729,6 +789,8 @@ def build(
         raise SystemExit(f"--hi is one of {', '.join(HI_MODES)}")
     if shift_ms is not None and screen_path is not None:
         raise SystemExit("--screen is for the build of step 2; a --shift-ms rebuild keeps what it found")
+    if shift_ms is not None and retime_path is not None:
+        raise SystemExit("--retime is a plan for one timing file; for shifted files, plan again and build without --shift-ms")
     picture = read_picture(work, screen_path) if screen_path is not None else None
     remove = hi == "remove"
     work.mkdir(parents=True, exist_ok=True)
@@ -764,6 +826,11 @@ def build(
     if not timing:
         raise SystemExit(f"no cues found in {timing_path}")
     hearing_impaired = {"timing": srt.hearing_impaired(timing)["hearing_impaired"]}
+    chained = srt.chained_share(timing)
+    # Each line's own times moved onto the speech, before anything is
+    # placed around them. `came_with` keeps the old times by cue number.
+    came_with = retimed(timing, retime_path) if retime_path is not None else {}
+    retimed_cues = len(came_with) if retime_path is not None else None
 
     # On-screen text the timing file lacks joins it as cues of its own, so
     # every later step (pairing, chunks, the delivered file) treats them
@@ -811,7 +878,7 @@ def build(
             screen_summary.pop("tracks_offset", None)
             dropped_under = list(screen_summary.get("dropped_timing_cues", []))
     elif tracks or forced or picture is not None:
-        entries, screen_summary = on_screen(kept, tracks or [], forced or [], picture, timing_language)
+        entries, screen_summary = on_screen(kept, tracks or [], forced or [], picture, timing_language, came_with)
         if timing_language:
             # Which other languages the tracks hold, as `sources.py others`
             # counts them: `screen.py frames` reads this.
@@ -862,8 +929,11 @@ def build(
                 # A sync rebuild judged each picture entry again.
                 screen_summary["picture"] = {**screen_summary["picture"], **picture_counts(entries)}
         timing = []
+        old_numbers, came_with = came_with, {}
         for i, (c, e) in enumerate(merged, 1):
             if c is not None:
+                if c.n in old_numbers:
+                    came_with[i] = old_numbers[c.n]
                 timing.append(srt.Cue(n=i, start=c.start, end=c.end, ts=c.ts, lines=c.lines))
             else:
                 ts = f"{srt.fmt_ms(e['start'])} --> {srt.fmt_ms(e['end'])}"
@@ -882,7 +952,7 @@ def build(
     if source_path and source_path.resolve() != timing_path.resolve():
         repairs["source"] = []
         source, _ = srt.parse(source_path, repairs["source"])
-        src_pairs = srt.pair(by_start(timing), source)
+        src_pairs = srt.pair(pairing_view(timing, came_with, source), source)
         hearing_impaired["source"] = srt.hearing_impaired(source)["hearing_impaired"]
     # Songs marked only with italics, found in the file the source text
     # comes from (srt.italic_songs). The on-screen cues are not the timing
@@ -894,7 +964,7 @@ def build(
     if en_path and en_path.resolve() != timing_path.resolve():
         repairs["en"] = []
         en, _ = srt.parse(en_path, repairs["en"])
-        en_pairs = srt.pair(by_start(timing), en)
+        en_pairs = srt.pair(pairing_view(timing, came_with, en), en)
         hearing_impaired["en"] = srt.hearing_impaired(en)["hearing_impaired"]
 
     # Each file is cleaned by its own flag: parentheses and labels in
@@ -946,6 +1016,10 @@ def build(
             "source": src_lines,
             "en": en_lines,
         }
+        if c.n in came_with:
+            # The times `--retime` moved the cue from, for a later step that
+            # pairs a file cut like the timing file (pairing_view).
+            row["came_with"] = list(came_with[c.n])
         if card:
             # The other tracks' text stands in where the source file has
             # none here; `chunks` shows the rest of the languages.
@@ -1020,6 +1094,8 @@ def build(
     summary = {
         "cues": len(timing),
         "timing_encoding": enc,
+        "timing_chained": chained,
+        "retimed_cues": retimed_cues,
         "source_paired_from_other_file": src_pairs is not None,
         "cues_without_source_text": unpaired,
         "has_english": en_path is not None,
@@ -1299,6 +1375,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     b.add_argument("--timing-language", help="the timing file's language, to count the other languages the tracks hold")
     b.add_argument(
+        "--retime",
+        type=result.path,
+        help="W/retime.json from `retime.py plan` on this timing file: each line gets the times the plan found",
+    )
+    b.add_argument(
         "--screen",
         type=result.path,
         help="W/screen/readings.json from `screen.py collect`: build again with what the picture showed",
@@ -1324,6 +1405,7 @@ def main(argv: list[str] | None = None) -> None:
             a.shift_ms,
             a.timing_language,
             a.screen,
+            a.retime,
         )
         result.emit(summary, a.result)
     elif a.cmd == "songs":

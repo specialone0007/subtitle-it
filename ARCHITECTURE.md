@@ -26,7 +26,7 @@ for language is an agent.
 | Who | Does | Lives in |
 | --- | --- | --- |
 | **Scripts** | Read subtitle files, match timings, cut chunks, check every cue, write the file, time the run | `scripts/` |
-| **Local models** | Hear who speaks when (pyannote), check the sync and write subtitles from speech (Whisper) | Your machine |
+| **Local models** | Hear who speaks when (pyannote); check the sync, time each line and write subtitles from speech (Whisper) | Your machine |
 | **Agents** | Write the film bible, translate, review, listen, read the picture | `agents/` |
 
 Three things follow from that split:
@@ -62,7 +62,8 @@ its result to a file, and the skill reads that file.
 | `sources.py` | Find films, extract subtitle tracks, validate sources |
 | `opensubtitles.py` | OpenSubtitles login, search and download |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
-| `transcribe.py` | Check the timing file against the speech; write subtitles from audio as the last resort |
+| `transcribe.py` | Check the timing file against the speech; save the film's words; write subtitles from audio as the last resort |
+| `retime.py` | Give each line its own time from the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
 | `screen.py` | Read the picture with ffmpeg: frames for on-screen text, the cut to black |
 | `prepare.py` | Build the work folder and the chunks |
@@ -122,6 +123,7 @@ beside it, and a run reads them only when a step needs them.
 A run has thirteen steps, numbered 0 to 12, in four acts:
 
 - [Act 1: Find](#act-1-find), steps 0–2, with
+  [line timing](#step-2-line-timing) and
   [on-screen text](#step-2-on-screen-text)
 - [Act 2: Understand](#act-2-understand), steps 3–5
 - [Act 3: Translate](#act-3-translate), steps 6–9, with
@@ -152,14 +154,16 @@ The run finds the video, gets subtitles to translate from, and makes sure
 their timing fits this exact video.
 
 Read this if you need to know why a run picked one subtitle file over
-another, or why it moved the timings. Finding text on screen is part of
-step 2 and has its own part below: [On-screen text](#step-2-on-screen-text).
+another, or why it moved the timings. Two halves of step 2 have their own
+parts below: [Line timing](#step-2-line-timing) and
+[On-screen text](#step-2-on-screen-text).
 
 | Step | What happens | Done by |
 | --- | --- | --- |
 | 0. Start | Checks the tools, finds your settings, reads your preferences | skill, script |
 | 1. Find the film | Searches your media folders for the name you gave | script |
 | 2. Source subtitles | Takes subtitles from disk, OpenSubtitles or the film's speech, then settles the timings | script, local model |
+| 2. Line timing | Gives a line that starts well off its speech its own time. Optional | script, local model |
 | 2. On-screen text | Finds title cards and signs in other subtitle tracks and in the picture | script, agent |
 
 ![Act 1 as four film frames. Step 0, start: a script checks uv and ffprobe and reads your preferences. Step 1, find the film: it searches your media folders and finds Harbour Lights.mkv. Step 2, get subtitles: your disk first, then the subtitle site, then the film's own speech as the last resort. Step 2, build the work folder: sound tags come out and the film is cut into chunks of about 250 cues, each cut at the longest pause](docs/assets/act1-storyboard.svg)
@@ -226,6 +230,67 @@ Why it is built this way:
   158 and 164 ms.
 - An offset that changes through the film is a different cut or drift.
   No single shift fixes that, so nothing moves.
+
+With [line timing](#step-2-line-timing) the check reads the whole film's
+saved words, in place of the six stretches.
+
+#### Step 2: Line timing
+
+A file can fit the film as a whole while single lines start a second or
+more before or after their words. Some files start every line the moment
+the one before ends, so a line shows while its speaker is still silent.
+Line timing gives such a line its own time, and never changes its text
+or its number.
+
+It runs for a video when the [Line timing](README.md#settings) setting
+allows it, after the check above found the file in sync or moved it. The
+timing file must be in the language the film is spoken in, and must not
+come from the audio.
+
+`retime.py plan` asks two witnesses that do not depend on each other.
+
+| Witness | What it gives |
+| --- | --- |
+| The speech | Where Whisper heard the line's own first and last words. `transcribe.py words` transcribes the whole film once and saves every word with its time |
+| The other tracks | A start that subtitle files in other languages share |
+
+| What the witnesses say | What happens |
+| --- | --- |
+| The line starts close to its speech | It stays |
+| The tracks share a start at the speech, and none at the line's own time | It moves to the shared start |
+| The tracks share a start at the line's own time only | It stays |
+| The line is gone before its first word, or shown after its last | It moves, even against the tracks |
+| No shared start either way, and the line is clearly off its speech | It moves to the speech |
+| No shared start either way, and the speech is less clear | It stays |
+
+**Room and order.** A move never changes the order of the lines, and
+gives up when a neighbour would lose its room. A line that ended on its
+last word is held a little longer, and never runs into the next one.
+
+**The check at the end.** After the file is delivered, `retime.py check`
+measures it against the same saved words. The report's "Line timing"
+section gives the result, and "Check after watching" lists each line
+still well off its speech, by its time.
+
+**Without line timing,** `build` still counts the lines that start the
+moment the one before ends. The report warns when that share is high.
+
+Why it is built this way:
+
+- A subtitler may show a line early on purpose, on a picture cut. So a
+  start that other languages share is never overruled, unless the line
+  and its words do not meet at all.
+- Whisper sometimes stretches a line's first word back over music. Such
+  a start is counted back from the second word, and it moves a line only
+  when the tracks agree.
+- Tracks in the timing file's own language are left out, since they
+  usually share its times.
+- The film is transcribed once, beside the other steps, and a later run
+  on the same video reads the saved words. On one 2026 film that took
+  about 4 minutes on a laptop GPU.
+- Fast exchanges stay as the timing file has them: lines that overlap, or
+  a run of late lines with no room between them. Moving one would take
+  another off its speech.
 
 #### Step 2: On-screen text
 
@@ -496,6 +561,7 @@ A fast line is a warning, never a hard fail.
 | `stray italics` | The Turkish keeps italics on a single word beside plain ones |
 | `infinitive command` | A one-line cue is a bare infinitive, such as "Durmak." |
 | `caps` | A line writes "TAMAM" or "HAYIR" in capitals |
+| `bare name` | On-screen text opens with a name in capitals and no colon, then ordinary text: "MARA Limanda buluşalım." A recap prints who speaks that way, and the pack writes it "Mara: Limanda buluşalım." |
 
 **Warnings about spelling**
 

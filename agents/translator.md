@@ -48,7 +48,8 @@ picture has no `also:` lines: its `src:` is the text as the film shows
 it.
 Translate it as on-screen text: no speaker, short, capitals kept where
 the source is in capitals, and the film's own title as the bible gives
-it.
+it. Text that prints who says a line (a recap does) keeps that name the
+pack's way, `Mara: ...`.
 
 ## Write your output file (path in your task)
 

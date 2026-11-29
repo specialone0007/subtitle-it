@@ -144,6 +144,24 @@ whenever one other than the timing file exists, even when the timing
 file is itself English: the hearing-impaired file's speaker names are
 what the sen/siz checks use to know who is talking.
 
+Line timing. A timing file can fit the film as a whole while single lines
+start a second or more before or after their words: some files start
+every line the moment the one before ends. Line timing gives such a line
+its own time, in item 3 of "The picture" below. It runs when the input is
+a video, the timing file did not come from the audio, its language is the
+one the film is spoken in, and `Line timing` in the preferences is `yes`,
+or is `auto` and `nvidia-smi` works. A preferences file with no
+`Line timing` section means `auto`. When it runs, start
+`uv run 'SCRIPTS/transcribe.py' words --video 'V' --work 'WORK' --language <the timing file's language>`
+now, in the background (the Bash tool's `run_in_background`), with its
+`--result` file as usual, and go on with this step. It writes every word
+said in the film, with its time, to `WORK/words.json`: about 4 minutes on
+a GPU, and the first time it downloads the Whisper model that
+`transcribe.py run` uses, plus PyTorch unless the audio hints already
+did. It reads the file again, and transcribes nothing, when an earlier
+run made it for this video. Say in one line that it runs. When it does
+not run, keep the reason for the report.
+
 Before pairing another file onto the timing file, run
 `srt.py fit TIMING OTHER`. It finds the one constant shift that lines the
 files up (editions often differ by a logo or intro of several seconds) and
@@ -243,18 +261,26 @@ subtitle file. In this order:
 2. `prepare.py build` as above, with `--timing-language <the timing file's language>` added.
 3. The timing file against the speech. A timing file can sit a constant
    amount off the film's speech, even a built-in track (one 2026
-   film: 0.65 s late on every line). Check it when the timing file did not
-   come from the audio, its language is the one the film is spoken in, and
-   either its confidence is not "certain" or `build`'s
-   `on_screen.tracks_offset.check_audio` is true (at least three other
-   tracks, and more than half of those that fit, put it more than 300 ms
-   off the same way). Otherwise skip this item and say why in the report.
-   Run `transcribe.py sync --video V --timing T --language <the timing file's language>`.
+   film: 0.65 s late on every line). Skip this item when the timing file
+   came from the audio or its language is not the one the film is spoken
+   in, and say why in the report. It has three parts, in this order.
+
+   The whole file. When line timing runs, wait for the notice that
+   `transcribe.py words` is done, then run
+   `transcribe.py sync --timing T --words 'WORK/words.json'`: it checks
+   the whole film and transcribes nothing. When `words` failed, say so in
+   one line and go on as if line timing did not run. When line timing
+   does not run, check only when the timing file's confidence is not
+   "certain" or `build`'s `on_screen.tracks_offset.check_audio` is true
+   (at least three other tracks, and more than half of those that fit,
+   put it more than 300 ms off the same way); otherwise skip the check
+   and say why in the report. That check is
+   `transcribe.py sync --video V --timing T --language <the timing file's language>`.
    It transcribes six 3-minute stretches (about a minute on a GPU, several
    on a CPU; the first time it downloads the Whisper model that
-   `transcribe.py run` uses, about 1.6 GB) and matches each cue's first words to where
-   they are said. Keep its `offset_ms`, `matches`, `spread_ms` and
-   `verdict` for the report.
+   `transcribe.py run` uses, about 1.6 GB). Either way it matches each
+   cue's first words to where they are said. Keep its `offset_ms`,
+   `matches`, `spread_ms` and `verdict` for the report.
    - `verdict` starting `subtitles are` (more than 300 ms off): shift every
      file you passed to `build` as `--timing`, `--source`, `--en` or
      `--forced-track`, and in a polish run the fitted Turkish file, by its
@@ -262,15 +288,54 @@ subtitle file. In this order:
      `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms>`.
      Run `prepare.py build` again with the shifted files in their places
      and every other option the same (the `--track` files stay as they
-     are: `build` lines them up itself). Nothing cites a cue number yet,
-     so this is a plain build, not the `--shift-ms` rebuild of step 3–5.
-     From here on the shifted files are the timing, source, English and
-     Turkish files. Say the shift in one line.
+     are: `build` lines them up itself). When line timing runs, this
+     build is the one below, with `--retime`: do not build twice. Nothing
+     cites a cue number yet, so this is a plain build, not the
+     `--shift-ms` rebuild of step 3–5. From here on the shifted files are
+     the timing, source, English and Turkish files. Say the shift in one
+     line.
    - `in sync`: nothing to change.
    - Any other verdict (too little speech matched, no steady offset, an
      offset that changes through the film) or a failure: say it in one
      line, change nothing, and let the speakers check of step 3–5 judge.
+     Line timing does not go on: a file that does not fit the film as a
+     whole cannot be read line by line. Say so in the report.
    Never shift on the other tracks' word alone.
+
+   Each line. When line timing runs and the verdict was `in sync` or the
+   files were shifted, run in one Bash call
+   `retime.py plan --work WORK --timing T --words 'WORK/words.json' --timing-language <the timing file's language>`
+   and, joined with `&&`, `prepare.py build` with every option as before
+   plus `--retime 'WORK/retime.json'`. T is the timing file as `build`
+   gets it: the shifted one after a shift. `plan` takes every
+   `--track <language>=<path>` that `build` got, and in a polish run
+   `--track tr=<the Turkish file>` too, as it now stands: the shifted
+   one after a shift, else the fitted one. `plan` lines each track up
+   itself, so a track that sits off the timing file is still read. A
+   `--forced-track` is not passed. It reads each line against two witnesses: where the film's
+   speech says the line's own words, and a start that the tracks in
+   other languages share. A line moves when both agree on a new time, or
+   when the speech alone is clear; it stays when the tracks share a start
+   at its own time, since a subtitler may show a line early on purpose.
+   A line also stays on screen until its last word is said. Times change;
+   text and cue numbers never do. Keep `plan`'s `verdict`, `read`,
+   `spoken`, `habit_ms`, `languages`, `moved`, `moved_over_ms`, `kept`,
+   `given_up_for_room`, `ends_held` and `disputed` for the report, and
+   `build`'s `retimed_cues`. `disputed` lists the lines the speech clearly
+   puts elsewhere while other languages share a start at the line's own
+   time: they stayed. Each has its `start` time, and the report cites it
+   by that: its `n` is the line's number in the timing file, which is not
+   a work folder number once on-screen cues are added, so
+   `assemble.py where` does not take it. A `verdict` starting `too little speech matched` moves
+   nothing: say so in the report. From here on `WORK/timing.srt` and
+   `WORK/cues.json` hold the new times, and the files in `WORK/sources`
+   keep theirs.
+
+   A warning without line timing. When line timing did not run, or did
+   not go on, and `build`'s `timing_chained` is 0.3 or more, the report
+   says that the timing file starts that share of its lines the moment
+   the one before ends, so single lines may show before or after their
+   speech, and why line timing did not run.
 4. `screen.py frames --work WORK --video V`. It saves the frames (about
    2.5 minutes from each end, one every 1.5 s, 300 at most) and the batch
    files the readers read. Fully dark frames and repeats of a held
@@ -286,7 +351,8 @@ subtitle file. In this order:
    `redo` is set, start one more `subtitle-it:screen-reader` with that
    batch file, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
-7. `prepare.py build` again with exactly the same options plus
+7. `prepare.py build` again with exactly the same options (`--retime`
+   too, when item 3 added it) plus
    `--screen 'WORK/screen/readings.json'`, then `prepare.py chunks --work WORK`,
    in one Bash call. It joins what the picture showed to the entries:
    an unsure entry the picture shows is added, and a story text that no
@@ -349,7 +415,9 @@ Mark `hints_bible` with this step's first command.
      with the same `--track` and `--forced-track` options (shift the forced tracks too; `build` lines the others up itself).
      `--shift-ms` is the same number the files were shifted by: `build` moves the on-screen entries by it instead of
      finding them again, so every cue keeps its number. It always counts from the files of the first build, so
-     running the same rebuild again moves nothing twice. Never pass `--screen` here: an entry read from the picture
+     running the same rebuild again moves nothing twice. This rebuild never takes `--retime`: line timing went on
+     only after step 2's check said `in sync` or shifted the files, and the audio step then ran with
+     `--no-sync-check`. Never pass `--screen` here: an entry read from the picture
      keeps its video times and its number, and is shown at its own time, or left out, by where the shifted lines now fall around that time; the draft is written in time order. Then run `speakers.py run` once
      more (in the foreground), since the voices were matched on the old
      times. The bible stays: a shift moves times, not cue numbers. Do not
@@ -611,13 +679,35 @@ name turkish-subtitles) go to the backups folder too, so the TV finds only
 one Turkish file: the result lists each under `moved_earlier_deliveries`
 (`from`, `to`). Name them in the report and in one line to the user.
 
+When step 2 wrote `WORK/words.json`, run
+`retime.py check --work WORK --words 'WORK/words.json'` right after
+`deliver`, in the same Bash call. It measures the delivered file against
+the film's speech: `lines_measured` (only the lines whose first word the
+speech reads clearly, about half of a film's lines, not every line), the
+share of them that start within 300 ms of their speech (`within_ms`), and
+each line still more than
+600 ms off (`off`) or cut short before its last word (`cut_short`), with
+its delivered number (`n`), its time (`at`) and by how much (`ms`; a
+minus is early). It changes nothing.
+
 Write `WORK/report.md`: sources and timing confidence (for a file made
 from the audio, say so and name the model and device; in a polish run, the
 Turkish file it started from, how many cues the fixer and the reviewers
 changed, and how many lines are still softer than the source), the check
 of the timing file against the speech (its `offset_ms`, `matches`,
 `spread_ms` and verdict, and whether the files were shifted and by how
-much; or why it did not run), any other timing shift and sync verdict, whether each source file is hearing-impaired and how
+much; or why it did not run), line timing (that it ran, or why not, and the
+warning of step 2 when `timing_chained` called for it; from `retime.py plan`
+its `verdict`, how many of the `spoken` lines the speech could `read`, the
+`languages` whose tracks were used, the `moved` counts with their reasons and
+how many moved by more than 600 ms (`moved_over_ms`), the `kept` counts with
+their reasons, `given_up_for_room` and `ends_held`, and each `disputed` line
+by its `start` time, never by its `n` (a number in the timing file, so
+`assemble.py where` is not used for it), with how far the speech puts it
+from the line (`speech_ms` minus `start`; a plus means the speech comes
+later); from `retime.py check` its `verdict` and
+the share in `within_ms`, said as a share of the `lines_measured`, not of
+every line), any other timing shift and sync verdict, whether each source file is hearing-impaired and how
 many cues lost tags or labels and how many sound-only cues were left
 out, how many bare sounds were left out, where the goodbye went
 (`deliver`'s `goodbye`: `cut to black before the end cards`, `first end
@@ -645,7 +735,9 @@ films can be compared later. End the report with
 answer, timestamps), in a polish run each cue the last `soft` still listed, hard fails delivered with `--force`, translator flags
 the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
-check it lands well), and, when the timing confidence is not certain, 3
+check it lands well), each line in `retime.py check`'s `off` (its
+time and how many ms early or late it still starts; its `n` is already
+the delivered number, so `assemble.py where` is not needed), and, when the timing confidence is not certain, 3
 timestamps spread over the film to spot-check in a player. When the text
 came from the audio, add one line saying names and quiet or overlapping
 lines may be misheard, and list the cues flagged "may be misheard".
