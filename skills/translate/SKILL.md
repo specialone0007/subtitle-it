@@ -563,9 +563,11 @@ out is a `line length` or `lines per cue` hard fail with the reason, and
 goes to the fix round like any other. With `remove`, square brackets in
 the Turkish are a hard fail too, and so are a speaker label or a
 description in parentheses on a cue whose source had tags removed. The draft is
-numbered from 1 as delivered; `WORK/cue_map.json` leads each delivered
-cue back to the work folder's cue number. Every other file in WORK, the
-checks included, uses the work folder's numbers.
+numbered from 1; `WORK/cue_map.json` leads each draft cue back to the
+work folder's cue number. The delivered file is numbered again when a
+credit cue opens it, so after step 12 `WORK/delivered_map.json` is the
+map of the delivered file, and `assemble.py where` reads it. Every other
+file in WORK, the checks included, uses the work folder's numbers.
 
 ## 10. Review in parts
 

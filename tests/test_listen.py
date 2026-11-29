@@ -135,6 +135,25 @@ def test_listen_gate_drops_an_edit_that_breaks_a_bible_repeat(tmp_path: Path):
     assert gate["kept_cues"] == [2]
 
 
+def test_listen_gate_drops_an_edit_that_parts_a_line_from_its_echo(tmp_path: Path):
+    english = ["Hello there.", "Such a long way, rowing to the far pier.", "Hold on.", "It's a long way",
+               "rowing to the far pier.", "Okay."]  # fmt: skip
+    turkish = ["Merhaba.", "Uzak iskeleye kürek çekmek ne uzun yol.", "Dur.", "Uzun yoldur",
+               "uzak iskeleye kürek çekmek.", "Peki."]  # fmt: skip
+    w = film(tmp_path, english, turkish)
+    entry = '## Repeated lines\n- "a long way rowing to the far pier" (2; 4-5) → "uzak iskeleye kürek çekmek"\n'
+    (w / "bible.md").write_text(entry, encoding="utf-8")
+    assemble.listen_parts(w, size=50)
+    # The line comes back cut over cues 4-5 with a word changed: cue 2
+    # may not lose a word of the Turkish the two share.
+    _listen(w, "2\nKarşı iskeleye kürek çekmek ne uzun yol.\n\n6\nTamam.\n\n")
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["dropped"] == {"bible echo": [2]}
+    assert gate["kept_cues"] == [6]
+
+
 def test_listen_gate_checks_again_after_dropping(tmp_path: Path):
     english = ["Hello.", "Fine.", "My brother is here.", "<i>Where's your brother?</i>", "Brother, wait."]
     turkish = ["Merhaba.", "İyi.", "Ağabeyim burada.", "<i>Abin nerede?</i>", "Abi, bekle."]
