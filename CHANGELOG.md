@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.14.3 (2026-11-29)
+
+When line timing moves a few lines near the start or end of the film,
+only the frames that changed are read again. Before, one changed frame
+sent every frame back to the readers. On one test film 1 of 189 frames
+changed, and reading them all again cost about 200,000 tokens. Three
+fixes from the last run come with it.
+
+- `screen.py frames` keeps the reading of each new frame taken at the
+  same time, with the same tone mapping and near the same entries, as a
+  frame a reader already read. It writes those to
+  `screen/read_kept.jsonl`, which `collect` reads like a reader's file,
+  and sends only the other frames. The result's new `kept` counts them.
+- The wait for a translator now ends only once each chunk's translation
+  holds all of its cues. A translator that wrote its file in parts could
+  end the wait early on a half-written file.
+- A lyric that no track marks as a song, with no italics in its source,
+  is plain speech. The check and the language pack now agree, so the
+  agents no longer add and remove its italics in turn.
+- A bible term answer that maps several terms itself (one rendering per
+  term, split by semicolons) gives no rule. Before, each term was
+  checked against the whole answer and warned on every cue.
+
 ## 0.14.2 (2026-11-29)
 
 A run with line timing no longer reads the film's frames twice. The run

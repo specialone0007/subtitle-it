@@ -680,6 +680,13 @@ def _readers(w: Path) -> None:
         Path(batch["out"]).write_text("\n".join(lines), encoding="utf-8")
 
 
+def _kept_frames(w: Path) -> set[str]:
+    path = w / screen.KEPT_FILE
+    if not path.exists():
+        return set()
+    return {json.loads(line)["frame"] for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
+
+
 def _picture_steps(tmp: Path, as_a_run: bool, calls: list, plan: dict | None = None, offset: int = 0) -> tuple[Path, dict | None]:
     """One film through the picture steps, with new times from line timing
     (`plan`, one cue of retime.json) or from a shift of the whole timing
@@ -706,8 +713,14 @@ def _picture_steps(tmp: Path, as_a_run: bool, calls: list, plan: dict | None = N
         if again["unchanged"]:
             assert len(calls) == saves
         else:
-            # Nothing a reader wrote for the old frames is left to collect.
-            assert not list((w / "screen").glob("read_*.jsonl"))
+            # What the readers wrote for the old frames is gone, but for
+            # the kept readings of frames saved again unchanged, and no
+            # batch sends a kept frame to a reader again.
+            assert [p.name for p in (w / "screen").glob("read_*.jsonl")] == (["read_kept.jsonl"] if again["kept"] else [])
+            kept = _kept_frames(w)
+            assert len(kept) == again["kept"]
+            batched = {f["file"] for p in (w / "screen").glob("batch_*.json") for f in _json(p)["frames"]}
+            assert not kept & batched
             _readers(w)
     else:
         # A build without --keep-screen clears W/screen.
@@ -825,6 +838,101 @@ def test_frames_of_a_held_card_are_kept_and_an_entry_that_moved_saves_them_again
     (w / prepare.ON_SCREEN_FILE).write_text(json.dumps(rows), encoding="utf-8")
     picks = _json(w / prepare.FRAMES_FILE)["picks"]
     assert screen.frames(w, video)["unchanged"] is False and _json(w / prepare.FRAMES_FILE)["picks"] == picks
+
+
+def _lines_by_ms(w: Path) -> dict[int, dict]:
+    """Every line the readers wrote, by the time of its frame."""
+    frames = {f["file"]: f for f in _json(w / prepare.FRAMES_FILE)["frames"]}
+    out = {}
+    for path in (w / "screen").glob("read_*.jsonl"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            item = json.loads(line)
+            out[frames[item["frame"]]["ms"]] = item
+    return out
+
+
+def _moved_last_line(tmp: Path, w: Path, video: Path) -> dict:
+    """Line timing holds the last line 2 s longer, so the tail starts 2 s
+    later; returns what `frames` says for the new times."""
+    plan = {"n": LINES, "start": LAST_END - 2_500, "end": LAST_END, "new_start": LAST_END - 2_500, "new_end": LAST_END + 2_000}
+    (tmp / "retime.json").write_text(json.dumps({"cues": [{**plan, "why": "speech alone"}]}), encoding="utf-8")
+    args = ["build", "--work", str(w), "--timing", str(tmp / "en.srt"), "--track", f"fr={tmp / 'fr.srt'}"]
+    prepare.main([*args, "--timing-language", "en", "--retime", str(tmp / "retime.json"), "--keep-screen"])
+    return screen.frames(w, video)
+
+
+def test_a_frame_saved_again_unchanged_keeps_its_reading_and_only_the_others_are_read(tmp_path: Path, monkeypatch, capsys):
+    _fake_ffmpeg(monkeypatch)
+    tmp = tmp_path / "run"
+    tmp.mkdir()
+    w, _ = _screen_film(tmp)
+    video = tmp / "Film.mkv"
+    first = screen.frames(w, video)
+    _readers(w)
+    before = _lines_by_ms(w)
+    again = _moved_last_line(tmp, w, video)
+    assert again["unchanged"] is False and again["kept"] > 0
+    frames = _json(w / prepare.FRAMES_FILE)["frames"]
+    by_name = {f["file"]: f for f in frames}
+    kept = _kept_frames(w)
+    # The head and the unsure lines did not move: each of their frames keeps
+    # the line its reader wrote, under its new file name. The tail moved, so
+    # each of its frames is read again.
+    assert "head" in {by_name[n]["why"] for n in kept} and "tail" not in {by_name[n]["why"] for n in kept}
+    for line in (w / screen.KEPT_FILE).read_text(encoding="utf-8").splitlines():
+        item = json.loads(line)
+        old = before[by_name[item["frame"]]["ms"]]
+        assert (item["text"], item["kind"], item["wants_read"]) == (old["text"], old["kind"], old["wants_read"])
+        assert item["shows_entry"] == sorted(old["shows_entry"] or [])
+    batched = {f["file"] for p in (w / "screen").glob("batch_*.json") for f in _json(p)["frames"]}
+    tail = {f["file"] for f in frames if f["why"] == "tail" and not f.get("dark") and not f.get("same_as")}
+    assert tail <= batched and again["sent"] + again["kept"] >= first["sent"] - len(kept)
+    _readers(w)
+    got = screen.collect(w)
+    assert got["missing"] == [] and got["read"] == len(frames)
+    readings = _json(w / screen.READINGS_FILE)["readings"]
+    assert {r["text"] for r in readings} >= {"ONE DAY", "PORT, 1998", "THE END"}
+
+
+def test_a_frame_is_read_again_when_its_entries_or_its_picture_changed(tmp_path: Path, monkeypatch, capsys):
+    _fake_ffmpeg(monkeypatch)
+    tmp = tmp_path / "moved"
+    tmp.mkdir()
+    w, ids = _screen_film(tmp)
+    video = tmp / "Film.mkv"
+    screen.frames(w, video)
+    _readers(w)
+    # The credit line moves a minute later: the head frames near where it
+    # was now list one entry fewer, so a reader reads them again.
+    rows = _json(w / prepare.ON_SCREEN_FILE)
+    for e in rows:
+        if e["id"] == ids["Sous-titres : Jean"]:
+            e["start"], e["end"] = e["start"] + 60_000, e["end"] + 60_000
+    (w / prepare.ON_SCREEN_FILE).write_text(json.dumps(rows), encoding="utf-8")
+    again = screen.frames(w, video)
+    assert again["unchanged"] is False and again["kept"] > 0
+    frames = {f["file"]: f for f in _json(w / prepare.FRAMES_FILE)["frames"]}
+    batched = {f["file"] for p in (w / "screen").glob("batch_*.json") for f in _json(p)["frames"]}
+    near_old = {n for n, f in frames.items() if 2_000 <= f["ms"] <= 9_000 and not f.get("same_as")}
+    assert near_old and near_old <= batched and not near_old & _kept_frames(w)
+    # Another video: nothing is kept.
+    _readers(w)
+    assert screen.frames(w, tmp / "Other.mkv")["kept"] == 0
+
+
+def test_nothing_is_kept_when_the_tone_mapping_changed(tmp_path: Path, monkeypatch, capsys):
+    _fake_ffmpeg(monkeypatch)
+    tmp = tmp_path / "run"
+    tmp.mkdir()
+    w, _ = _screen_film(tmp)
+    video = tmp / "Film.mkv"
+    screen.frames(w, video)
+    _readers(w)
+    # The same times, now tone-mapped: each picture looks different.
+    _fake_ffmpeg(monkeypatch, hdr=True)
+    again = _moved_last_line(tmp, w, video)
+    assert again["unchanged"] is False and again["tone_mapped"] is True
+    assert again["kept"] == 0 and not (w / screen.KEPT_FILE).exists()
 
 
 def test_a_build_clears_the_frames_unless_it_is_told_to_keep_them(tmp_path: Path, monkeypatch):
