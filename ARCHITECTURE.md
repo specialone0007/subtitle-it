@@ -332,6 +332,9 @@ Why it is built this way:
   to show it. Some tracks also subtitle shop signs in the background. In
   one test film with 31 other languages, the story texts were shown by
   27 to 31 of them and the background signs by 5 to 21.
+- The frames are saved right after the first build and read while the
+  timing file is checked against the speech. One build then takes the
+  new times and the readings together, so no frame is read twice.
 - Skipping dark and repeated frames costs nothing. On one film it sent
   241 of 300 frames, and the readings were the same.
 - After a timing shift every cue keeps its number, so the bible's cue

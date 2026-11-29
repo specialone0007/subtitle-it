@@ -651,6 +651,40 @@ def test_a_reading_joins_only_the_entry_it_names(tmp_path: Path):
     assert (w / "screen" / "ends.json").exists() and (w / prepare.FRAMES_FILE).exists()
 
 
+def test_frames_saved_before_line_timing_join_in_the_build_that_applies_it(tmp_path: Path):
+    """The run saves the frames after the first build and reads them once:
+    the next build takes --retime and --screen together. It must end as
+    the longer way does, where the frames are saved after the new times."""
+    # Line 2 of the timing file starts 0.6 s late.
+    cue = {"n": 2, "start": 14_000, "end": 16_500, "new_start": 14_600, "new_end": 17_000, "why": "speech alone"}
+    plan = tmp_path / "retime.json"
+    plan.write_text(json.dumps({"cues": [cue]}), encoding="utf-8")
+
+    def picture(w: Path, ids: dict) -> Path:
+        card = ids["UN JOUR"]
+        frames = [(1_500, [card]), (TAIL_TEXT[0], []), (TAIL_TEXT[1], [])]
+        readings = [_reading("ONE DAY", 1_500, 1_500, shows=[card]), _reading("THE END", *TAIL_TEXT, kind="closing text")]
+        return _picture(w, frames, [card], readings)
+
+    early, late = tmp_path / "early", tmp_path / "late"
+    early.mkdir()
+    late.mkdir()
+    w, ids = _screen_film(early)
+    summary = _build_screen(early, w, picture(w, ids), retime_path=plan)
+    assert summary["retimed_cues"] == 1 and summary["on_screen"]["picture"]["found"] == 1
+    w2, ids2 = _screen_film(late)
+    # A build without --screen clears the folder, so here the frames come after it.
+    prepare.build(w2, late / "en.srt", None, None, tracks=[("fr", late / "fr.srt")], timing_language="en", retime_path=plan)
+    _build_screen(late, w2, picture(w2, ids2), retime_path=plan)
+    assert ids == ids2
+    assert _json(w / "cues.json") == _json(w2 / "cues.json")
+    assert _json(w / prepare.ON_SCREEN_FILE) == _json(w2 / prepare.ON_SCREEN_FILE)
+    rows = _json(w / "cues.json")
+    assert [r["start"] for r in rows if r.get("timing_lines") == ["Line 2, here."]] == [14_600]
+    states = {e["lines"][0]: e["state"] for e in _entries(w).values()}
+    assert (states["UN JOUR"], states["THE END"]) == ("cue", "cue")
+
+
 def test_a_named_left_out_entry_is_added_only_for_three_reasons(tmp_path: Path):
     w, ids = _screen_film(tmp_path)
     credit = ids["Sous-titres : Jean"]
