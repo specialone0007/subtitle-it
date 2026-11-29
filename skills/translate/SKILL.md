@@ -259,14 +259,15 @@ subtitle file. In this order:
    that fails validation or does not fit) skips it: no setup flow, one
    line in the report. A `download` of null needs nothing.
 2. `prepare.py build` as above, with `--timing-language <the timing file's language>` added.
-   From here to item 7 run no other `build`: a `build` without `--screen`
-   deletes the frames and what the readers wrote.
+   From here to item 8 the only other `build` is item 6's: a `build`
+   without `--keep-screen` or `--screen` deletes the frames and what the
+   readers wrote.
 3. `screen.py frames --work WORK --video V`. It saves the frames (about
    2.5 minutes from each end, one every 1.5 s, 300 at most) and the batch
    files the readers read. Fully dark frames and repeats of a held
    picture are not sent: `sent` says how many of `frames` the readers
    get. With an `error`, say it in one line of the
-   report and leave items 4 and 6 out: the entries stay as `build` found
+   report and leave items 4, 6 and 7 out: the entries stay as `build` found
    them. Its `notes` go in the report.
 4. Start one `subtitle-it:screen-reader` subagent per item of its
    `readers`, all in one message. Each prompt: that item's `batches`
@@ -300,16 +301,12 @@ subtitle file. In this order:
      `--forced-track`, and in a polish run the fitted Turkish file, by its
      `shift_ms`:
      `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms>`.
-     Do not build here: item 7's build takes the shifted files in their
-     places (the `--track` files stay as they are: `build` lines them up
-     itself). Nothing cites a cue number yet, so that is a plain build,
-     not the `--shift-ms` rebuild of step 3–5. From here on the shifted
-     files are the timing, source, English and Turkish files. Say the
-     shift in one line. A shift of more than 2 s is the one case where
-     the frames are saved again: they were picked up to 2 s around the
-     old times. When the readers are done, run `prepare.py build` with
-     the shifted files and every other option the same, then items 3 and
-     4 again, and go on from here.
+     Do not build here: the builds of items 6 and 8 take the shifted
+     files in their places (the `--track` files stay as they are: `build`
+     lines them up itself). Nothing cites a cue number yet, so those are
+     plain builds, not the `--shift-ms` rebuild of step 3–5. From here on
+     the shifted files are the timing, source, English and Turkish files.
+     Say the shift in one line.
    - `in sync`: nothing to change.
    - Any other verdict (too little speech matched, no steady offset, an
      offset that changes through the film) or a failure: say it in one
@@ -321,8 +318,8 @@ subtitle file. In this order:
    Each line. When line timing runs and the verdict was `in sync` or the
    files were shifted, run
    `retime.py plan --work WORK --timing T --words 'WORK/words.json' --timing-language <the timing file's language>`.
-   It writes `WORK/retime.json`, which item 7's build takes as
-   `--retime 'WORK/retime.json'`: do not build here. T is the timing file
+   It writes `WORK/retime.json`, which the builds of items 6 and 8 take
+   as `--retime 'WORK/retime.json'`: do not build here. T is the timing file
    as `build` gets it: the shifted one after a shift. `plan` takes every
    `--track <language>=<path>` that `build` got, and in a polish run
    `--track tr=<the Turkish file>` too, as it now stands: the shifted
@@ -337,13 +334,13 @@ subtitle file. In this order:
    text and cue numbers never do. Keep `plan`'s `verdict`, `read`,
    `spoken`, `habit_ms`, `languages`, `moved`, `moved_over_ms`, `kept`,
    `given_up_for_room`, `ends_held` and `disputed` for the report, and
-   the `retimed_cues` of item 7's build. `disputed` lists the lines the speech clearly
+   the `retimed_cues` of item 8's build. `disputed` lists the lines the speech clearly
    puts elsewhere while other languages share a start at the line's own
    time: they stayed. Each has its `start` time, and the report cites it
    by that: its `n` is the line's number in the timing file, which is not
    a work folder number once on-screen cues are added, so
    `assemble.py where` does not take it. A `verdict` starting `too little speech matched` moves
-   nothing: say so in the report. After item 7's build `WORK/timing.srt`
+   nothing: say so in the report. After item 8's build `WORK/timing.srt`
    and `WORK/cues.json` hold the new times, and the files in
    `WORK/sources` keep theirs.
 
@@ -352,20 +349,31 @@ subtitle file. In this order:
    says that the timing file starts that share of its lines the moment
    the one before ends, so single lines may show before or after their
    speech, and why line timing did not run.
-6. When the readers are done, run `screen.py collect --work WORK`. When its
+6. The frames against the new times, when item 5 shifted the files or
+   made a plan: the frames were picked for the times of item 2's build.
+   After item 5, when the readers are done, run in one Bash call
+   `prepare.py build` with the options of item 2, the shifted files in
+   their places, `--retime 'WORK/retime.json'` when item 5 made a plan,
+   and `--keep-screen`, then `screen.py frames --work WORK --video V`
+   again. When its `unchanged` is true, the frames it would save for the
+   new times are the ones the readers read: go on. Otherwise it saved new
+   frames and deleted what the readers wrote: start the readers again as
+   in item 4, wait for them, and say in one line of the report that the
+   frames were read twice.
+7. When the readers are done, run `screen.py collect --work WORK`. When its
    `redo` is set, start one more `subtitle-it:screen-reader` with that
    batch file, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
-7. `prepare.py build` once more, then
+8. `prepare.py build` once more, then
    `prepare.py chunks --work WORK`, in one Bash call. The build takes the
-   options of item 2, with the shifted files in their places when item 5
-   shifted them, `--retime 'WORK/retime.json'` when item 5 made a plan,
-   and `--screen 'WORK/screen/readings.json'`. It joins what the picture
-   showed to the entries: an unsure entry the picture shows is added, and
-   a story text that no track and no timing cue holds becomes a cue of
-   its own. Keep its `on_screen.picture` counts for the report. When
-   item 3 gave an `error`, leave `--screen` out; when item 5 also
-   changed nothing, run only `chunks`.
+   options of the last build (item 6's without `--keep-screen`, else
+   item 2's) and `--screen 'WORK/screen/readings.json'`. It joins what
+   the picture showed to the entries: an unsure entry the picture shows
+   is added, and a story text that no track and no timing cue holds
+   becomes a cue of its own. Keep its `on_screen.picture` counts for the
+   report. When item 3 gave an `error`, leave `--screen` out: the build
+   takes the shifted files and `--retime` as item 6 lists them, and when
+   item 5 changed nothing, run only `chunks`.
 
 The readers' usage goes with the `hints_bible` mark, as
 `--agent screen-reader:<tokens>:<ms>`, so the report counts them in the

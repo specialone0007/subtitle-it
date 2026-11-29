@@ -292,6 +292,8 @@ def test_frames_tone_map_hdr_or_say_why_not(tmp_path: Path, monkeypatch):
     calls = _fake_ffmpeg(monkeypatch, hdr=True)
     out = screen.frames(w, tmp_path / "Film.mkv")
     assert out["tone_mapped"] is True and screen.TONE_MAP in calls[0][-1]
+    # A new run: its first build clears the frames the run before saved.
+    w = _one_language_build(tmp_path)
     calls = _fake_ffmpeg(monkeypatch, hdr=True, zscale=False)
     out = screen.frames(w, tmp_path / "Film.mkv")
     assert out["tone_mapped"] is False and "without tone mapping" in out["notes"][0]
@@ -651,38 +653,155 @@ def test_a_reading_joins_only_the_entry_it_names(tmp_path: Path):
     assert (w / "screen" / "ends.json").exists() and (w / prepare.FRAMES_FILE).exists()
 
 
-def test_frames_saved_before_line_timing_join_in_the_build_that_applies_it(tmp_path: Path):
-    """The run saves the frames after the first build and reads them once:
-    the next build takes --retime and --screen together. It must end as
-    the longer way does, where the frames are saved after the new times."""
-    # Line 2 of the timing file starts 0.6 s late.
-    cue = {"n": 2, "start": 14_000, "end": 16_500, "new_start": 14_600, "new_end": 17_000, "why": "speech alone"}
-    plan = tmp_path / "retime.json"
-    plan.write_text(json.dumps({"cues": [cue]}), encoding="utf-8")
+# What the film shows when, in the video's own time: (span, text, kind, the
+# track line it is). The caption is in no track, and stays up until the
+# first line is spoken. The sign is up for 1 s, 0.6 s before the French
+# track has it.
+SHOWN = [
+    (CARD, "ONE DAY", "title card", "UN JOUR"),
+    ((6_000, 10_000), "PORT, 1998", "caption", None),
+    ((152_000, 153_000), "HEY!", "sign", "Hé!"),
+    (TAIL_TEXT, "THE END", "closing text", None),
+]
 
-    def picture(w: Path, ids: dict) -> Path:
-        card = ids["UN JOUR"]
-        frames = [(1_500, [card]), (TAIL_TEXT[0], []), (TAIL_TEXT[1], [])]
-        readings = [_reading("ONE DAY", 1_500, 1_500, shows=[card]), _reading("THE END", *TAIL_TEXT, kind="closing text")]
-        return _picture(w, frames, [card], readings)
 
-    early, late = tmp_path / "early", tmp_path / "late"
-    early.mkdir()
-    late.mkdir()
-    w, ids = _screen_film(early)
-    summary = _build_screen(early, w, picture(w, ids), retime_path=plan)
-    assert summary["retimed_cues"] == 1 and summary["on_screen"]["picture"]["found"] == 1
-    w2, ids2 = _screen_film(late)
-    # A build without --screen clears the folder, so here the frames come after it.
-    prepare.build(w2, late / "en.srt", None, None, tracks=[("fr", late / "fr.srt")], timing_language="en", retime_path=plan)
-    _build_screen(late, w2, picture(w2, ids2), retime_path=plan)
-    assert ids == ids2
-    assert _json(w / "cues.json") == _json(w2 / "cues.json")
-    assert _json(w / prepare.ON_SCREEN_FILE) == _json(w2 / prepare.ON_SCREEN_FILE)
+def _readers(w: Path) -> None:
+    """Every reader's lines for the batches in W/screen, read off SHOWN."""
+    for path in sorted((w / "screen").glob("batch_*.json")):
+        batch = _json(path)
+        lines = []
+        for f in batch["frames"]:
+            line = {"frame": f["file"], "text": "", "kind": "background", "wants_read": False, "shows_entry": None}
+            for (a, b), text, kind, track_line in SHOWN:
+                if a <= f["ms"] <= b:
+                    named = [e["id"] for e in f["entries"] if e["texts"].get("fr") == track_line]
+                    line = {"frame": f["file"], "text": text, "kind": kind, "wants_read": True, "shows_entry": named}
+            lines.append(json.dumps(line))
+        Path(batch["out"]).write_text("\n".join(lines), encoding="utf-8")
+
+
+def _picture_steps(tmp: Path, as_a_run: bool, calls: list, plan: dict | None = None, offset: int = 0) -> tuple[Path, dict | None]:
+    """One film through the picture steps, with new times from line timing
+    (`plan`, one cue of retime.json) or from a shift of the whole timing
+    file (`offset`). `as_a_run`: the frames are saved and read after the
+    first build, the new times come in a build with --keep-screen, and
+    `frames` runs again. Otherwise the longer way: the frames are saved
+    only once the new times are in. Returns the work folder and what the
+    second `frames` said."""
+    tmp.mkdir()
+    w, _ = _screen_film(tmp)
+    video = tmp / "Film.mkv"
+    timing = _film(tmp, "en_synced.srt", "Line", offset=offset) if offset else tmp / "en.srt"
+    new_times = ["build", "--work", str(w), "--timing", str(timing), "--track", f"fr={tmp / 'fr.srt'}", "--timing-language", "en"]
+    if plan:
+        (tmp / "retime.json").write_text(json.dumps({"cues": [{**plan, "why": "speech alone"}]}), encoding="utf-8")
+        new_times += ["--retime", str(tmp / "retime.json")]
+    again = None
+    if as_a_run:
+        screen.frames(w, video)
+        _readers(w)
+        prepare.main([*new_times, "--keep-screen"])
+        saves = len(calls)
+        again = screen.frames(w, video)
+        if again["unchanged"]:
+            assert len(calls) == saves
+        else:
+            # Nothing a reader wrote for the old frames is left to collect.
+            assert not list((w / "screen").glob("read_*.jsonl"))
+            _readers(w)
+    else:
+        # A build without --keep-screen clears W/screen.
+        prepare.main(new_times)
+        screen.frames(w, video)
+        _readers(w)
+    assert screen.collect(w)["missing"] == []
+    prepare.main([*new_times, "--screen", str(w / screen.READINGS_FILE)])
+    return w, again
+
+
+def _ends_the_same(w: Path, w2: Path) -> None:
+    for name in ("cues.json", prepare.ON_SCREEN_FILE):
+        assert _json(w / name) == _json(w2 / name)
+    a, b = _json(w / prepare.FRAMES_FILE), _json(w2 / prepare.FRAMES_FILE)
+    for key in ("head", "tail", "first_spoken_ms", "story_end_ms", "unsure", "picks"):
+        assert a[key] == b[key]
+    assert [(f["file"], f["ms"], f["why"], f["entries"]) for f in a["frames"]] == [
+        (f["file"], f["ms"], f["why"], f["entries"]) for f in b["frames"]
+    ]
+
+
+def test_frames_read_before_line_timing_are_kept_when_the_same_would_be_saved(tmp_path: Path, monkeypatch, capsys):
+    calls = _fake_ffmpeg(monkeypatch)
+    # Line 2 of the timing file starts 0.6 s late: no frame depends on it.
+    plan = {"n": 2, "start": 14_000, "end": 16_500, "new_start": 14_600, "new_end": 17_000}
+    w, again = _picture_steps(tmp_path / "run", True, calls, plan)
+    assert again["unchanged"] is True and again["frames"] == 7 + 100 + 10
+    w2, _ = _picture_steps(tmp_path / "longer", False, calls, plan)
+    _ends_the_same(w, w2)
     rows = _json(w / "cues.json")
     assert [r["start"] for r in rows if r.get("timing_lines") == ["Line 2, here."]] == [14_600]
-    states = {e["lines"][0]: e["state"] for e in _entries(w).values()}
-    assert (states["UN JOUR"], states["THE END"]) == ("cue", "cue")
+    shown = {e["lines"][0]: (e["state"], e["start"], e["end"]) for e in _entries(w).values() if e["state"] == "cue"}
+    assert shown["UN JOUR"][0] == shown["THE END"][0] == "cue" and shown["PORT, 1998"] == ("cue", 6_000, 10_000)
+    # A frame file gone, or another video: the frames are saved again.
+    other = tmp_path / "run" / "Other.mkv"
+    assert screen.frames(w, other)["unchanged"] is False
+    assert screen.frames(w, other)["unchanged"] is True
+    (w / screen.FRAMES_DIR / "frame_0003.jpg").unlink()
+    assert screen.frames(w, other)["unchanged"] is False
+
+
+@pytest.mark.parametrize(
+    "plan, head, caption",
+    [
+        # The first line is said 2 s before the timing file has it, while
+        # the caption is still up: frames from 8 s on are under the line now.
+        ({"n": 1, "start": 10_000, "end": 12_500, "new_start": 8_000, "new_end": 10_500}, 6, (6_000, 8_000)),
+        # The last line stays up 2 s longer: the tail starts 2 s later.
+        (
+            {"n": LINES, "start": LAST_END - 2_500, "end": LAST_END, "new_start": LAST_END - 2_500, "new_end": LAST_END + 2_000},
+            7,
+            (6_000, 10_000),
+        ),
+    ],
+)
+def test_frames_are_saved_again_when_line_timing_moves_an_end_of_the_film(
+    tmp_path: Path, monkeypatch, capsys, plan, head, caption
+):
+    calls = _fake_ffmpeg(monkeypatch)
+    w, again = _picture_steps(tmp_path / "run", True, calls, plan)
+    assert again["unchanged"] is False and again["head"] == head
+    w2, _ = _picture_steps(tmp_path / "longer", False, calls, plan)
+    _ends_the_same(w, w2)
+    data = _json(w / prepare.FRAMES_FILE)
+    moved = ("first_spoken_ms", "new_start") if plan["n"] == 1 else ("story_end_ms", "new_end")
+    assert data[moved[0]] == plan[moved[1]]
+    [port] = [e for e in _entries(w).values() if e["lines"][0] == "PORT, 1998"]
+    assert (port["state"], port["start"], port["end"]) == ("cue", *caption)
+
+
+def test_frames_are_saved_again_after_a_shift_of_the_whole_file(tmp_path: Path, monkeypatch, capsys):
+    calls = _fake_ffmpeg(monkeypatch)
+    # The timing file sits 0.6 s late, and so do the French lines next to it.
+    w, again = _picture_steps(tmp_path / "run", True, calls, offset=-600)
+    assert again["unchanged"] is False
+    w2, _ = _picture_steps(tmp_path / "longer", False, calls, offset=-600)
+    _ends_the_same(w, w2)
+    # The frames picked for the old times fell on either side of the sign.
+    [sign] = [e for e in _entries(w).values() if e["lines"][0] == "Hé!"]
+    old = [150_600, 151_900, 153_200, 154_500, 155_800]
+    assert not any(152_000 <= ms <= 153_000 for ms in old)
+    assert (sign["state"], sign["picture"]) == ("cue", "shown")
+
+
+def test_a_build_clears_the_frames_unless_it_is_told_to_keep_them(tmp_path: Path, monkeypatch):
+    _fake_ffmpeg(monkeypatch)
+    w = _one_language_build(tmp_path)
+    screen.frames(w, tmp_path / "Film.mkv")
+    again = {"tracks": [("fr", tmp_path / "fr.srt")], "timing_language": "en"}
+    prepare.build(w, tmp_path / "en.srt", None, None, keep_screen=True, **again)
+    assert (w / prepare.FRAMES_FILE).exists() and len(list((w / screen.FRAMES_DIR).iterdir())) == 112
+    prepare.build(w, tmp_path / "en.srt", None, None, **again)
+    assert not (w / "screen").exists()
 
 
 def test_a_named_left_out_entry_is_added_only_for_three_reasons(tmp_path: Path):

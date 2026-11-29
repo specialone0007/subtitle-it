@@ -6,7 +6,8 @@
 
     uv run prepare.py build  --work W --timing T [--source S] [--en E] [--keep-bible-check] [--hi remove|keep]
                              [--track LANG=PATH ...] [--forced-track LANG=PATH ...] [--timing-language L]
-                             [--retime W/retime.json] [--shift-ms N | --screen W/screen/readings.json]
+                             [--retime W/retime.json] [--keep-screen]
+                             [--shift-ms N | --screen W/screen/readings.json]
     uv run prepare.py songs  --work W [--mode story|skip|all]
     uv run prepare.py chunks --work W [--target 250]
 
@@ -87,7 +88,12 @@ saw; it is shown until the next saved frame (`shown_end`, at least
 PICTURE_HOLD_MS long and at most PICTURE_HOLD_MS past its last frame), but
 never into the next item it would push out. Every picture entry gets a cue
 number, the ones left out (no room, or under a timing line) too: their rows
-are left out and not delivered. `--screen` keeps W/screen/. In a
+are left out and not delivered. `--screen` keeps W/screen/. So does
+`--keep-screen`, for a build that takes new times (shifted files, or
+`--retime`) after the frames were saved: `screen.py frames` then keeps
+them when it would save the very same frames, and saves new ones
+otherwise, so the build with `--screen` is always the build before it
+again. In a
 `--shift-ms` rebuild a picture entry keeps its times, which are the video's
 (`found`), and its number, and each is judged again against the shifted
 cues next to it in time, whatever their numbers: one they cover is left
@@ -774,6 +780,7 @@ def build(
     timing_language: str | None = None,
     screen_path: Path | None = None,
     retime_path: Path | None = None,
+    keep_screen: bool = False,
 ) -> dict:
     """Write the work folder. `retime_path` is the plan of `retime.py plan`
     for this timing file (retimed). `shift_ms` is for the sync rebuild: the same
@@ -784,7 +791,8 @@ def build(
     its times, which are the video's, and its number, and is shown at its
     own time when it has room there. `screen_path` is the readings file
     of `screen.py collect`: the entries are found again with what the
-    picture showed (read_picture)."""
+    picture showed (read_picture). `keep_screen` leaves W/screen/ as it
+    is, for `screen.py frames` to judge against this build's cues."""
     if hi not in HI_MODES:
         raise SystemExit(f"--hi is one of {', '.join(HI_MODES)}")
     if shift_ms is not None and screen_path is not None:
@@ -806,13 +814,14 @@ def build(
     # fixes, draft, checks and speaker labels must never be read into this
     # one: the new timing file may number its cues differently.
     shutil.rmtree(work / "out", ignore_errors=True)
-    if shift_ms is None and screen_path is None:
+    if shift_ms is None and screen_path is None and not keep_screen:
         # W/screen/ holds what is read from the video's picture
         # (`screen.py`), for this build's cues. Clearing it here means no
         # step can read files an earlier run left for other cues. A sync
         # rebuild keeps the numbers, and the folder; `deliver` reads its
         # ends.json only when it still fits the draft's story end. The
-        # build with --screen reads the folder.
+        # build with --screen reads the folder, and after --keep-screen
+        # `screen.py frames` keeps only frames it would save again.
         shutil.rmtree(work / "screen", ignore_errors=True)
     # The bible check's files belong to the earlier run's bible too, unless
     # this rebuild only shifts the times of the same cues.
@@ -1380,6 +1389,11 @@ def main(argv: list[str] | None = None) -> None:
         help="W/retime.json from `retime.py plan` on this timing file: each line gets the times the plan found",
     )
     b.add_argument(
+        "--keep-screen",
+        action="store_true",
+        help="leave W/screen/ as it is: `screen.py frames` runs next and keeps the frames only when they still fit",
+    )
+    b.add_argument(
         "--screen",
         type=result.path,
         help="W/screen/readings.json from `screen.py collect`: build again with what the picture showed",
@@ -1406,6 +1420,7 @@ def main(argv: list[str] | None = None) -> None:
             a.timing_language,
             a.screen,
             a.retime,
+            a.keep_screen,
         )
         result.emit(summary, a.result)
     elif a.cmd == "songs":
