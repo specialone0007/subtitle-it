@@ -31,9 +31,12 @@ the two match.
   passes, and may say a word more than the bible quotes when its source
   does. Where the source says the same words each time, such places must
   still agree with each other.
-- Where the bible gives a line's Turkish, that is the wording to match,
-  and `repeat drift` no longer tells a cue that already says it to copy
-  an earlier cue that does not.
+- Where the bible gives a line's Turkish, that is the wording to match.
+  `repeat drift` names no cue of such a line, and tells no other cue to
+  copy one that the bible's Turkish tells to change.
+- A bible note that names two cues for another reason ("terse both
+  times") is no repeated line: the places must say the same source
+  words, or share a word of four letters or more.
 - A repeated-line note may give each place its own brackets. A number
   inside the quoted line is not read as a cue, and neither is one in the
   words around two such brackets ("50 minutes later").

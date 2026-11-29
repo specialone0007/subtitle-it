@@ -554,18 +554,36 @@ def _cue_span(cues: list[int]) -> str:
     return f"cue {cues[0]}" if len(cues) == 1 else f"cues {cues[0]}-{cues[-1]}"
 
 
-def bible_places(lines: list[dict]) -> list[list[list[int]]]:
+def _one_line(places: list[list[int]], rows: dict[int, dict]) -> bool:
+    """Whether the source says one line in these places: the same words
+    in each, or with a word of four letters or more in all of them. A
+    bible note can name two cues for another reason ("the two storms
+    (1, 3): Mara is terse both times"), and those are no line to match.
+    The price: a line of short words only that comes back with a word
+    changed ("Go on." and "Go on, then.") is not matched by place."""
+    if any(n not in rows for place in places for n in place):
+        return False
+    said = [_place_words(rows, place) for place in places]
+    return len(set(said)) == 1 or bool(set.intersection(*({w for w in ws if len(w) >= 4} - EN_STOP_WORDS for ws in said)))
+
+
+def bible_places(lines: list[dict], rows: dict[int, dict]) -> list[list[list[int]]]:
     """The lines of `bible.same_word_lines` that are matched place by
-    place: said twice or more, each time over a few cues."""
-    return [x["places"] for x in lines if len(x["places"]) > 1 and all(len(p) <= BIBLE_PLACE_CUES for p in x["places"])]
+    place: said twice or more, each time over a few cues the film has,
+    and one line by its source words (`_one_line`)."""
+    return [
+        x["places"]
+        for x in lines
+        if len(x["places"]) > 1 and all(len(p) <= BIBLE_PLACE_CUES for p in x["places"]) and _one_line(x["places"], rows)
+    ]
 
 
 def _by_place(line: dict, texts: dict[int, list[str]], rows: dict[int, dict]) -> bool:
     """Whether `bible_line_drift` reads this line of `bible.same_word_lines`:
-    not one with a song cue, a cue with no Turkish or a place longer than
-    BIBLE_PLACE_CUES, which are left to `repeat_drift`."""
+    one of `bible_places`, with no song cue and no cue without Turkish.
+    The rest is left to `repeat_drift`."""
     cues = [n for place in line["places"] for n in place]
-    return bool(bible_places([line])) and not any(n not in texts or n not in rows or rows[n].get("song") for n in cues)
+    return bool(bible_places([line], rows)) and not any(n not in texts or rows[n].get("song") for n in cues)
 
 
 def bible_worded(lines: list[dict], texts: dict[int, list[str]], rows: dict[int, dict]) -> set[int]:
@@ -821,11 +839,15 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     bible_lines = bible.same_word_lines(work)
     same = bible.same_word_groups(work)
     worded = bible_worded(bible_lines, drafted, rows)
+    by_place = bible_line_drift(bible_lines, drafted, rows)
+    # The cues the bible's Turkish holds that the check below tells to change.
+    moving = {n for x in by_place for n in x["cues"]} & worded
     for n, ref in repeat_drift(drafted, rows, order):
         # The bible gives this line's Turkish, and the check below holds
         # the cue to it: told to copy the cue most others match as well,
-        # two cues could swap wordings and still differ.
-        if n in worded:
+        # two cues could swap wordings and still differ. So could a cue
+        # the bible does not list, told to copy one that is told to change.
+        if n in worded or ref in moving:
             continue
         wording = " / ".join(drafted[ref])
         if any(n in g and ref in g for g in same):
@@ -847,7 +869,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     # it counts every cue with these source words and this one only the
     # bible's places, so the two could send a pair to each other's wording.
     told = {x["cue"] for x in warn if x["check"] in REPEAT_CHECKS}
-    for x in bible_line_drift(bible_lines, drafted, rows):
+    for x in by_place:
         if told & {*x["cues"], *(x["at"] or [])}:
             continue
         ref = x["at"][0] if x["at"] else None
@@ -1191,7 +1213,7 @@ def _listen_frame(work: Path) -> dict:
     echo = {n: [m for m in cues if m != n] for cues in by_key.values() if len(cues) > 1 for n in cues}
     # A line the bible says comes back, whatever its cues' cut each time.
     spoken = {c.n for c in kept}
-    for places in bible_places(bible.same_word_lines(work)):
+    for places in bible_places(bible.same_word_lines(work), rows):
         for place in places:
             others = [m for other in places if other != place for m in other if m in spoken]
             for n in place:

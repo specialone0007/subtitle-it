@@ -1319,7 +1319,8 @@ def same_word_lines(work: Path) -> list[dict]:
     counts, whatever its words."""
     lines = []
     for section, ln in _bible_lines(work):
-        if section != REPEATS_SECTION and not SAME_WORDS_RE.search(ln):
+        # By the start of its title: the heading may carry a remark.
+        if not section.startswith(REPEATS_SECTION) and not SAME_WORDS_RE.search(ln):
             continue
         bare = QUOTED_RE.sub(_blank, ln)
         flat = BRACKET_RE.sub(_blank, bare)

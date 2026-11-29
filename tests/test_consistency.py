@@ -545,11 +545,13 @@ def test_every_entry_of_the_repeated_lines_section_counts_with_its_turkish(tmp_p
         "## Tone notes\n"
         '- "Softie" (20, 30) → "korkak"\n'
     )
-    (tmp_path / "bible.md").write_text(note, encoding="utf-8")
-    assert bible.same_word_lines(tmp_path) == [
-        {"places": [[2], [5, 6]], "turkish": "Rüzgârın bol olsun denizci"},
-        {"places": [[3], [8]], "turkish": None},
-    ]
+    # The heading alone, and as the bible writer's brief prints it.
+    for heading in ("## Repeated lines", "## Repeated lines   (only when the film says a line again on purpose)"):
+        (tmp_path / "bible.md").write_text(note.replace("## Repeated lines", heading), encoding="utf-8")
+        assert bible.same_word_lines(tmp_path) == [
+            {"places": [[2], [5, 6]], "turkish": "Rüzgârın bol olsun denizci"},
+            {"places": [[3], [8]], "turkish": None},
+        ]
 
 
 def test_brackets_of_one_place_each_are_one_line_together(tmp_path: Path):
@@ -640,9 +642,53 @@ def test_a_place_of_more_cues_than_a_line_takes_is_left_to_repeat_drift(tmp_path
     w = make_work(tmp_path, english, tr)
     (w / "bible.md").write_text('## Repeated lines\n- "We row to the far pier" (1-4; 6)\n', encoding="utf-8")
     # Four cues are a scene, which is matched cue by cue.
-    assert assemble.bible_places(bible.same_word_lines(w)) == [] and repeated(w) == {}
+    assert assemble.bible_places(bible.same_word_lines(w), cue_rows(w)) == [] and repeated(w) == {}
     (w / "bible.md").write_text('## Repeated lines\n- "We row to the far pier" (2-4; 6)\n', encoding="utf-8")
     assert sorted(repeated(w)) == [6]
+
+
+def cue_rows(w: Path) -> dict[int, dict]:
+    return {r["n"]: r for r in json.loads((w / "cues.json").read_text(encoding="utf-8"))}
+
+
+def test_a_note_that_names_two_cues_for_another_reason_is_no_repeated_line(tmp_path: Path):
+    english = ["Hold fast, the storm is here.", "Calm down.", "Reef the sails now."]
+    w = make_work(tmp_path, english, ["Sıkı tutun, fırtına geldi.", "Sakin ol.", "Yelkenleri camadana vur."])
+    (w / "bible.md").write_text("## Tone notes\n- The two storms (1, 3): Mara is terse both times.\n", encoding="utf-8")
+    # The note reads as a repeated line, but the two cues share no word.
+    assert bible.same_word_lines(w) == [{"places": [[1], [3]], "turkish": None}]
+    assert repeated(w) == {} and assemble._listen_frame(w)["echo"] == {}
+    assert assemble.bible_places(bible.same_word_lines(w), cue_rows(w)) == []
+    # With a word in common they are a line that comes back with a word changed.
+    english[1] = "The storm is here again."
+    (tmp_path / "again").mkdir()
+    w = make_work(tmp_path / "again", english, ["Sıkı tutun, fırtına geldi.", "Yine fırtına.", "Yelkenleri camadana vur."])
+    (w / "bible.md").write_text("## Tone notes\n- The two storms (1, 2): Mara is terse both times.\n", encoding="utf-8")
+    assert {n: x["check"] for n, x in repeated(w).items()} == {2: "bible echo"}
+    assert assemble._listen_frame(w)["echo"] == {1: [2], 2: [1]}
+
+
+def test_a_bible_entry_with_a_cue_the_check_cannot_read_is_left_out(tmp_path: Path):
+    english = ["Fair winds, sailor.", "Hold on.", "♪ Fair winds, sailor ♪", "Mind the tide.", "Mind the tide."]
+    # Cue 5 has no Turkish yet, which the check is run to report.
+    w = make_work(tmp_path, english, ["Rüzgârın bol olsun denizci.", "Dur.", "♪ Yolun açık olsun denizci ♪", "Akıntıya dikkat."])
+    note = (
+        "## Repeated lines\n"
+        '- "Fair winds, sailor" (1; 3) → "Rüzgârın bol olsun denizci"\n'
+        '- "Mind the tide" (4; 5) → "Akıntıya dikkat"\n'
+        '- "Hold on" (2; 40) → "Dur"\n'
+    )
+    (w / "bible.md").write_text(note, encoding="utf-8")
+    rows = cue_rows(w)
+    assert rows[3]["song"] and 40 not in rows and 5 not in assemble.load_translation(w)[0]
+    # A sung line, a line with a cue still to write and one with a cue
+    # the film lacks: the check runs, and names none of them by place.
+    assert repeated(w) == {}
+    assert assemble.bible_worded(bible.same_word_lines(w), assemble.load_translation(w)[0], rows) == set()
+    # The same entries on cues that are spoken and written are read.
+    (w / "bible.md").write_text('## Repeated lines\n- "Mind the tide" (4; 5) → "Akıntıya dikkat"\n', encoding="utf-8")
+    (w / "out" / "fix_r1_01.txt").write_text("5\nAkıntıyı kolla.\n", encoding="utf-8")
+    assert sorted(repeated(w)) == [5]
 
 
 ARREST_ENGLISH = ["You're under arrest.", "Calm down.", "You're under arrest."]
@@ -675,6 +721,22 @@ def test_two_cues_of_a_bible_line_are_never_told_to_copy_each_other(tmp_path: Pa
     assemble.run_checks(w)
     rows = part_rows(w)
     assert "repeat match: keep this wording" in rows[3] and "repeat match" not in rows[1]
+
+
+def test_no_cue_is_told_to_copy_one_the_bibles_turkish_tells_to_change(tmp_path: Path):
+    # Cue 5 says the line too, in the bible's words, and the bible's
+    # entry misses it. Cues 1 and 3 outnumber it, so `repeat drift` would
+    # send it to the wording they are told to leave.
+    tr = ["Tutuklusun.", "Sakin olun.", "Tutuklusun.", "Sakin olun.", "Tutuklusunuz."]
+    w = make_work(tmp_path, [*ARREST_ENGLISH, "Calm down.", "You're under arrest."], tr)
+    (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3) → "Tutuklusunuz"\n', encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [1, 3] and not any("ref" in x for x in got.values())
+    assert warned(w, "repeat drift") == {}
+    assert "repeat match" not in part_rows(w)[1]
+    # Once the bible's places say its words, a cue it misses is told to copy them.
+    (w / "out" / "fix_r1_01.txt").write_text("1\nTutuklusunuz.\n\n3\nTutuklusunuz.\n\n5\nTutuklusun.\n", encoding="utf-8")
+    assert repeated(w) == {} and sorted(warned(w, "repeat drift")) == [5]
 
 
 FAIR_ENGLISH = ["Hello there.", "Well, fair winds, sailor.", "Hold on.", "Well, fair winds, sailor.", "Okay."]
