@@ -1305,15 +1305,22 @@ def is_musical(work: Path) -> bool:
     return isinstance(data, dict) and data.get("musical") is True
 
 
-def _nearest_song_kept(n: int, song_ns: list[int], kept_ns: set[int]) -> bool:
-    """Whether the song cue nearest to cue `n`, before or after it, is
-    kept; with one as near on each side, whether either is."""
-    i = bisect.bisect_left(song_ns, n)
-    near = song_ns[max(i - 1, 0) : i + 1]
-    if not near:
-        return False
-    gap = min(abs(m - n) for m in near)
-    return any(abs(m - n) == gap and m in kept_ns for m in near)
+def _song_kept_next_to(rows: list[dict], i: int) -> bool:
+    """Whether a kept song cue lies next to the mixed cue rows[i], before
+    or after it, with no cue of speech alone between them: other mixed
+    cues and cues left out of the file do not part them."""
+    for step in (-1, 1):
+        j = i + step
+        while 0 <= j < len(rows):
+            r = rows[j]
+            if r.get("song"):
+                if not r.get("left_out"):
+                    return True
+                break
+            if not (r.get("left_out") or r.get("sound_only") or any(srt.lyric_lines(r["timing_lines"]))):
+                break
+            j += step
+    return False
 
 
 def songs(work: Path, mode: str) -> dict:
@@ -1355,18 +1362,16 @@ def songs(work: Path, mode: str) -> dict:
     # speech. When its song is left out, the Turkish holds the speech alone,
     # and `assemble.py check` measures it against that. A kept range is
     # drawn over the cues marked as songs, so a mixed cue that starts or
-    # ends a song falls just outside it: the song nearest to it decides.
-    song_ns = sorted(r["n"] for r in song_rows)
-    kept_ns = {r["n"] for r in song_rows if not r.get("left_out")}
+    # ends a song falls just outside it: a kept song next to it decides.
     mixed = 0
-    for r in rows:
+    for i, r in enumerate(rows):
         r.pop(LYRIC_LEFT_OUT, None)
         if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get("sound_only"):
             continue
         if not any(srt.lyric_lines(r["timing_lines"])):
             continue
         n = r["n"]
-        if not (mode == "all" or any(a <= n <= b for a, b in keep) or _nearest_song_kept(n, song_ns, kept_ns)):
+        if not (mode == "all" or any(a <= n <= b for a, b in keep) or _song_kept_next_to(rows, i)):
             r[LYRIC_LEFT_OUT] = True
             mixed += 1
     tmp = work / "cues.json.tmp"

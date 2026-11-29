@@ -297,24 +297,35 @@ def test_a_mixed_cue_just_outside_a_kept_range_keeps_its_song(mixed: Path):
     assert _check(mixed, tr) == []
 
 
+# One letter per cue: K a kept song cue, L a left-out one, M a cue mixing
+# a lyric with speech, m the mixed cue asked about, S speech alone, x a
+# cue left out of the file (a bare sound).
+_KINDS = {
+    "K": {"song": True, "timing_lines": ["♪ Lanterns on the water ♪"]},
+    "L": {"song": True, "left_out": "song", "timing_lines": ["♪ Lanterns on the water ♪"]},
+    "M": {"timing_lines": ["♪ Lanterns on the water ♪", "- Who sang that?"]},
+    "S": {"timing_lines": ["Who sang that?"]},
+    "x": {"left_out": "sound", "timing_lines": ["Oh."]},
+}
+
+
 @pytest.mark.parametrize(
-    ("n", "kept", "expected"),
+    ("cues", "expected"),
     [
-        (12, {10}, True),  # the song just before it is kept
-        (12, {20}, False),  # the nearer one, before it, is left out
-        (18, {20}, True),  # the nearer one, after it, is kept
-        (15, {20}, True),  # as near on each side: either kept is enough
-        (15, set(), False),
-        (25, {20}, True),  # after the last song
-        (5, {10}, True),  # before the first song
+        ("Km", True),  # just after a kept song
+        ("mK", True),  # just before one
+        ("KMm", True),  # a second mixed cue carries the song on too
+        ("Kxm", True),  # a cue left out of the file does not part them
+        ("KSm", False),  # speech alone between them: another scene
+        ("KSSSm", False),
+        ("Lm", False),  # its song is left out
+        ("LmK", True),  # a kept song on either side is enough
+        ("SmS", False),  # no song at all
     ],
 )
-def test_nearest_song_kept(n: int, kept: set[int], expected: bool):
-    assert prepare._nearest_song_kept(n, [10, 20], kept) is expected
-
-
-def test_nearest_song_kept_with_no_song_cue():
-    assert prepare._nearest_song_kept(3, [], set()) is False
+def test_song_kept_next_to(cues: str, expected: bool):
+    rows = [dict(_KINDS[c.upper() if c == "m" else c], n=k) for k, c in enumerate(cues, 1)]
+    assert prepare._song_kept_next_to(rows, cues.index("m")) is expected
 
 
 # A file that marks no lyric: no ♪, no italics. An opening song (1-2), a
