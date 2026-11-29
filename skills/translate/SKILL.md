@@ -323,7 +323,10 @@ subtitle file. In this order:
    `given_up_for_room`, `ends_held` and `disputed` for the report, and
    `build`'s `retimed_cues`. `disputed` lists the lines the speech clearly
    puts elsewhere while other languages share a start at the line's own
-   time: they stayed. A `verdict` starting `too little speech matched` moves
+   time: they stayed. Each has its `start` time, and the report cites it
+   by that: its `n` is the line's number in the timing file, which is not
+   a work folder number once on-screen cues are added, so
+   `assemble.py where` does not take it. A `verdict` starting `too little speech matched` moves
    nothing: say so in the report. From here on `WORK/timing.srt` and
    `WORK/cues.json` hold the new times, and the files in `WORK/sources`
    keep theirs.
@@ -412,16 +415,15 @@ Mark `hints_bible` with this step's first command.
      with the same `--track` and `--forced-track` options (shift the forced tracks too; `build` lines the others up itself).
      `--shift-ms` is the same number the files were shifted by: `build` moves the on-screen entries by it instead of
      finding them again, so every cue keeps its number. It always counts from the files of the first build, so
-     running the same rebuild again moves nothing twice. Never pass `--screen` here: an entry read from the picture
+     running the same rebuild again moves nothing twice. This rebuild never takes `--retime`: line timing went on
+     only after step 2's check said `in sync` or shifted the files, and the audio step then ran with
+     `--no-sync-check`. Never pass `--screen` here: an entry read from the picture
      keeps its video times and its number, and is shown at its own time, or left out, by where the shifted lines now fall around that time; the draft is written in time order. Then run `speakers.py run` once
      more (in the foreground), since the voices were matched on the old
      times. The bible stays: a shift moves times, not cue numbers. Do not
      shift a second time; note the shift and the second verdict for the
      report. Any other verdict that is not `in sync` (no speech matched,
      too little speech, no clear offset, or the check failed): note it for the report and go on;
-     this rebuild never takes `--retime`: line timing went on only after
-     step 2's check said `in sync` or shifted the files, and the audio
-     step then ran with `--no-sync-check`;
      the voices were saved either way. Keep `voices_dropped` for the
      report: voices whose labelled cues name several characters, none in
      two thirds of them. Their cues get no voice hint, so the address-form
@@ -700,8 +702,10 @@ its `verdict`, how many of the `spoken` lines the speech could `read`, the
 `languages` whose tracks were used, the `moved` counts with their reasons and
 how many moved by more than 600 ms (`moved_over_ms`), the `kept` counts with
 their reasons, `given_up_for_room` and `ends_held`, and each `disputed` line
-with how far the speech puts it from the line (`speech_ms` minus `start`; a
-plus means the speech comes later); from `retime.py check` its `verdict` and
+by its `start` time, never by its `n` (a number in the timing file, so
+`assemble.py where` is not used for it), with how far the speech puts it
+from the line (`speech_ms` minus `start`; a plus means the speech comes
+later); from `retime.py check` its `verdict` and
 the share in `within_ms`, said as a share of the `lines_measured`, not of
 every line), any other timing shift and sync verdict, whether each source file is hearing-impaired and how
 many cues lost tags or labels and how many sound-only cues were left

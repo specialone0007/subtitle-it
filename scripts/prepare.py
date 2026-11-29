@@ -399,6 +399,7 @@ def on_screen(
     forced: list[tuple[str, Path]],
     picture: dict | None = None,
     timing_language: str | None = None,
+    came_with: dict[int, tuple[int, int]] | None = None,
 ) -> tuple[list[dict], dict]:
     """Lines the other tracks show where the timing file shows nothing.
 
@@ -421,6 +422,10 @@ def on_screen(
     recorded, though not added (a track also translates lyrics marked by
     italics alone).
 
+    `came_with` holds the times each cue had before `--retime` moved it
+    (retimed). The tracks still show such a line at its old time, so a
+    track line over that time is the timing file's own line too.
+
     `picture` (read_picture) is what the frames showed: `unsure` the ids
     the tracks left unsure (one language alone, or too few languages), `story` the ids a story reading named,
     `named` those any reading named, `looked` those a frame listed,
@@ -437,7 +442,12 @@ def on_screen(
         c.n for c in timing if srt.is_sound(c) or srt.is_bare_sound(srt.strip_hi(c.lines, True)[0])
     }
     starts = [c.start for c in timing]
-    longest = max((c.duration for c in timing), default=0)
+    # What the timing file covers: its cues, and the old times of those
+    # `--retime` moved.
+    old = [srt.Cue(c.n, *came_with[c.n], c.ts, c.lines) for c in timing if c.n in came_with] if came_with else []
+    cover = by_start(timing + old) if old else timing
+    cover_starts = [c.start for c in cover]
+    longest = max((c.duration for c in cover), default=0)
     found: dict[str | None, list[Found]] = {None: [], CREDIT: [], SONG_LINE: [], DURING_SONG: []}
     summary_tracks = []
     covered_lines = 0
@@ -453,7 +463,7 @@ def on_screen(
                 continue
             cues = srt.shift(cues, f["offset_ms"])
         summary_tracks.append(info)
-        for c, covered in zip(cues, srt._coverage(cues, timing) if cues and timing else []):
+        for c, covered in zip(cues, srt._coverage(cues, cover) if cues and timing else []):
             if c.end <= c.start:
                 continue
             # Read as a hearing-impaired line: "HARTLEY: Hmm..." is a sound.
@@ -464,8 +474,8 @@ def on_screen(
                 continue
             kind = CREDIT if CREDIT_RE.search(c.plain) else SONG_LINE if srt.LYRIC_HASH_RE.search(c.plain) else None
             if covered >= GAP_MAX_COVERED:
-                i = bisect.bisect_left(starts, c.start - longest)
-                under = [t for t in timing[i:] if t.start < c.end and min(t.end, c.end) > max(t.start, c.start)]
+                i = bisect.bisect_left(cover_starts, c.start - longest)
+                under = [t for t in cover[i:] if t.start < c.end and min(t.end, c.end) > max(t.start, c.start)]
                 if kind is None and under and all(t.n in sung for t in under):
                     kind = DURING_SONG
                 else:
@@ -866,7 +876,7 @@ def build(
             screen_summary.pop("tracks_offset", None)
             dropped_under = list(screen_summary.get("dropped_timing_cues", []))
     elif tracks or forced or picture is not None:
-        entries, screen_summary = on_screen(kept, tracks or [], forced or [], picture, timing_language)
+        entries, screen_summary = on_screen(kept, tracks or [], forced or [], picture, timing_language, came_with)
         if timing_language:
             # Which other languages the tracks hold, as `sources.py others`
             # counts them: `screen.py frames` reads this.

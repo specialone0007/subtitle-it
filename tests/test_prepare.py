@@ -140,3 +140,31 @@ def test_a_file_cut_like_the_timing_file_is_paired_by_the_times_it_came_with(tmp
     prepare.build(w, tmp_path / "t.srt", None, tmp_path / "en2.srt", retime_path=plan)
     rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
     assert rows[1]["en"] == ["Come in."]
+
+
+def _every_ten_seconds(path: Path, word: str) -> Path:
+    """Forty lines of 1.5 s, one every 10 s from 0:10."""
+    cues = [(10_000 * k, 10_000 * k + 1_500, f"{word} {k}, here.") for k in range(1, 41)]
+    path.write_text("".join(f"{k}\n{srt.fmt_ms(a)} --> {srt.fmt_ms(b)}\n{t}\n\n" for k, (a, b, t) in enumerate(cues, 1)), "utf-8")
+    return path
+
+
+def test_a_retimed_line_is_not_added_again_as_on_screen_text_at_its_old_time(tmp_path: Path):
+    timing = _every_ten_seconds(tmp_path / "en.srt", "Line")
+    tracks = [("fr", _every_ten_seconds(tmp_path / "fr.srt", "Ligne")), ("es", _every_ten_seconds(tmp_path / "es.srt", "Línea"))]
+    # Line 2 is said two seconds after it is shown. The other languages
+    # still show it at 0:20, where the timing file now shows nothing.
+    cue = {"n": 2, "start": 20_000, "end": 21_500, "new_start": 22_000, "new_end": 23_500, "why": "speech alone"}
+    (tmp_path / "retime.json").write_text(json.dumps({"cues": [cue]}), encoding="utf-8")
+    w = tmp_path / "work"
+    summary = prepare.build(w, timing, None, None, tracks=tracks, retime_path=tmp_path / "retime.json")
+    assert summary["retimed_cues"] == 1 and summary["cues"] == 40
+    assert summary["on_screen"]["added"] == 0 and summary["on_screen"]["covered_lines"] == 80
+    rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
+    assert [(r["n"], r["start"]) for r in rows[:3]] == [(1, 10_000), (2, 22_000), (3, 30_000)]
+    # A card the tracks show where no line ever was is still added.
+    card = "41\n00:00:25,000 --> 00:00:27,000\n{}\n\n"
+    for (_, path), text in zip(tracks, ("TROIS JOURS PLUS TÔT", "TRES DÍAS ANTES")):
+        path.write_text(path.read_text(encoding="utf-8") + card.format(text), encoding="utf-8")
+    summary = prepare.build(w, timing, None, None, tracks=tracks, retime_path=tmp_path / "retime.json")
+    assert summary["cues"] == 41 and [c["ts"] for c in summary["on_screen"]["cues"]] == ["00:00:25,000"]

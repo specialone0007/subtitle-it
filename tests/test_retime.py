@@ -127,6 +127,71 @@ def test_a_stretched_first_word_is_read_from_the_second_and_never_moves_a_line_a
     assert _changed(plan)[10][0] == at and plan["first_word_too_long"] == 1 and plan["read_strong"] == 39
 
 
+def _with_lines_after_9(said, lines):
+    """The film with extra (start, end, text) lines between lines 9 and 10,
+    all numbered again."""
+    cues = said[:9] + [_cue(0, *line) for line in lines] + said[9:]
+    return [_cue(i, c.start, c.end, c.text) for i, c in enumerate(cues, 1)]
+
+
+def test_a_two_word_line_is_read_between_its_neighbours_and_moves_only_with_the_tracks():
+    film = _film()
+    at = film[8].end + 200  # after line 9's last word, before line 10
+    said = _with_lines_after_9(film, [(at, at + 900, "Come inside.")])
+    words = _speech(said)
+    # Shown 800 ms after it is said.
+    cues = _moved(said, 10, 800)
+    r = retime.read_speech(cues, retime.flatten(words))[10]
+    assert (r.start, r.end, r.strong, r.stretched) == (at, None, False, False)
+    alone = retime.plan(cues, words, [])
+    assert alone["cues"] == [] and alone["kept"] == {"the speech alone is not clear enough": 1}
+    assert alone["read"] == 41 and alone["read_strong"] == 40
+    plan = retime.plan(cues, words, _tracks([c.start for c in said]))
+    assert _changed(plan) == {10: (at, cues[9].end, BOTH)}
+
+
+def test_an_opening_two_unread_lines_share_gives_neither_a_reading():
+    film = _film()
+    at = film[8].end + 100
+    # Two lines open the same way between lines 9 and 10, and the
+    # transcript has the words once: they could be either line's.
+    said = _with_lines_after_9(film, [(at, at + 450, "Come inside."), (at + 900, at + 1500, "Come inside.")])
+    words = _speech([c for c in said if c.n != 11])
+    readings = retime.read_speech(said, retime.flatten(words))
+    assert readings[10].start is None and readings[11].start is None
+    assert readings[9].strong and readings[12].strong
+    # With one such line, the same words are its reading.
+    one = [c for c in said if c.n != 11]
+    assert retime.read_speech(one, retime.flatten(words))[10].start == at
+
+
+def test_a_match_that_jumps_back_in_the_transcript_is_dropped():
+    assert retime._rising([(1, 10), (2, 20), (3, 5), (4, 30)]) == {1, 2, 4}
+    assert retime._rising([]) == set()
+    said = _film(gap=3000)
+    words = [w for c in said if c.n != 10 for w in _speech([c])]
+    # Line 10's own words were not heard. Its opening words are heard once,
+    # seven seconds early, before lines 8 and 9 are said.
+    at = said[6].start + 2000
+    stray = _speech([_cue(10, at, at + 700, "Line number 10")])
+    k = next(i for i, w in enumerate(words) if round(w.start * 1000) == said[7].start)
+    words[k:k] = stray
+    readings = retime.read_speech(said, retime.flatten(words))
+    assert readings[10].start is None and readings[8].strong and readings[9].strong
+    assert retime.plan(said, words, [])["cues"] == []
+
+
+def test_a_line_the_tracks_back_at_both_times_keeps_its_start():
+    said = _film()
+    cues = _moved(said, 10, -900)
+    # The other languages share a start where the line is shown, and
+    # another where it is said.
+    plan = retime.plan(cues, _speech(said), _tracks([c.start for c in said] + [cues[9].start]))
+    assert plan["moved"] == {BOTH: 0, ALONE: 0, CARRIED: 0}
+    assert plan["kept"] == {"the tracks back both times": 1} and plan["disputed"] == []
+    assert _changed(plan) == {10: (cues[9].start, said[9].start + 1950, "held to its last word")}
+
+
 def test_a_line_shown_only_after_it_was_said_moves_whatever_the_tracks_share():
     said = _film(gap=6000)
     cues = _moved(said, 10, 2000)

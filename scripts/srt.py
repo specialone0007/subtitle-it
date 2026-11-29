@@ -1281,12 +1281,13 @@ CHAINED_MS = 50
 
 def chained_share(cues: list[Cue]) -> float:
     """The share of cues that start within CHAINED_MS of the end of the cue
-    before. A file timed by hand chains few; one made by a machine chains
-    most, and a line then starts whenever the last one ends, before it is
-    said if the speaker pauses first."""
+    before, either side of it. A file timed by hand chains few; one made by
+    a machine chains most, and a line then starts whenever the last one
+    ends, before it is said if the speaker pauses first. A cue that starts
+    well inside the one before overlaps it, and is not chained."""
     order = sorted(cues, key=lambda c: (c.start, c.n))
     gaps = [b.start - a.end for a, b in zip(order, order[1:])]
-    return round(sum(g < CHAINED_MS for g in gaps) / len(gaps), 3) if gaps else 0.0
+    return round(sum(abs(g) < CHAINED_MS for g in gaps) / len(gaps), 3) if gaps else 0.0
 
 
 # --- command line --------------------------------------------------------

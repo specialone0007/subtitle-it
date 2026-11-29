@@ -376,3 +376,7 @@ def test_chained_share_counts_cues_that_start_as_the_one_before_ends():
     assert srt.chained_share(chained) == 0.667
     assert srt.chained_share([cue(1, 0, 1000), cue(2, 3000, 4000)]) == 0.0
     assert srt.chained_share([cue(1, 0, 1000)]) == 0.0
+    # A cue that starts well inside the one before overlaps it; one that
+    # starts a few ms before its end is chained.
+    assert srt.chained_share([cue(1, 0, 5000), cue(2, 1000, 3000), cue(3, 9000, 9500)]) == 0.0
+    assert srt.chained_share([cue(1, 0, 2000), cue(2, 1980, 4000), cue(3, 9000, 9500)]) == 0.5
