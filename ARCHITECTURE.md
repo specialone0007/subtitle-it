@@ -677,10 +677,10 @@ for lines it had marked. On one 2026 film it made half as many good
 changes as a native read with the source beside every line.
 
 **The gate.** `assemble.py listengate` is the safety net, as code. It
-turns the change files into fix files, and drops a change whose line is
-not its cue's line now. It runs the checks on the text before and after
-the edits, and drops an edit that adds a problem. The kinds and reasons
-go to `W/listen/notes.json`.
+turns the change files into fix files, with the kinds and reasons in
+`W/listen/notes.json`, and drops a change whose line is not its cue's
+line now. It runs the checks on the text before and after the edits, and
+drops an edit that adds a problem.
 
 **The second opinion.** One reviewer reads each kept edit beside the
 line before it and the listener's reason: does it still say everything,

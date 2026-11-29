@@ -180,6 +180,28 @@ def test_listen_gate_reads_a_two_line_change(tmp_path: Path):
     assert assemble.load_translation(w)[0][2] == ["Limana ineceksen", "uzun yoldan git."]
 
 
+def test_listen_gate_reports_an_empty_change_and_a_cue_written_twice(tmp_path: Path):
+    w = film(tmp_path, GATE_EN, GATE_TR)
+    assemble.listen_parts(w, size=50)
+    _found(
+        w,
+        [
+            {"n": 2, "current": "Merhaba.", "better": "", "kind": "flow", "sure": True, "why": "x"},
+            {"n": 8, "current": "Tamam.", "better": "Peki.", "kind": "flow", "sure": False, "why": "first"},
+            {"n": 8, "current": "Tamam.", "better": "Oldu.", "kind": "register", "sure": True, "why": "second"},
+        ],
+    )  # fmt: skip
+
+    gate = assemble.listen_gate(w)
+
+    # An empty rewrite never reaches the fix file; of a cue written twice, the last change stands.
+    assert gate["file_problems"] == ["found_01.jsonl line 1: cue 2 has no new line", "found_01.jsonl: cue 8 appears twice"]
+    assert gate["kept_cues"] == [8] and gate["edits"] == 1
+    assert (w / "out" / "fix_listen_01.txt").read_text(encoding="utf-8") == "8\nOldu.\n\n"
+    notes = json.loads((w / "listen" / "notes.json").read_text(encoding="utf-8"))
+    assert notes == {"8": {"kind": "register", "sure": True, "why": "second"}}
+
+
 def test_listen_gate_drops_an_edit_that_breaks_a_bible_repeat(tmp_path: Path):
     w = film(tmp_path, GATE_EN, GATE_TR)
     (w / "bible.md").write_text("## Tone notes\n- Repeated lines take identical Turkish: the doctor (1, 3)\n", encoding="utf-8")

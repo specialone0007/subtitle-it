@@ -1162,7 +1162,7 @@ def join_reviews(work: Path) -> dict:
     return {"review": str(work / "review.md"), "parts": len(tables), "notes_missing": missing, "fix_files": fixes}
 
 
-# --- the listener: a last read of the Turkish alone, as a viewer hears it ---
+# --- the listener: a native read of the finished Turkish, as a viewer hears it ---
 
 LISTEN_DIR = "listen"
 # A listen part: about this many spoken cues, ending at a long pause.
