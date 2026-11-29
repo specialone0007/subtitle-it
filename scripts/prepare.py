@@ -35,7 +35,9 @@ songs.json and the preferences' "Songs".
 plan lists each cue whose times change, by its number and the times it
 came with, and `build` refuses a plan made for another file. Text and cue
 numbers stay as they are. Every later step reads the new times from
-W/timing.srt and W/cues.json.
+W/timing.srt and W/cues.json. A moved cue's row in cues.json keeps the
+times it came with as `came_with`: `polish.py seed` pairs a Turkish file
+cut like the timing file by them.
 
 `--keep-bible-check` is for a rebuild that only shifts the times of the same
 cues: the bible check's files stay, since its answers cite cue numbers.
@@ -1014,6 +1016,10 @@ def build(
             "source": src_lines,
             "en": en_lines,
         }
+        if c.n in came_with:
+            # The times `--retime` moved the cue from, for a later step that
+            # pairs a file cut like the timing file (pairing_view).
+            row["came_with"] = list(came_with[c.n])
         if card:
             # The other tracks' text stands in where the source file has
             # none here; `chunks` shows the rest of the languages.

@@ -169,7 +169,10 @@ def seed(work: Path, tr_path: Path) -> dict:
             o.lines, _, found = srt.strip_hi(o.lines, tr_hi)
             tags_removed += found
         turkish = [o for o in turkish if o.lines]
-    pairs = srt.pair(timing, turkish)
+    # A Turkish file cut like the timing file still sits on the times
+    # `build --retime` moved the cues from, and is paired by those.
+    came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in timing if rows.get(c.n, {}).get("came_with")}
+    pairs = srt.pair(prepare.pairing_view(timing, came_with, turkish), turkish)
     used = {id(o) for v in pairs.values() for o in v}
     placement = {"joined": [], "unplaced": []}
     starts = [c.start for c in timing]

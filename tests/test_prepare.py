@@ -168,3 +168,25 @@ def test_a_retimed_line_is_not_added_again_as_on_screen_text_at_its_old_time(tmp
         path.write_text(path.read_text(encoding="utf-8") + card.format(text), encoding="utf-8")
     summary = prepare.build(w, timing, None, None, tracks=tracks, retime_path=tmp_path / "retime.json")
     assert summary["cues"] == 41 and [c["ts"] for c in summary["on_screen"]["cues"]] == ["00:00:25,000"]
+
+
+def test_a_retimed_line_keeps_its_own_english_when_a_card_before_it_renumbers_the_cues(tmp_path: Path):
+    timing = _every_ten_seconds(tmp_path / "en.srt", "Line")
+    tracks = [("fr", _every_ten_seconds(tmp_path / "fr.srt", "Ligne")), ("es", _every_ten_seconds(tmp_path / "es.srt", "Línea"))]
+    # A title card before the first line: every line's number goes up by one.
+    card = "41\n00:00:05,000 --> 00:00:07,000\n{}\n\n"
+    for (_, path), text in zip(tracks, ("TROIS JOURS PLUS TÔT", "TRES DÍAS ANTES")):
+        path.write_text(path.read_text(encoding="utf-8") + card.format(text), encoding="utf-8")
+    cue = {"n": 2, "start": 20_000, "end": 21_500, "new_start": 22_000, "new_end": 23_500, "why": "speech alone"}
+    (tmp_path / "retime.json").write_text(json.dumps({"cues": [cue]}), encoding="utf-8")
+    # A second English file, cut like the timing file and still on its old times.
+    en = _every_ten_seconds(tmp_path / "hi.srt", "Row")
+    w = tmp_path / "work"
+    summary = prepare.build(w, timing, None, en, tracks=tracks, retime_path=tmp_path / "retime.json")
+    assert summary["cues"] == 41 and summary["retimed_cues"] == 1
+    rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
+    assert "on_screen" in rows[0] and rows[0]["start"] == 5_000
+    assert [r["en"] for r in rows[1:]] == [[f"Row {k}, here."] for k in range(1, 41)]
+    # The moved line is cue 3 now, and its old times went with it.
+    assert (rows[2]["n"], rows[2]["start"], rows[2]["came_with"]) == (3, 22_000, [20_000, 21_500])
+    assert [r["n"] for r in rows if "came_with" in r] == [3]
