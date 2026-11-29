@@ -807,3 +807,12 @@ def test_tracks_offset_stays_quiet_when_tracks_disagree_or_are_few():
 def test_tracks_offset_counts_early_files_and_leaves_out_forced_tracks():
     tracks = [_track(x, -900) for x in ("de", "fr", "es")] + [_track("it", -900, forced=True)]
     assert prepare.tracks_offset(tracks) == {"fitting": 3, "agreeing": 3, "offset_ms": -900, "check_audio": True}
+
+
+def test_tracks_offset_leaves_out_tracks_made_for_another_frame_rate():
+    # A file that fits only once stretched was made for another release:
+    # its offset says nothing about where this video's speech is.
+    tracks = [_track(x, -900) for x in ("de", "fr", "es")]
+    for t in tracks[1:]:
+        t["scale"] = 1.001
+    assert prepare.tracks_offset(tracks) == {"fitting": 1, "agreeing": 1, "offset_ms": None, "check_audio": False}

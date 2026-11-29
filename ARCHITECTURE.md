@@ -205,6 +205,14 @@ The run tries three places, in this order.
 whose timing is most certain to fit this exact video, and other files
 are paired onto it by time.
 
+**The film's own language.** For a film not in English, the run looks
+on OpenSubtitles for a file in the film's language even when the video
+has an English one, since the translation starts from the original and
+English stays the cross-check. Such a file was often made for a release
+at another frame rate, so it drifts steadily against this video;
+`srt.py fit` then tries the common frame-rate stretches before it turns
+the file down.
+
 **A human-made Turkish subtitle.** Step 2 also looks for one, first on
 disk and then on OpenSubtitles, which leaves out machine translations.
 The first file that lines up with the video and covers most of the

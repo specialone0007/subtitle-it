@@ -122,7 +122,7 @@ Find the film's title, year, original language and IMDb id with one web
 search if you do not know them. Then collect candidates:
 
 1. If the input is a video: `sources.py local --video V --work WORK`. It extracts text tracks, finds files next to the video and in a `Subs` or `Subtitles` folder beside it (up to two levels down), and validates each.
-2. If there is no usable candidate in the original language and none in English, or only uncertain ones: `opensubtitles.py search --config 'CONFIG' --video V --languages <orig>,en` (add `--imdb ID` when the video gives no hash match). Results are sorted best first; `moviehash_match: true` means the timing fits this exact video. Download at most 3 files with `opensubtitles.py download --config 'CONFIG' --file-id N --out 'WORK/sources/os_<lang>.srt' --cache '${CLAUDE_PLUGIN_DATA}/cache'`, then run `sources.py validate --file F --duration-ms D` on each. If the script says credentials are missing, this is one-time setup: see "OpenSubtitles credentials" in `setup.md`.
+2. If there is no usable candidate in the original language, or only uncertain ones: `opensubtitles.py search --config 'CONFIG' --video V --languages <orig>,en`, or `--languages <orig>` when an English candidate is already there (add `--imdb ID` when the video gives no hash match). An English track is not enough for a film in another language: a line translated from its own language keeps what an English version left out, and English stays the cross-check. Results are sorted best first; `moviehash_match: true` means the timing fits this exact video. Download at most 3 files with `opensubtitles.py download --config 'CONFIG' --file-id N --out 'WORK/sources/os_<lang>.srt' --cache '${CLAUDE_PLUGIN_DATA}/cache'`, then run `sources.py validate --file F --duration-ms D` on each. If the script says credentials are missing, this is one-time setup: see "OpenSubtitles credentials" in `setup.md`.
 3. If the input is a video and there is still no usable candidate in the original language or in English (none found, or all fail validation), make one from the audio as the last resort: `transcribe.py run --video V --work WORK --language <orig>`. Leave out `--language` when you do not know the original language. Say in one line that this writes subtitles from the film's speech, takes a few minutes on a GPU and about the film's length or more on a CPU, and the first time downloads a few GB: PyTorch, unless the audio hints already did, plus a Whisper model of about 1.6 GB. The result's `path` is `WORK/sources/asr.<language>.srt`, with confidence "from the audio". If it fails, or its `cues` is 0 (no speech found: a music-only track, or the wrong `--language`), say so in one line and stop: there is nothing to translate. Otherwise run `sources.py validate` on it like any candidate; it is used even when validation lists issues, since nothing else exists, and those issues go in the report.
 4. If the input is an `.srt` alone, that file is the timing file (confidence "as the user says").
 
@@ -164,12 +164,14 @@ not run, keep the reason for the report.
 
 Before pairing another file onto the timing file, run
 `srt.py fit TIMING OTHER`. It finds the one constant shift that lines the
-files up (editions often differ by a logo or intro of several seconds) and
-ignores sound descriptions and songs. Pair only when `fits` is true. When
-`offset_ms` is not 0, first run
-`srt.py shift 'OTHER' 'WORK/sources/<name>_fit.srt' --ms <offset_ms>` and
-pair the shifted file. When `fits` is false, leave that file out and say
-why in one line, from its `reason`.
+files up (editions often differ by a logo or intro of several seconds),
+first stretching a file made for a release at another frame rate (its
+`scale` is then not 1), and ignores sound descriptions and songs. Pair
+only when `fits` is true. When `offset_ms` is not 0 or `scale` is not 1,
+first run
+`srt.py shift 'OTHER' 'WORK/sources/<name>_fit.srt' --ms <offset_ms> --scale <scale>`
+and pair the shifted file. When `fits` is false, leave that file out and
+say why in one line, from its `reason`.
 
 Then look for a human-made Turkish subtitle to polish instead of
 translating every line. Skip this when the timing file came from the
@@ -179,7 +181,7 @@ except the destination file of step 12 and any file whose `confidence` is
 as above with `--languages tr` (it leaves out machine and AI translations)
 and download the first result as `WORK/sources/os_tr.srt`. Run
 `srt.py fit TIMING TURKISH` and shift it the same way when `offset_ms` is
-not 0. Try at most 2 Turkish files: a hash match (`moviehash_match: true`)
+not 0 or `scale` is not 1. Try at most 2 Turkish files: a hash match (`moviehash_match: true`)
 first, then the next result as `os_tr2.srt`; stop at the first that fits.
 A file fits when it covers at least 80% of the spoken cues; the cues it
 leaves uncovered get no Turkish from it, and the fixer translates them in

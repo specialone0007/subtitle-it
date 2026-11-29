@@ -10,7 +10,7 @@ Used as a library by the other scripts and as a small command-line tool:
     uv run srt.py info FILE
     uv run srt.py compare A B
     uv run srt.py fit TIMING OTHER
-    uv run srt.py shift IN OUT --ms N
+    uv run srt.py shift IN OUT --ms N [--scale FACTOR]
 """
 
 from __future__ import annotations
@@ -937,6 +937,15 @@ FIT_MIN_ON_SPEECH = 0.9  # share of the other file's spoken cues that land on ti
 FIT_MIN_WINDOW = 0.7  # the worst 10-minute window; a lower one means a different cut or drift
 FIT_MAX_MEDIAN_MS = 500
 FIT_WINDOW_MS = 600_000
+# The speed changes between the common frame rates (23.976 is 24000/1001):
+# a file made for a 24 fps or a 25 fps release of the film drifts steadily
+# against a 23.976 fps video, and the other way round. One 2023 film's only
+# original-language files drifted from 8 s to 15 s off over the film, and
+# lined up once stretched by 24/23.976 and moved by 8 s. Rounded, so
+# `srt.py shift --scale` given the printed number moves the cues the same.
+FIT_STRETCHES = tuple(
+    round(x, 7) for x in (24 * 1001 / 24000, 24000 / 1001 / 24, 25 / 24, 24 / 25, 25 * 1001 / 24000, 24000 / 1001 / 25)
+)
 
 
 def is_sound(cue: Cue) -> bool:
@@ -950,6 +959,15 @@ def is_sound(cue: Cue) -> bool:
     return not strip_hi(cue.lines)[0]
 
 
+def is_sung(cue: Cue) -> bool:
+    """A cue with sung words in it: marked with ♪, ♫ or #, with words
+    left once sound descriptions are taken out. "[♪ soft music]" and a bare
+    "♪ ♪" are sounds, not words."""
+    if not ("♪" in cue.plain or "♫" in cue.plain or LYRIC_HASH_RE.search(cue.plain)):
+        return False
+    return any(re.search(r"\w", ln) for ln in strip_hi(cue.lines)[0])
+
+
 def is_lyric(lines: list[str]) -> bool:
     """Every line with words in it is a song lyric: marked with ♪ or ♫,
     or in older files with a # opening or closing it. A line that opens
@@ -959,21 +977,30 @@ def is_lyric(lines: list[str]) -> bool:
     closing ♪. A ♪ at the end of a line closes the lyric, and a dialogue
     dash starts a new turn and ends it too. A cue that mixes a lyric with
     speech is not one ("and every boat at rest ♪ / Who sang that?")."""
-    said = [strip_tags(ln).strip() for ln in lines]
-    said = [ln for ln in said if re.search(r"\w", ln)]
-    if not said:
-        return False
+    said = [ln for ln in lines if re.search(r"\w", strip_tags(ln))]
+    return bool(said) and all(lyric_lines(said))
+
+
+def lyric_lines(lines: list[str]) -> list[bool]:
+    """For each line, whether it is a song lyric, read as is_lyric reads a
+    cue: a line with no words in it is never one and leaves the lines
+    around it as they are. In a cue that mixes a lyric with speech ("♪
+    Lanterns on the water ♪ / - Who sang that?") it tells which is which."""
+    out = []
     open_lyric = False
-    for ln in said:
+    for raw in lines:
+        ln = strip_tags(raw).strip()
+        if not re.search(r"\w", ln):
+            out.append(False)
+            continue
         if is_dash_line(ln):
             open_lyric = False
         marks = ln.count("♪") + ln.count("♫")
-        if not (marks or open_lyric or LYRIC_HASH_RE.search(ln)):
-            return False
+        out.append(bool(marks or open_lyric or LYRIC_HASH_RE.search(ln)))
         if marks:
             words = ln.lstrip("- ")
             open_lyric = words[0] in "♪♫" and ln[-1] not in "♪♫"
-    return True
+    return out
 
 
 # Many files mark a song only with italics, the same italics they use for a
@@ -1164,24 +1191,44 @@ def _median_start_diff(a: list[Cue], b: list[Cue]) -> int | None:
 
 def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
     """Whether `other` (a translation, another edition's subtitles) lines up
-    with `timing` once moved by one constant offset.
+    with `timing` once moved by one constant offset, or once stretched by
+    the speed change between two common frame rates and then moved.
 
     Editions of the same film often differ by a fixed lead-in (a studio logo,
     a recap), so the offset is searched over ±search_ms: every 500 ms, then
     every 50 ms around the best. Sound-only cues are left out on both sides,
     and so are differences in how lines are split into cues, which is why
-    this measures time covered instead of one-to-one pairs.
+    this measures time covered instead of one-to-one pairs. A file that does
+    not fit as it is gets each of FIT_STRETCHES; the stretch that fits with
+    the most lines covered wins. `scale` is 1.0 when none was needed, and
+    `shift(other, offset_ms, scale)` puts the file on the timing file.
 
     `fits` needs: at least FIT_MIN_COVERED of the timing file's spoken cues
     covered by `other`, at least FIT_MIN_ON_SPEECH of `other`'s spoken cues
-    landing on timing cues, no 10-minute window below FIT_MIN_WINDOW (a
-    different cut or a frame-rate drift), and a median start difference
-    within FIT_MAX_MEDIAN_MS after the shift."""
+    landing on timing cues that are spoken or sung (a translation that
+    subtitles the songs leaves the ♪ off them, so its song lines count as
+    speech), no 10-minute window below FIT_MIN_WINDOW (a different cut or a
+    frame-rate drift), and a median start difference within
+    FIT_MAX_MEDIAN_MS after the shift."""
     t = [c for c in timing if not is_sound(c)]
     o = [c for c in other if not is_sound(c)]
     if not t or not o:
-        return {"fits": False, "offset_ms": 0, "reason": "no spoken cues in one of the files"}
+        return {"fits": False, "offset_ms": 0, "scale": 1.0, "reason": "no spoken cues in one of the files"}
+    heard = [c for c in timing if not is_sound(c) or is_sung(c)]
+    found = _fit_at(t, heard, o, 1.0, search_ms)
+    if not found["fits"]:
+        stretched = [r for r in (_fit_at(t, heard, o, s, search_ms) for s in FIT_STRETCHES) if r["fits"]]
+        if stretched:
+            found = max(stretched, key=lambda r: r["covered"])
+    reason = found.pop("reason")
+    return {**found, "spoken_cues": [len(t), len(o)], "sound_cues": [len(timing) - len(t), len(other) - len(o)], "reason": reason}
 
+
+def _fit_at(t: list[Cue], heard: list[Cue], o: list[Cue], scale: float, search_ms: int) -> dict:
+    """fit's measures for `o` stretched by `scale` (1.0: as it is), at the
+    offset that covers most of `t`. `heard` is `t` with the sung cues."""
+    if scale != 1.0:
+        o = shift(o, 0, scale)
     shifted_share = _shift_scorer(t, o)
     scores: dict[int, float] = {}
 
@@ -1196,6 +1243,10 @@ def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
 
     coarse = best_of(range(-search_ms, search_ms + 1, 500))
     offset = best_of(range(coarse - 450, coarse + 451, 50))
+    if scale != 1.0 and score(offset) < FIT_MIN_COVERED:
+        # A stretch that cannot cover enough is not the answer, and fit
+        # gives the reasons for the file as it is.
+        return {"fits": False}
     # Coverage is flat across a few hundred ms; centre the shift on the
     # median start difference when that covers as much.
     centred = offset - (_median_start_diff(t, shift(o, offset)) or 0)
@@ -1205,7 +1256,7 @@ def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
 
     cov = _coverage(t, moved)
     covered = sum(x >= 0.5 for x in cov) / len(t)
-    on_speech = _covered_share(moved, t)
+    on_speech = _covered_share(moved, heard)
     windows = []
     for k in range(t[-1].start // FIT_WINDOW_MS + 1):
         idx = [i for i, c in enumerate(t) if k * FIT_WINDOW_MS <= c.start < (k + 1) * FIT_WINDOW_MS]
@@ -1217,7 +1268,7 @@ def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
     if covered < FIT_MIN_COVERED:
         reasons.append(f"covers {covered:.1%} of the spoken cues, needs {FIT_MIN_COVERED:.1%}")
     if on_speech < FIT_MIN_ON_SPEECH:
-        reasons.append(f"{on_speech:.1%} of its cues land on speech, needs {FIT_MIN_ON_SPEECH:.1%}")
+        reasons.append(f"{on_speech:.1%} of its cues land on speech or songs, needs {FIT_MIN_ON_SPEECH:.1%}")
     if windows and min(windows) < FIT_MIN_WINDOW:
         reasons.append(f"a 10-minute window covers only {min(windows):.0%}: different cut or drift")
     if median is None:
@@ -1227,12 +1278,11 @@ def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
     return {
         "fits": not reasons,
         "offset_ms": offset,
+        "scale": scale,
         "covered": round(covered, 3),
         "on_speech": round(on_speech, 3),
         "worst_window": min(windows) if windows else None,
         "median_start_diff_ms": median,
-        "spoken_cues": [len(t), len(o)],
-        "sound_cues": [len(timing) - len(t), len(other) - len(o)],
         "reason": "; ".join(reasons) or None,
     }
 
@@ -1265,12 +1315,13 @@ def chunk(cues: list[Cue], target: int = 250, window: int = 40) -> list[tuple[in
     return [(cues[a].n, cues[b - 1].n) for a, b in zip(bounds, bounds[1:])]
 
 
-def shift(cues: list[Cue], ms: int) -> list[Cue]:
-    """The same cues moved by ms (negative is earlier), never before 0:00.
-    Timestamps are rewritten in the standard form."""
+def shift(cues: list[Cue], ms: int, scale: float = 1.0) -> list[Cue]:
+    """The same cues stretched by `scale` from 0:00 (1.0: not at all), then
+    moved by ms (negative is earlier), never before 0:00. Timestamps are
+    rewritten in the standard form."""
     out = []
     for c in cues:
-        start, end = max(c.start + ms, 0), max(c.end + ms, 0)
+        start, end = max(round(c.start * scale) + ms, 0), max(round(c.end * scale) + ms, 0)
         out.append(Cue(n=c.n, start=start, end=end, ts=f"{fmt_ms(start)} --> {fmt_ms(end)}", lines=list(c.lines)))
     return out
 
@@ -1329,8 +1380,8 @@ def _cmd_shift(a) -> None:
     cues, _ = parse(a.src)
     if not cues:
         raise SystemExit(f"no cues found in {a.src}")
-    write(a.dest, shift(cues, a.ms))
-    result.emit({"file": str(a.dest), "cues": len(cues), "shifted_ms": a.ms}, a.result)
+    write(a.dest, shift(cues, a.ms, a.scale))
+    result.emit({"file": str(a.dest), "cues": len(cues), "shifted_ms": a.ms, "scale": a.scale}, a.result)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -1344,14 +1395,15 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("a", type=result.path)
     s.add_argument("b", type=result.path)
     s.set_defaults(func=_cmd_compare)
-    s = sub.add_parser("fit", help="whether OTHER lines up with TIMING after one constant shift")
+    s = sub.add_parser("fit", help="whether OTHER lines up with TIMING after one constant shift, stretched or not")
     s.add_argument("timing", type=result.path)
     s.add_argument("other", type=result.path)
     s.set_defaults(func=_cmd_fit)
-    s = sub.add_parser("shift", help="move every cue by the same number of ms")
+    s = sub.add_parser("shift", help="move every cue by the same number of ms, after an optional stretch")
     s.add_argument("src", type=result.path)
     s.add_argument("dest", type=result.path)
     s.add_argument("--ms", type=int, required=True, help="negative moves the cues earlier")
+    s.add_argument("--scale", type=float, default=1.0, help="stretch every time from 0:00 first, as `fit` gives it")
     s.set_defaults(func=_cmd_shift)
     result.add_argument(p)
     a = result.parse(p, argv)
