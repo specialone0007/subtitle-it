@@ -287,6 +287,36 @@ def test_a_cue_whose_song_is_kept_is_checked_whole(mixed: Path):
     assert not any(r.get(prepare.LYRIC_LEFT_OUT) for r in rows(mixed).values())
 
 
+def test_a_mixed_cue_just_outside_a_kept_range_keeps_its_song(mixed: Path):
+    # The bible writer draws its range over the cues marked as songs, here
+    # cue 2 alone. Cues 3 and 4 carry on that song, so their lyrics stay.
+    (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 2, "why": "sung on screen"}]}))
+    assert prepare.songs(mixed, "story")["mixed_cues_left_out"] == 0
+    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
+    tr += "4\n- Nerede?\n<i>- ♪ Limanın orada ♪</i>\n\n5\nHoşça kal.\n"
+    assert _check(mixed, tr) == []
+
+
+@pytest.mark.parametrize(
+    ("n", "kept", "expected"),
+    [
+        (12, {10}, True),  # the song just before it is kept
+        (12, {20}, False),  # the nearer one, before it, is left out
+        (18, {20}, True),  # the nearer one, after it, is kept
+        (15, {20}, True),  # as near on each side: either kept is enough
+        (15, set(), False),
+        (25, {20}, True),  # after the last song
+        (5, {10}, True),  # before the first song
+    ],
+)
+def test_nearest_song_kept(n: int, kept: set[int], expected: bool):
+    assert prepare._nearest_song_kept(n, [10, 20], kept) is expected
+
+
+def test_nearest_song_kept_with_no_song_cue():
+    assert prepare._nearest_song_kept(3, [], set()) is False
+
+
 # A file that marks no lyric: no ♪, no italics. An opening song (1-2), a
 # line of speech, a song sung on screen (4-5), then speech and a bare sound.
 UNMARKED = """1

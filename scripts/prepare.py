@@ -1305,6 +1305,17 @@ def is_musical(work: Path) -> bool:
     return isinstance(data, dict) and data.get("musical") is True
 
 
+def _nearest_song_kept(n: int, song_ns: list[int], kept_ns: set[int]) -> bool:
+    """Whether the song cue nearest to cue `n`, before or after it, is
+    kept; with one as near on each side, whether either is."""
+    i = bisect.bisect_left(song_ns, n)
+    near = song_ns[max(i - 1, 0) : i + 1]
+    if not near:
+        return False
+    gap = min(abs(m - n) for m in near)
+    return any(abs(m - n) == gap and m in kept_ns for m in near)
+
+
 def songs(work: Path, mode: str) -> dict:
     """Mark which song cues are left out, by the preferences' "Songs":
     `story` keeps only the songs listed in songs.json, `skip` leaves every
@@ -1342,13 +1353,20 @@ def songs(work: Path, mode: str) -> dict:
             r["left_out"] = "song"
     # A cue that mixes a lyric line with speech is translated for its
     # speech. When its song is left out, the Turkish holds the speech alone,
-    # and `assemble.py check` measures it against that.
+    # and `assemble.py check` measures it against that. A kept range is
+    # drawn over the cues marked as songs, so a mixed cue that starts or
+    # ends a song falls just outside it: the song nearest to it decides.
+    song_ns = sorted(r["n"] for r in song_rows)
+    kept_ns = {r["n"] for r in song_rows if not r.get("left_out")}
     mixed = 0
     for r in rows:
         r.pop(LYRIC_LEFT_OUT, None)
         if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get("sound_only"):
             continue
-        if any(srt.lyric_lines(r["timing_lines"])) and not (mode == "all" or any(a <= r["n"] <= b for a, b in keep)):
+        if not any(srt.lyric_lines(r["timing_lines"])):
+            continue
+        n = r["n"]
+        if not (mode == "all" or any(a <= n <= b for a, b in keep) or _nearest_song_kept(n, song_ns, kept_ns)):
             r[LYRIC_LEFT_OUT] = True
             mixed += 1
     tmp = work / "cues.json.tmp"

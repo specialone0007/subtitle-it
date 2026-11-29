@@ -94,8 +94,9 @@ What the plugin does not try to do:
 All three are optional. When a film needs one and its setup is not done,
 the plugin prints the setup command for you to run in your own terminal.
 
-**OpenSubtitles.** For films without subtitles on disk, and to look for
-a human-made Turkish subtitle to polish. Get a free API key, then run
+**OpenSubtitles.** For films without subtitles on disk, to find a
+film's own language when only English subtitles are there, and to look
+for a human-made Turkish subtitle to polish. Get a free API key, then run
 the setup command the plugin prints. From a clone of this repo, the same
 command is:
 
