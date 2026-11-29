@@ -205,6 +205,18 @@ def test_wait_with_work_holds_a_misnumbered_cue(tmp_path: Path):
     assert r["ready"] is False and r["incomplete"] == [str(out)]
 
 
+def test_wait_command_passes_work_on(tmp_path: Path):
+    # The skill starts the command, not the function: --work must reach it.
+    out = _chunk(tmp_path, [2, 4, 7])
+    out.write_text("2\nGel.\n\n4\nTamam.\n", encoding="utf-8")
+    res = tmp_path / "wait.json"
+    usage.main(
+        ["--result", str(res), "wait", "--file", str(out), "--work", str(tmp_path), "--settle-s", "0", "--timeout-min", "0"]
+    )
+    r = json.loads(res.read_text(encoding="utf-8"))
+    assert r["ready"] is False and r["incomplete"] == [str(out)]
+
+
 def test_wait_with_work_leaves_other_files_to_the_settle_time(tmp_path: Path):
     _chunk(tmp_path, [2, 4, 7])
     notes = tmp_path / "review.md"

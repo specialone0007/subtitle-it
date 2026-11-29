@@ -202,16 +202,20 @@ def test_term_rules_without_applies_to_keep_one_sense_to_its_evidence(tmp_path: 
 def test_term_rules_skip_an_answer_that_maps_its_terms_itself(tmp_path: Path):
     # As in one test film: "sir" got the "ma'am" answer as its Turkish, and
     # "Miss" got "Mr. = Bay", so every cue that said them was warned.
-    got = rules_by_term(
+    rules_by_term(
         tmp_path,
+        # Name decisions reach the check through check_rules only.
         scoped(
             "name:address", 'How are "ma\'am" and "sir" rendered?', "ma'am = hanımefendi; sir = beyefendi", [3, 9], kind="name"
         ),
         scoped("term:half", 'Turkish for "my sister" and "half sister"?', "kız kardeşim -> üvey kardeşi", [4]),
         # A map in a note leaves the rendering itself to check.
         scoped("term:dance", 'Turkish for "dance"?', 'dans ("see you at the dance" = görüşürüz)', [5]),
+        scoped("name:title", 'How is "Captain" rendered?', "Kaptan", [6], kind="name"),
     )
-    assert set(got) == {"dance"} and got["dance"]["renderings"] == {"dans"}
+    got = {r["term"]: r for r in bible.check_rules(tmp_path)}
+    assert set(got) == {"dance", "captain"}
+    assert got["dance"]["renderings"] == {"dans"}
 
 
 def test_term_rules_keep_a_pair_decision_to_its_evidence(tmp_path: Path):
