@@ -1478,6 +1478,10 @@ def test_a_one_language_line_placed_at_the_top_is_unsure_whatever_the_count():
     entries = [card, old_style, shout, bottom, credit]
     assert screen.unsure_ids(entries, ["es", "fr"]) == [card["id"], old_style["id"]]
     assert screen.unsure_ids(entries, MANY) == [card["id"], old_style["id"]]
+    # A second `frames` run finds the card already marked unsure, its reason
+    # gone, and must keep it.
+    marked = {k: v for k, v in card.items() if k != "reason"} | {"state": "unsure"}
+    assert screen.unsure_ids([marked], MANY) == [marked["id"]]
 
 
 MANY = ["fr", "es", "de", "it", "nl", "pl", "sv", "fi"]
