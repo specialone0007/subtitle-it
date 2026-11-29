@@ -1284,6 +1284,11 @@ BRACKET_RE = re.compile(r"\(([^()]*)\)")
 REPEAT_TURKISH_RE = re.compile(r"^\s*→\s*[\"“]([^\"”]+)[\"”]")
 
 
+def _blank(m: re.Match) -> str:
+    """The match as spaces, so the text around it keeps its place."""
+    return " " * len(m.group(0))
+
+
 def _places(text: str) -> list[list[int]]:
     """The places a note names, in the order written, each as its cues:
     "212 Mara; 1480-1481 Joe" gives [[212], [1480, 1481]]."""
@@ -1298,23 +1303,55 @@ def _places(text: str) -> list[list[int]]:
 def same_word_lines(work: Path) -> list[dict]:
     """The lines bible.md says take the same Turkish each time. Each is
     its `places` (the cues of each time it is said) and the `turkish` the
-    note gives for it, or None. A line is one pair of brackets on a note
-    that says so, or, outside brackets, one ";"-separated item of it.
-    'Repeated lines take identical Turkish: the video (102-152, 535-542);
-    "Who does this?" (1430, 1438)' gives two lines of two places each. A
-    ";" inside brackets parts two places of one line, never two lines:
-    '"Fair winds" (212, Mara; 1480-1481, Joe)' is one line. Every entry
-    of the "Repeated lines" section counts, whatever its words."""
+    note gives for it, or None. A line is one pair of brackets that names
+    two places or more, on a note that says so: 'Repeated lines take
+    identical Turkish: the video (102-152, 535-542); "Who does this?"
+    (1430, 1438)' gives two lines of two places each. A ";" inside
+    brackets parts two places of one line, never two lines: '"Fair winds"
+    (212, Mara; 1480-1481, Joe)' is one line. A ";" outside brackets
+    parts two items, and within an item the brackets that name one place
+    each and the numbers outside brackets are one line together: '"Fair
+    winds" (212), thrown back (1480-1481)'. A number inside quotes is
+    part of the line quoted, never a cue. Every entry of the "Repeated
+    lines" section counts, whatever its words."""
     lines = []
     for section, ln in _bible_lines(work):
         if section != REPEATS_SECTION and not SAME_WORDS_RE.search(ln):
             continue
-        for m in BRACKET_RE.finditer(ln):
-            turkish_m = REPEAT_TURKISH_RE.match(ln[m.end() :])
-            lines.append({"places": _places(m.group(1)), "turkish": turkish_m.group(1) if turkish_m else None})
-        for item in BRACKET_RE.sub(" ", ln).split(";"):
-            lines.append({"places": _places(item), "turkish": None})
+        bare = QUOTED_RE.sub(_blank, ln)
+        flat = BRACKET_RE.sub(_blank, bare)
+        start = 0
+        for end in [i for i, ch in enumerate(flat) if ch == ";"] + [len(flat)]:
+            lines += _item_lines(ln, bare, flat, start, end)
+            start = end + 1
     return [x for x in lines if sum(len(p) for p in x["places"]) > 1]
+
+
+def _item_lines(ln: str, bare: str, flat: str, start: int, end: int) -> list[dict]:
+    """The lines of one ";"-item of a repeated-line note, which is `ln`
+    from `start` to `end`. `bare` is `ln` with the quoted text blanked,
+    `flat` with the brackets blanked too."""
+
+    def turkish_after(pos: int) -> str | None:
+        m = REPEAT_TURKISH_RE.match(ln[pos:])
+        return m.group(1) if m else None
+
+    out = []
+    single: list[tuple[int, list[list[int]]]] = []
+    for m in BRACKET_RE.finditer(bare, start, end):
+        places = _places(m.group(1))
+        if len(places) > 1:
+            out.append({"places": places, "turkish": turkish_after(m.end())})
+        elif places:
+            single.append((m.end(), places))
+    single += [(m.end(), _places(m.group(0))) for m in CUE_SPAN_RE.finditer(flat, start, end)]
+    if single:
+        single.sort()
+        places = []
+        for _, found in single:
+            places += [p for p in found if p not in places]
+        out.append({"places": places, "turkish": turkish_after(single[-1][0])})
+    return out
 
 
 def same_word_groups(work: Path) -> list[set[int]]:

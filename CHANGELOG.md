@@ -28,10 +28,20 @@ the two match.
   `bible repeat`. Where a word changes, it is the new warning
   `bible echo`, which goes to the reviewer and not to the polish fixer.
   A place that holds every word of the bible's Turkish, with any ending,
-  passes.
+  passes, and may say a word more than the bible quotes when its source
+  does. Where the source says the same words each time, such places must
+  still agree with each other.
+- Where the bible gives a line's Turkish, that is the wording to match,
+  and `repeat drift` no longer tells a cue that already says it to copy
+  an earlier cue that does not.
+- A repeated-line note may give each place its own brackets, and a
+  number inside the quoted line is not read as a cue.
 - The note quotes the Turkish to match, so the reviewer of one part can
-  match a line in a part it never reads. The listener's file lists such
-  places under `echo`, and an edit that makes them differ is dropped.
+  match a line in a part it never reads. A repeat note in a review part
+  is cut at 250 characters, not 100, so the wording, its cue and the
+  cues the line goes over here all stay. Every cue of the place to match
+  is told to keep its wording. The listener's file lists such places
+  under `echo`, and an edit that makes them differ is dropped.
 - Docs: `cue_map.json` maps the draft's numbers, not the delivered
   file's. A credit cue at the top moves every delivered number up by
   one, and `delivered_map.json` is the map for those. The skill and

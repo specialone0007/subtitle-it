@@ -552,9 +552,36 @@ def test_every_entry_of_the_repeated_lines_section_counts_with_its_turkish(tmp_p
     ]
 
 
+def test_brackets_of_one_place_each_are_one_line_together(tmp_path: Path):
+    note = (
+        "## Tone notes\n"
+        '- "Fair winds" (2), thrown back (5-6): identical Turkish; "very seaworthy" (8) comes back at 11\n'
+        "## Repeated lines\n"
+        '- "Mind the tide" (3), then (9) → "Akıntıya dikkat"; "Softie" (20)\n'
+    )
+    (tmp_path / "bible.md").write_text(note, encoding="utf-8")
+    assert bible.same_word_lines(tmp_path) == [
+        {"places": [[2], [5, 6]], "turkish": None},
+        {"places": [[8], [11]], "turkish": None},
+        {"places": [[3], [9]], "turkish": "Akıntıya dikkat"},
+    ]
+
+
+def test_a_number_inside_a_quoted_line_is_no_cue(tmp_path: Path):
+    note = '## Repeated lines\n- "Pier 12 at 9; not before" (3; 7) → "Saat 9\'da 12. iskele"\n'
+    (tmp_path / "bible.md").write_text(note, encoding="utf-8")
+    assert bible.same_word_lines(tmp_path) == [{"places": [[3], [7]], "turkish": "Saat 9'da 12. iskele"}]
+
+
 def repeated(w: Path) -> dict[int, dict]:
     kinds = ("bible repeat", "bible echo")
     return {x["cue"]: x for x in assemble.run_checks(w, write=False)["warnings"] if x["check"] in kinds}
+
+
+def part_rows(w: Path) -> dict[int, str]:
+    """The rows of the first review part, by cue, from the checks last written."""
+    part = Path(assemble.review_parts(w)["parts"][0]["file"]).read_text(encoding="utf-8")
+    return {int(ln.split("\t")[0]): ln for ln in part.splitlines() if ln[:1].isdigit()}
 
 
 def test_a_bible_line_cut_over_other_cues_each_time_is_matched_as_a_whole(tmp_path: Path):
@@ -567,13 +594,82 @@ def test_a_bible_line_cut_over_other_cues_each_time_is_matched_as_a_whole(tmp_pa
     got = repeated(w)
     assert sorted(got) == [4, 5] and {x["check"] for x in got.values()} == {"bible repeat"}
     assert got[4]["ref"] == 2 and got[4]["detail"] == (
-        '"Rüzgârın bol, denizin sakin olsun." at cue 2: the bible says this line is said word for word; '
-        "write it so here, over cues 4-5 together"
+        '"Rüzgârın bol, denizin sakin olsun." at cue 2, here over cues 4-5 together: '
+        "the bible says this line is said word for word; write it so here"
     )
+    # The reviewer's file cuts a note from its end, and keeps the cues
+    # the line goes over.
+    assemble.run_checks(w)
+    assert "at cue 2, here over cues 4-5 together: the bible" in part_rows(w)[4]
     # Both places are in view of whoever listens to one of them.
     assert assemble._listen_frame(w)["echo"] == {2: [4, 5], 4: [2], 5: [2]}
     (w / "out" / "fix_r1_01.txt").write_text("4\nRüzgârın bol,\n\n5\ndenizin sakin olsun.\n", encoding="utf-8")
     assert repeated(w) == {}
+
+
+def test_every_cue_of_the_place_to_match_is_told_to_keep_its_wording(tmp_path: Path):
+    english = ["Hello there.", "Fair winds,", "and a calm sea to you.", "Hold on.", "Fair winds, and a calm sea to you.", "Okay."]
+    tr = ["Merhaba.", "Rüzgârın bol,", "denizin sakin olsun.", "Dur.", "Denizin sakin, rüzgârın bol olsun.", "Peki."]
+    w = make_work(tmp_path, english, tr)
+    (w / "bible.md").write_text('## Repeated lines\n- "Fair winds, and a calm sea to you" (2-3; 5)\n', encoding="utf-8")
+    got = assemble.run_checks(w)["warnings"]
+    assert [(x["cue"], x["ref"], x["refs"]) for x in got if x["check"] == "bible repeat"] == [(5, 2, [2, 3])]
+    rows = part_rows(w)
+    assert all("repeat match: keep this wording; cue 5 says this line again" in rows[n] for n in (2, 3))
+
+
+def test_a_place_of_more_cues_than_a_line_takes_is_left_to_repeat_drift(tmp_path: Path):
+    whole = "We row to the far pier before the tide turns on us."
+    english = ["We row", "to the far pier", "before the tide", "turns on us.", "Hold on.", whole]
+    tr = ["Kürek çekeriz", "uzak iskeleye", "akıntı bize", "dönmeden.", "Dur.", "Akıntı dönmeden uzak iskeleye kürek çekeriz."]
+    w = make_work(tmp_path, english, tr)
+    (w / "bible.md").write_text('## Repeated lines\n- "We row to the far pier" (1-4; 6)\n', encoding="utf-8")
+    # Four cues are a scene, which is matched cue by cue.
+    assert assemble.bible_places(bible.same_word_lines(w)) == [] and repeated(w) == {}
+    (w / "bible.md").write_text('## Repeated lines\n- "We row to the far pier" (2-4; 6)\n', encoding="utf-8")
+    assert sorted(repeated(w)) == [6]
+
+
+ARREST_ENGLISH = ["You're under arrest.", "Calm down.", "You're under arrest."]
+
+
+def test_the_bibles_turkish_and_not_the_first_cue_is_the_wording_to_match(tmp_path: Path):
+    w = make_work(tmp_path, ARREST_ENGLISH, ["Tutuklusun.", "Sakin olun.", "Tutuklusunuz."])
+    (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3) → "Tutuklusunuz"\n', encoding="utf-8")
+    # Cue 3 already says the bible's words: only cue 1 is named, and no
+    # `repeat drift` tells cue 3 to copy it.
+    got = repeated(w)
+    assert sorted(got) == [1] and "ref" not in got[1] and warned(w, "repeat drift") == {}
+    assert got[1]["detail"] == ('"Tutuklusunuz" in the bible: the bible says this line is said word for word; write it so here')
+    # With no Turkish in the bible, the earliest cue is the one to match.
+    (w / "bible.md").write_text('## Repeated lines\n- "You\'re under arrest" (1; 3)\n', encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [3] and got[3]["ref"] == 1
+
+
+FAIR_ENGLISH = ["Hello there.", "Well, fair winds, sailor.", "Hold on.", "Well, fair winds, sailor.", "Okay."]
+FAIR_BIBLE = '## Repeated lines\n- "Fair winds, sailor" (2; 4) → "Rüzgârın bol olsun denizci"\n'
+
+
+def test_a_place_may_say_a_word_more_than_the_bible_quotes(tmp_path: Path):
+    tr = ["Merhaba.", "Eh, rüzgârın bol olsun denizci.", "Dur.", "Eh, rüzgârın bol olsun denizci.", "Peki."]
+    w = make_work(tmp_path, FAIR_ENGLISH, tr)
+    (w / "bible.md").write_text(FAIR_BIBLE, encoding="utf-8")
+    # Both places hold the bible's words and agree with each other.
+    assert repeated(w) == {} and warned(w, "repeat drift") == {}
+    # They still have to agree: the later one is told to match the first.
+    (w / "out" / "fix_r1_01.txt").write_text("4\nHadi, rüzgârın bol olsun denizci.\n", encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [4] and got[4]["check"] == "bible repeat" and got[4]["ref"] == 2
+    assert got[4]["detail"].startswith('"Eh, rüzgârın bol olsun denizci." at cue 2: the bible says')
+    # A place that says exactly the bible's words is the one to match.
+    (w / "out" / "fix_r1_01.txt").write_text("4\nRüzgârın bol olsun denizci.\n", encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [2] and got[2]["detail"].startswith('"Rüzgârın bol olsun denizci" in the bible: ')
+    # A place that lacks a word of it is named, whatever the others say.
+    (w / "out" / "fix_r1_01.txt").write_text("4\nEh, yolun açık olsun denizci.\n", encoding="utf-8")
+    got = repeated(w)
+    assert sorted(got) == [4] and got[4]["detail"].startswith('"Rüzgârın bol olsun denizci" in the bible: ')
 
 
 ECHO_ENGLISH = [
@@ -599,7 +695,10 @@ def test_a_line_that_comes_back_with_a_word_changed_is_a_bible_echo(tmp_path: Pa
     (w / "bible.md").write_text('## Repeated lines\n- "a long way rowing to the far pier" (2; 4-5)\n', encoding="utf-8")
     got = repeated(w)
     assert sorted(got) == [4, 5] and {x["check"] for x in got.values()} == {"bible echo"}
-    assert got[5]["detail"].startswith('"Uzak iskeleye kürek çekmek ne uzun yol." at cue 2: the bible says this line comes back')
+    assert got[5]["detail"] == (
+        '"Uzak iskeleye kürek çekmek ne uzun yol." at cue 2, here over cues 4-5 together: '
+        "the bible says this line comes back; say what the two share in these words"
+    )
     # The fixer copies a wording; only the reviewer weighs a changed word.
     polish.flags(w)
     assert "bible echo" not in (w / polish.FLAG_FILE).read_text(encoding="utf-8")
