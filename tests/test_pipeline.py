@@ -556,6 +556,12 @@ def test_rechunking_replaces_files_in_place_and_drops_extra_ones(work: Path):
     assert "[V2]" in (folder / "chunk_01.txt").read_text(encoding="utf-8")
 
 
+def test_chunks_json_lists_the_cues_each_translation_must_hold(work: Path):
+    rows = json.loads((work / "cues.json").read_text(encoding="utf-8"))
+    info = json.loads((work / "chunks.json").read_text(encoding="utf-8"))
+    assert info[0]["cues"] == [r["n"] for r in rows if not prepare.left_out(r)]
+
+
 def test_force_never_ships_a_stale_draft(work: Path, tmp_path: Path):
     (work / "out" / "tr_01.txt").write_text(GOOD, encoding="utf-8")
     assert assemble.run_checks(work)["draft"]

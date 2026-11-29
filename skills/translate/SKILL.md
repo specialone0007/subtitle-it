@@ -90,8 +90,8 @@ have not changed for 20 seconds. Go on with the next step when either the
 wait or the last agent's notice comes, whichever is first. A notice that
 comes later is passed with a later mark; one that never comes before
 `done` is passed with `done` as `--agent <kind>:-:-`. When the wait ends
-with `"ready": false`, an output file is missing: wait for the agent's
-notice instead.
+with `"ready": false`, an output file is missing or `incomplete`: wait
+for the agent's notice instead.
 
 Arguments: $ARGUMENTS
 
@@ -541,9 +541,11 @@ prompt: `The source text was transcribed from the audio by machine. A word
 that makes no sense there may be misheard: translate the likely meaning
 and flag the cue as "may be misheard".`
 
-In the same message, start `usage.py wait` in the background with every
-chunk's `Write your translation to` file. Go on when the wait ends ready
-or every translator's notice has come.
+In the same message, start `usage.py wait --work 'WORK'` in the
+background with every chunk's `Write your translation to` file. With
+`--work`, a chunk's file counts only once it holds every cue of the chunk,
+so a translator that writes its file twice is not read half-written. Go on
+when the wait ends ready or every translator's notice has come.
 
 ## 8–9. Assemble and check
 

@@ -1019,6 +1019,9 @@ def parse_applies_to(value) -> set[int] | None | bool:
     return out
 
 
+MAP_RE = re.compile(r"=|->|→")
+
+
 def _rendering_and_exceptions(answer: str) -> tuple[str, set[int]]:
     """The rendering an answer gives, and the cues its notes exempt. Notes
     are what sits in parentheses and what follows the first ";" outside
@@ -1097,7 +1100,10 @@ def _decision_rules(d: dict, evidence_only: bool = False) -> list[dict]:
     `evidence_only` keeps a decision without `applies_to` to its evidence
     cues, whatever its question says."""
     answer, exceptions = _rendering_and_exceptions(d["answer"])
-    if not answer or re.search(r"\bfor\b", answer):
+    # A rendering that maps the terms itself ("ma'am = hanımefendi",
+    # "kardeşim -> üvey kardeşi") cannot be paired by position: each term
+    # would get the whole map as its Turkish.
+    if not answer or re.search(r"\bfor\b", answer) or MAP_RE.search(answer):
         return []
     terms = _quoted_terms(d)
     parts = [p.strip() for p in answer.split(" / ")]
