@@ -89,6 +89,15 @@ def test_song_in_italics_is_no_hard_fail_but_speech_still_is(work: Path):
     assert _hard(work, GOOD.replace("<i>♪ Seni iyi tanırım ♪</i>", "♪ Seni iyi tanırım ♪")) == set()
 
 
+def test_an_unmarked_lyric_is_plain_speech_in_the_pack_and_the_check(work: Path):
+    # As in one test film: a stray lyric the build did not mark as a song.
+    # The pack calls it plain speech, and the check fails italics on it,
+    # so the translator, the reviewer and the fix round all agree.
+    pack = (Path(__file__).resolve().parents[1] / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    assert "no `♪` in its source or English and no italics in its source is plain speech" in " ".join(pack.split())
+    assert _hard(work, GOOD.replace("Düz satır.", "<i>♪ Düz satır ♪</i>")) == {(2, "italic tags")}
+
+
 @pytest.mark.parametrize(
     ("row", "song"),
     [

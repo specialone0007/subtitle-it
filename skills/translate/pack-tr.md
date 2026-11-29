@@ -65,7 +65,7 @@ English habits that give a translation away, one per line:
 
 - At most 2 lines per cue, at most 42 characters per line, whatever the source has.
 - Keep `- ` dialogue dashes: same number of dash lines as the source cue, one speaker per dash line. A `- ` that opens a cue right after a cue ending with ` -`, and goes on in lower case, is not a dash: Danish, Norwegian and Swedish files mark a sentence that runs on into the next cue that way. Leave it out, or start the cue with `...`. In a cue with two speakers, each speaker's turn is one line. A turn too long for one line is still written; the delivery step then splits the cue into one cue per speaker when the time allows, and otherwise the cue comes back to be shortened.
-- No speaker labels (`NAME:`, `[Name]`) and no sound descriptions (`[kapı çarpar]`, `(iç çeker)`), even when the source has them. The automatic check fails square brackets in any cue, and a label or a description in parentheses in a cue whose source had tags. Parentheses the source uses as speech (`(Orada mısın?)`) and headings such as `BÖLÜM 1:` stay. Song lines keep their `♪` (see Songs below).
+- No speaker labels (`NAME:`, `[Name]`) and no sound descriptions (`[kapı çarpar]`, `(iç çeker)`), even when the source has them. The automatic check fails square brackets in any cue, and a label or a description in parentheses in a cue whose source had tags. Parentheses the source uses as speech (`(Orada mısın?)`) and headings such as `BÖLÜM 1:` stay.
 - On-screen text that prints who speaks (a recap) keeps the name as `Mara: Geliyorum.`, never alone on a line or in capitals with no colon.
 - Keep `<i>` and `</i>` exactly where the source has italics (voices off screen, songs, phone, thoughts). No italics where the source has none, except on a song (see Songs below). Italics on a single word of an otherwise plain line (`<i>To</i> all the harbour crews`) are mostly a slip in the source file: leave them out unless that word is really stressed, and never put them on another Turkish word.
 - No stray byte-order marks and no `{\an8}` style tags, even where the source has them: every line stays at the bottom of the screen, and the delivery removes such tags.
@@ -102,14 +102,14 @@ English habits that give a translation away, one per line:
 
 - Swearing at the same strength as the source (default). The preferences file can say "one step softer".
 - Children and elderly characters speak like themselves; formal speech in court stays formal.
-- Song lyrics: see Songs below.
 - Titles: "Bayan Vale", "Bay Hartley", "Sayın Başkan", "Hâkim Bey/Hanım" (default). The preferences file can switch to "Mara Hanım" style.
 
 ## Songs
 
-Only songs that carry the story reach your chunk; the rest are left out
-before translation (Netflix Turkish style guide, I.20). For a song you do
-get:
+Only songs that carry the story reach your chunk (Netflix Turkish style
+guide, I.20). A lyric with no `♪` in its source or English and no
+italics in its source is plain speech: no `♪`, no italics. For a song
+you do get:
 
 - A short, loose paraphrase that keeps the meaning; a rhyme is welcome, never at the cost of the meaning.
 - In italics, with `♪` and a space at the start and at the end of each cue: `<i>♪ Fener yanıyor kıyıda ♪</i>`. In a musical (the bible says so) no `♪` at all: the italics alone; the delivery removes any left.
