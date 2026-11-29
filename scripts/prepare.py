@@ -30,7 +30,11 @@ Turkish style guide. A cue that is only a bare sound the audience hears
 yes or no said as a sound ("Uh-huh") right after a question stays. A cue
 whose words are all song lyrics is marked `song`; `songs` then marks the
 songs that are not translated `left_out: "song"`, from the bible writer's
-songs.json and the preferences' "Songs".
+songs.json and the preferences' "Songs". A file can mark no lyric at all
+(no ♪, ♫ or #, no song in italics): `build` then finds no song and says
+`lyrics_unmarked`, the bible writer lists the songs it finds in the
+script under songs.json's `sung`, and `songs` marks those cues `song`
+(`song_by: "bible"`) before it chooses.
 
 `--retime` gives each line the times `retime.py plan` found for it: the
 plan lists each cue whose times change, by its number and the times it
@@ -185,7 +189,10 @@ ON_SCREEN_REASONS = (
     UNDER_TIMING,
 )
 # What the reader agent says a frame shows. A story reading is one the film
-# wants read, of a kind that is not credits, a logo or the background.
+# wants read, of a kind that is not credits, a logo, a promo or the
+# background. A promo is an advert for another film or show that some
+# streaming files play before the film: its title card is never this
+# film's text.
 READER_KINDS = (
     "title card",
     "caption",
@@ -196,9 +203,10 @@ READER_KINDS = (
     "closing text",
     "credits",
     "logo",
+    "promo",
     "background",
 )
-NOT_STORY_KINDS = ("credits", "logo", "background")
+NOT_STORY_KINDS = ("credits", "logo", "promo", "background")
 PICTURE = "picture"
 FRAMES_FILE = Path("screen") / "frames.json"
 # The speaker hint of a cue that is text on screen, in the chunks and in the
@@ -289,8 +297,8 @@ def need_languages(n: int) -> int:
 
 
 def is_story_kind(kind: str | None) -> bool:
-    """A kind of text that is story text: not credits, a logo or the
-    background."""
+    """A kind of text that is story text: not credits, a logo, a promo for
+    another title or the background."""
     return kind in READER_KINDS and kind not in NOT_STORY_KINDS
 
 
@@ -662,7 +670,9 @@ def read_picture(work: Path, readings_path: Path) -> dict:
     for r in readings.get("readings", []):
         ids = set(r.get("shows_entry") or [])
         named |= ids
-        if is_story(r.get("kind"), r.get("wants_read")):
+        # A reading `screen.py collect` put inside a promo is never story
+        # text, whatever kind its reader gave it.
+        if is_story(r.get("kind"), r.get("wants_read")) and not r.get("in_promo"):
             story |= ids
             if not ids:
                 new.append(r)
@@ -1087,6 +1097,13 @@ def build(
                 speakers[str(c.n)] = {"label": label}
         rows.append(row)
 
+    # A file that marks no lyric at all (no ♪, ♫ or #, and no song in
+    # italics, or a song would have been found) leaves its songs as
+    # speech: the bible writer then finds them (songs.json `sung`).
+    # On-screen cues are other tracks' text, not the timing file's.
+    lyric_files = [[c for c in timing if c.n not in screen]] + ([source] if src_pairs is not None else [])
+    lyrics_unmarked = songs == 0 and not any(srt.is_lyric([ln]) for f in lyric_files for c in f for ln in c.lines)
+
     # The timing file's own times, character for character; its text
     # without sound descriptions and labels, unless the user keeps them.
     srt.write(work / "timing.srt", timing, shown)
@@ -1114,6 +1131,7 @@ def build(
         "cues_with_tags_or_labels_removed": cleaned,
         "sound_only_cues_dropped": dropped,
         "song_cues": songs,
+        "lyrics_unmarked": lyrics_unmarked,
         "bare_sound_cues_dropped": sounds,
         "on_screen": screen_summary,
         "repairs": {name: len(found) for name, found in repairs.items()},
@@ -1216,25 +1234,57 @@ SONG_MODES = ("story", "skip", "all")
 SONGS_FILE = "songs.json"
 
 
-def read_song_choice(work: Path) -> list[tuple[int, int]]:
+def read_song_choice(work: Path, key: str = "keep") -> list[tuple[int, int]]:
     """The cue ranges of the songs the bible writer kept, from songs.json:
-    {"keep": [{"first": 520, "last": 526, "why": "..."}]}."""
+    {"keep": [{"first": 520, "last": 526, "why": "..."}]}. With `key`
+    "sung": the songs it found in a script whose files mark no lyric, in
+    the same form; that list may be missing."""
     path = work / SONGS_FILE
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise SystemExit(f"{SONGS_FILE} cannot be read: {e}") from e
-    keep = data.get("keep") if isinstance(data, dict) else None
-    if not isinstance(keep, list):
-        raise SystemExit(f'{SONGS_FILE} needs a "keep" list, empty when no song is kept')
+    if key == "sung" and isinstance(data, dict) and key not in data:
+        return []
+    ranges = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(ranges, list):
+        what = "kept" if key == "keep" else "found"
+        raise SystemExit(f'{SONGS_FILE} needs a "{key}" list, empty when no song is {what}')
     out = []
-    for k, item in enumerate(keep):
+    for k, item in enumerate(ranges):
         first = item.get("first") if isinstance(item, dict) else None
         last = item.get("last") if isinstance(item, dict) else None
         if not (isinstance(first, int) and isinstance(last, int) and 0 < first <= last):
-            raise SystemExit(f'{SONGS_FILE}: keep[{k}] needs whole cue numbers "first" <= "last"')
+            raise SystemExit(f'{SONGS_FILE}: {key}[{k}] needs whole cue numbers "first" <= "last"')
         out.append((first, last))
     return out
+
+
+# A song cue the bible writer found (songs.json `sung`) rather than the build.
+SONG_BY_BIBLE = "bible"
+
+
+def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
+    """Mark the cues in the `sung` ranges as songs, `song_by: "bible"`, after
+    taking back the marks an earlier run made, so running it again
+    recomputes them. On-screen text, a cue the build already left out (only
+    sounds, a bare sound) and a song the build found stay as they are.
+    Returns how many cues it marked."""
+    for r in rows:
+        if r.get("song_by") == SONG_BY_BIBLE:
+            r.pop("song", None)
+            r.pop("song_by", None)
+            if r.get("left_out") == "song":
+                r.pop("left_out")
+    marked = 0
+    for r in rows:
+        if r.get("song") or r.get("on_screen") or r.get("sound_only") or r.get("left_out"):
+            continue
+        if any(a <= r["n"] <= b for a, b in sung):
+            r["song"] = True
+            r["song_by"] = SONG_BY_BIBLE
+            marked += 1
+    return marked
 
 
 def is_musical(work: Path) -> bool:
@@ -1251,13 +1301,25 @@ def is_musical(work: Path) -> bool:
 def songs(work: Path, mode: str) -> dict:
     """Mark which song cues are left out, by the preferences' "Songs":
     `story` keeps only the songs listed in songs.json, `skip` leaves every
-    song out and `all` keeps them all. Run it after the bible and before
-    `chunks`; running it again recomputes the choice."""
+    song out and `all` keeps them all. The songs the bible writer found in
+    a script whose files mark no lyric (songs.json `sung`) are marked first
+    (mark_sung), in every mode; in `skip` or `all` a songs.json that cannot
+    be read only leaves them unmarked, with a note. Run it after the bible
+    and before `chunks`; running it again recomputes the choice."""
     if mode not in SONG_MODES:
         raise SystemExit(f"--mode is one of {', '.join(SONG_MODES)}")
     rows = json.loads((work / "cues.json").read_text(encoding="utf-8"))
     note = None
     keep: list[tuple[int, int]] = []
+    sung: list[tuple[int, int]] = []
+    if (work / SONGS_FILE).exists():
+        try:
+            sung = read_song_choice(work, "sung")
+        except SystemExit as e:
+            if mode == "story":
+                raise
+            note = f"{e}: the songs the bible writer found are not marked"
+    found = mark_sung(rows, sung)
     song_rows = [r for r in rows if r.get("song")]
     if mode == "story":
         if (work / SONGS_FILE).exists():
@@ -1278,6 +1340,7 @@ def songs(work: Path, mode: str) -> dict:
     return {
         "mode": mode,
         "song_cues": len(song_rows),
+        "found_by_bible": found,
         "kept": len(song_rows) - len(left),
         "left_out": len(left),
         "note": note,

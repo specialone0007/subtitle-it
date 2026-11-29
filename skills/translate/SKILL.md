@@ -204,8 +204,10 @@ report, and its `warnings`. Whatever `--hi` says, `build` also leaves out,
 as the Netflix Turkish style guide does, a cue that is only a bare sound
 the audience hears ("Oh.", "Hmm?"); a yes or no said as a sound right
 after a question stays. It marks the cues that are all song lyrics; step
-6–7 decides which songs are translated. Keep `bare_sound_cues_dropped` and
-`song_cues` for the report too. On `warnings`: a malformed file (a cue with no blank line
+6–7 decides which songs are translated. `lyrics_unmarked` true means the
+files mark no lyric at all, so `song_cues` is 0 even if the film has
+songs: the bible writer finds them. Keep `bare_sound_cues_dropped`,
+`song_cues` and `lyrics_unmarked` for the report too. On `warnings`: a malformed file (a cue with no blank line
 before it, or text cut off from its cue by a stray blank line) is read as
 meant, and the report says which file was malformed. Tell the user in 2–3 lines which files you used and the timing
 confidence.
@@ -270,8 +272,9 @@ subtitle file. In this order:
    report and leave items 4, 6 and 7 out: the entries stay as `build` found
    them. Its `notes` go in the report.
 4. Start one `subtitle-it:screen-reader` subagent per item of its
-   `readers`, all in one message. Each prompt: that item's `batches`
-   paths, one per line, and nothing else. When `readers` is empty (every
+   `readers`, all in one message. Each prompt: the line
+   `Film: <title> (<year>)`, then that item's `batches` paths, one per
+   line, and nothing else. When `readers` is empty (every
    frame was dark, or every frame kept its reading in item 6), start none. Do not wait for them: go on with item 5
    while they read.
 5. The timing file against the speech. A timing file can sit a constant
@@ -365,8 +368,8 @@ subtitle file. In this order:
    says for its own: one line in the report, no readers, and item 7 left
    out.
 7. When the readers are done, run `screen.py collect --work WORK`. When its
-   `redo` is set, start one more `subtitle-it:screen-reader` with that
-   batch file, then run `collect` again; never a third time. Frames still
+   `redo` is set, start one more `subtitle-it:screen-reader` with the
+   `Film:` line and that batch file, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
 8. `prepare.py build` once more, then
    `prepare.py chunks --work WORK`, in one Bash call. The build takes the
@@ -413,10 +416,13 @@ Mark `hints_bible` with this step's first command.
    one is then taken even when it does not stand out on its own.
 2. Right away, without waiting for it, start one
    `subtitle-it:bible-writer` subagent. Its prompt: the paths (WORK, the preferences file), the film facts (title,
-   year, original language, IMDb id), and, when audio hints are running,
-   the line `Voices: added later.` It writes `WORK/bible.md`,
-   `WORK/glossary.json`, `WORK/decisions.json` and, when `build` found
-   song cues, `WORK/songs.json` (the songs that carry the story).
+   year, original language, IMDb id), when audio hints are running,
+   the line `Voices: added later.`, and when the last `build`'s
+   `lyrics_unmarked` is true, the line `Lyrics: unmarked.` It writes
+   `WORK/bible.md`, `WORK/glossary.json`, `WORK/decisions.json` and, when
+   `build` found song cues or the lyrics are unmarked, `WORK/songs.json`
+   (the songs that carry the story, and with unmarked lyrics every song
+   it found).
 3. When the bible writer is done, run `bible.py questions --work WORK` (it
    writes `WORK/questions.json`) and start the step 5 second reader at
    once, whether or not the audio step is still running. When the audio
@@ -496,7 +502,9 @@ when the section is missing), then `prepare.py chunks --work WORK`, in
 the same Bash call. `story` translates only the songs in `songs.json`,
 `skip` none and `all` every one; a song left out is not delivered, as the
 Netflix Turkish style guide does with songs that do not carry the plot.
-Keep its `kept` and `left_out` for the report, and its `note` when set.
+With unmarked lyrics it first marks the songs the bible writer found
+(`found_by_bible`). Keep its `kept`, `left_out` and `found_by_bible` for
+the report, and its `note` when set.
 If it refuses `songs.json`, start the bible writer once more with the
 error, asking it to fix only that file, then run it again. Once only: if
 it still fails, run it with `--mode skip` and say so in the report.
@@ -737,6 +745,7 @@ out, how many bare sounds were left out, where the goodbye went
 (`deliver`'s `goodbye`: `cut to black before the end cards`, `first end
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
 when it had one), the songs (song cues found,
+how many of them the bible writer found when the lyrics were unmarked,
 translated, left out, and the `Songs` mode), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
 judged, ties, questions the second reader never answered), in a polish
 run the lines whose sen or siz differs from the human file

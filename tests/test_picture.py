@@ -513,6 +513,64 @@ def test_collect_joins_neighbouring_frames_with_the_same_text(tmp_path: Path):
     assert readings[0]["frames"] == ["frame_0001.jpg", "frame_0002.jpg", "frame_0003.jpg"] and readings[0]["text"] == "THE CARD"
 
 
+def test_collect_marks_every_opening_reading_up_to_the_last_promo_frame(tmp_path: Path):
+    # A streaming file plays a promo for another show first. Its reader
+    # took the promo's title card for a title card, then saw the promo's
+    # end card; the film's own title comes after it. A promo after the
+    # film is only its own reading: the block rule is for the opening.
+    w = tmp_path / "work"
+    times = [0, 1_500, 3_000, 4_500, 6_000, 300_000, 301_500]
+    outs = _frames_file(w, [(ms, []) for ms in times])
+    data = _json(w / prepare.FRAMES_FILE)
+    for f in data["frames"][5:]:
+        f["why"] = "tail"
+    (w / prepare.FRAMES_FILE).write_text(json.dumps(data), encoding="utf-8")
+    lines = [
+        _line(1, "BRASS KETTLE BAY", "title card", True),
+        _line(2, "Streaming now", "promo"),
+        _line(3),
+        _line(4, "HARBOUR LIGHTS", "title card", True),
+        _line(5),
+        _line(6, "Next: Brass Kettle Bay", "promo"),
+        _line(7, "THE END", "closing text", True),
+    ]
+    Path(outs[0]).write_text("\n".join(lines), encoding="utf-8")
+    out = screen.collect(w)
+    assert out["promo_readings"] == 2 and out["story_readings"] == 2
+    readings = _json(w / screen.READINGS_FILE)["readings"]
+    got = [(r["text"], r["story"], r.get("in_promo", False)) for r in readings]
+    assert got == [
+        ("BRASS KETTLE BAY", False, True),
+        ("Streaming now", False, True),
+        ("HARBOUR LIGHTS", True, False),
+        ("Next: Brass Kettle Bay", False, False),
+        ("THE END", True, False),
+    ]
+    assert [r["text"] for r in prepare.read_picture(w, w / screen.READINGS_FILE)["readings"]] == ["HARBOUR LIGHTS", "THE END"]
+
+
+def test_the_reader_brief_names_every_kind_the_code_takes():
+    brief = (Path(__file__).resolve().parents[1] / "agents" / "screen-reader.md").read_text(encoding="utf-8")
+    assert all(f"`{kind}`" in brief for kind in prepare.READER_KINDS)
+    assert "promo" in prepare.NOT_STORY_KINDS
+
+
+def test_a_promo_card_before_the_film_never_becomes_a_cue(tmp_path: Path):
+    # The promo's title card in the free time before the first line, read
+    # as story text by its reader: inside the promo, it is never added.
+    w, _ = _screen_film(tmp_path)
+    readings = [
+        {**_reading("BRASS KETTLE BAY", 0, 0), "in_promo": True},
+        _reading("Streaming now", 500, 500, kind="promo", wants=False),
+        _reading("THE END", *TAIL_TEXT, kind="closing text"),
+    ]
+    path = _picture(w, [(0, []), (500, []), (TAIL_TEXT[0], [])], [], readings)
+    _build_screen(tmp_path, w, path)
+    found = [e for e in _entries(w).values() if e.get("evidence") == prepare.PICTURE]
+    assert [(e["lines"], e["state"]) for e in found] == [(["THE END"], "cue")]
+    assert not any("KETTLE BAY" in " ".join(r["timing_lines"]) for r in _json(w / "cues.json"))
+
+
 def _marked_frames_file(w: Path, frames: list[tuple[int, list[str]]], plan: list) -> str:
     """frames.json for frames at these times marked per `plan` (as
     screen.plan_reads gives it) and one batch of the frames sent; returns

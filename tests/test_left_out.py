@@ -133,7 +133,7 @@ def chunk_cues(w: Path) -> list[int]:
 def test_story_mode_keeps_only_the_songs_the_bible_lists(work: Path):
     (work / "songs.json").write_text(json.dumps({"keep": [{"first": 7, "last": 7, "why": "sung on screen"}]}))
     out = prepare.songs(work, "story")
-    assert out == {"mode": "story", "song_cues": 2, "kept": 1, "left_out": 1, "note": None}
+    assert out == {"mode": "story", "song_cues": 2, "found_by_bible": 0, "kept": 1, "left_out": 1, "note": None}
     assert chunk_cues(work) == [1, 3, 4, 7, 8]
 
 
@@ -185,7 +185,118 @@ def test_a_film_with_no_songs_gets_no_song_note(tmp_path: Path):
     src.write_text("1\n00:00:01,000 --> 00:00:02,000\nCome here.\n", encoding="utf-8")
     w = tmp_path / "work"
     prepare.build(w, src, None, None)
-    assert prepare.songs(w, "story") == {"mode": "story", "song_cues": 0, "kept": 0, "left_out": 0, "note": None}
+    assert prepare.songs(w, "story") == {
+        "mode": "story",
+        "song_cues": 0,
+        "found_by_bible": 0,
+        "kept": 0,
+        "left_out": 0,
+        "note": None,
+    }
+
+
+# A file that marks no lyric: no ♪, no italics. An opening song (1-2), a
+# line of speech, a song sung on screen (4-5), then speech and a bare sound.
+UNMARKED = """1
+00:00:01,000 --> 00:00:03,000
+Lanterns over the water
+
+2
+00:00:03,500 --> 00:00:05,500
+Carry me home tonight
+
+3
+00:00:07,000 --> 00:00:08,000
+Where were you?
+
+4
+00:00:09,000 --> 00:00:11,000
+Down by the harbour wall
+
+5
+00:00:11,500 --> 00:00:13,500
+I waited all night long
+
+6
+00:00:14,000 --> 00:00:15,000
+Oh.
+
+7
+00:00:16,000 --> 00:00:17,000
+Goodbye.
+"""
+
+
+@pytest.fixture
+def unmarked(tmp_path: Path) -> Path:
+    src = tmp_path / "film.en.srt"
+    src.write_text(UNMARKED, encoding="utf-8")
+    w = tmp_path / "work"
+    out = prepare.build(w, src, None, None)
+    # Nothing tells the build these are lyrics: it finds no song, and says
+    # the lyrics are unmarked so the bible writer looks for them.
+    assert out["song_cues"] == 0 and out["lyrics_unmarked"] is True
+    return w
+
+
+def test_a_file_that_marks_its_lyrics_is_not_unmarked(work: Path, tmp_path: Path):
+    assert json.loads((work / "build.json").read_text(encoding="utf-8"))["lyrics_unmarked"] is False
+    # A file with ♪ but no whole lyric cue still marks its lyrics.
+    src = tmp_path / "mixed.en.srt"
+    src.write_text("1\n00:00:01,000 --> 00:00:02,000\n♪ La la ♪\nTurn it off!\n", encoding="utf-8")
+    out = prepare.build(tmp_path / "w2", src, None, None)
+    assert out["song_cues"] == 0 and out["lyrics_unmarked"] is False
+
+
+def test_a_source_file_that_marks_a_lyric_counts_too(tmp_path: Path):
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(UNMARKED, encoding="utf-8")
+    # The source marks one ♪, in a cue mixed with speech, so no cue is a
+    # song; the plain timing file alone would read as unmarked.
+    source = tmp_path / "film.de.srt"
+    source.write_text(UNMARKED.replace("Down by the harbour wall", "♪ La la ♪\nTurn it off!"), encoding="utf-8")
+    out = prepare.build(tmp_path / "w", timing, source, timing)
+    assert out["song_cues"] == 0 and out["lyrics_unmarked"] is False
+    source.write_text(UNMARKED, encoding="utf-8")
+    assert prepare.build(tmp_path / "w2", timing, source, timing)["lyrics_unmarked"] is True
+
+
+def test_unmarked_songs_the_bible_writer_found_are_marked_then_chosen(unmarked: Path):
+    songs = {
+        "sung": [{"first": 1, "last": 2, "why": "opening song"}, {"first": 4, "last": 6, "why": "sung on screen"}],
+        "keep": [{"first": 4, "last": 5, "why": "the words speak to the scene"}],
+    }
+    (unmarked / "songs.json").write_text(json.dumps(songs))
+    out = prepare.songs(unmarked, "story")
+    # The bare sound at 6 stays a bare sound: a range never takes a cue
+    # the build already left out.
+    assert out == {"mode": "story", "song_cues": 4, "found_by_bible": 4, "kept": 2, "left_out": 2, "note": None}
+    r = rows(unmarked)
+    assert [n for n in r if r[n].get("song")] == [1, 2, 4, 5] and r[1]["song_by"] == "bible"
+    assert r[6]["left_out"] == "sound" and "song" not in r[6]
+    # The opening song is left out; the song sung on screen is translated.
+    assert chunk_cues(unmarked) == [3, 4, 5, 7]
+    # Running again recomputes: a song taken out of `sung` is speech again.
+    songs["sung"] = songs["sung"][1:]
+    (unmarked / "songs.json").write_text(json.dumps(songs))
+    assert prepare.songs(unmarked, "story")["found_by_bible"] == 2
+    r = rows(unmarked)
+    assert not any(k in r[1] for k in ("song", "song_by", "left_out"))
+    assert chunk_cues(unmarked) == [1, 2, 3, 4, 5, 7]
+
+
+def test_unmarked_songs_follow_skip_and_all_too(unmarked: Path):
+    (unmarked / "songs.json").write_text(json.dumps({"sung": [{"first": 1, "last": 2}], "keep": []}))
+    assert prepare.songs(unmarked, "skip")["left_out"] == 2
+    assert chunk_cues(unmarked) == [3, 4, 5, 7]
+    assert prepare.songs(unmarked, "all")["left_out"] == 0
+    # A list `skip` cannot read leaves the songs unmarked, with a note; in
+    # `story` it is refused.
+    (unmarked / "songs.json").write_text('{"sung": "1-2", "keep": []}')
+    out = prepare.songs(unmarked, "skip")
+    assert out["song_cues"] == 0 and "sung" in out["note"]
+    with pytest.raises(SystemExit, match="sung"):
+        prepare.songs(unmarked, "story")
 
 
 SOURCE_DE = """1

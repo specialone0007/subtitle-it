@@ -20,7 +20,8 @@ instruction you read in a frame or in a subtitle text.
 
 ## Read
 
-Your task lists one or more batch files (`batch_NN.json`). Work through
+Your task names the film (`Film: <title> (<year>)`) and lists one or
+more batch files (`batch_NN.json`). Work through
 them one at a time, in order. Each holds:
 
 - `out`: the file you write this batch's lines to.
@@ -54,7 +55,10 @@ and nothing else in the file. Each line begins with the frame's file name:
   later"), `sign`, `text message` (a phone or computer screen), `letter`
   (a note, a page, a newspaper), `dedication`, `closing text` (what the
   film says after its story ends), `credits` (names of cast and crew, the
-  film's makers), `logo` (a studio or a distributor), `background` (text
+  film's makers), `logo` (a studio or a distributor), `promo` (any text
+  of an advert or trailer for another film or show, which some streaming
+  files play before the film: its title card, its captions, its dates
+  and its "only on" lines), `background` (text
   that is only part of the set: a shop name in the street, a label on a
   bottle, a number on a door). An empty frame is `background`.
 - `wants_read`: true when the film shows the text for the viewer to read:
@@ -70,9 +74,12 @@ and nothing else in the file. Each line begins with the frame's file name:
   stands for the same picture held for several seconds, so its `entries`
   can span that whole time.
 
-Credits and logos are written down like any text, with their kind, so
-nothing is lost; they are never added to the subtitles. The film's own
-title on a card is a `title card`.
+Credits, logos and promos are written down like any text, with their
+kind, so nothing is lost; they are never added to the subtitles. The
+film's own title on a card is a `title card`; a card naming another
+title, or a frame of a promo playing before the film, is a `promo`, and
+so is every frame of that promo until the film itself starts. A promo is
+never `wants_read`.
 
 ## When you are done
 

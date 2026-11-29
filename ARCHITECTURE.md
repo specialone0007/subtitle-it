@@ -309,8 +309,10 @@ other track it is empty and no earlier run's rows survive.
 ![Four frames. Story text is added when there is room: title cards and captions, and signs, messages and letters the film wants read. Credits, logos, background text and text the film does not want read are never added](docs/assets/screen-kinds.svg)
 
 Credits, logos, background text and text the film does not want read are
-never added. A line that enough other tracks show is still added,
-whatever the picture's reader said.
+never added. Nor is a promo for another show that some streaming files
+play before the film: the reader marks it, and every opening reading up
+to its last promo frame is left out. A line that enough other tracks
+show is still added, whatever the picture's reader said.
 
 Reading the picture runs for a video input, in six steps:
 
@@ -388,7 +390,7 @@ translator must share.
 | `bible.md` | The characters, the film's world and how its people talk, who says *sen* or *siz* to whom, fixed terms |
 | `glossary.json` | Each preferred Turkish term, with the wrong variants to avoid |
 | `decisions.json` | Each decision as a question, its answer, the cues that support it, and how sure it is |
-| `songs.json` | The songs that carry the story, by cue range. Written when the film has song cues |
+| `songs.json` | The songs that carry the story, by cue range. Written when the film has song cues, or its files mark no lyrics |
 
 **Sen and siz.** They are read from the tone of each scene, not only
 from the relationship on paper. A pair can shift for one scene, such as
@@ -452,7 +454,9 @@ One translator agent per chunk, all started at once. Each one gets:
 
 **Songs first.** `prepare.py songs` applies the `Songs` setting from
 your preferences. A song that is not translated gets no line in any
-chunk and is not delivered.
+chunk and is not delivered. Some files mark no lyric at all, with no ♪
+and no italics: the bible writer then finds the songs in the script and
+lists them in `songs.json`, and `songs` marks them before choosing.
 
 **Why medium effort**
 
