@@ -643,10 +643,12 @@ written, so that round's files win over the review's.
 
 Mark `listen` with this step's first command, passing step 10's agents
 (the reviewers, or in a polish run the soft pass's fixer, if it ran). Run `assemble.py listenparts --work WORK`. It saves the Turkish
-as it is now and cuts the spoken cues into parts of about 480. Each
-part's listener reads the finished Turkish alone, as a viewer would, and
-rewrites the lines that do not sound like this character saying this to
-this listener in Turkish. In a polish run the listener changes only the
+as it is now and cuts the spoken cues into parts of about 250, with the
+source beside every line. Each part's listener reads the finished
+Turkish first, as a native viewer would, then the source for the lines
+it stops on, and rewrites the lines that read like a translation. It
+writes each change with its kind and a short reason, one JSON line a
+change. In a polish run the listener changes only the
 lines the run wrote: a line that still says the human file's words is
 marked `human`, read for the scene and left as it is, and a part with
 only such lines gets no listener (`parts_all_human`). When `parts` is
@@ -659,15 +661,15 @@ Language pack: ${CLAUDE_SKILL_DIR}/pack-tr.md
 Bible: WORK/bible.md
 Preferences: CONFIG/preferences.md
 Your part: <file>   (cues <first>-<last>)
-English: <en_file>
 Write to: <write_to>
 ```
 
 In the same message, start `usage.py wait` in the background with every
 part's `write_to`. Then run `assemble.py listengate --work WORK`: it
-drops each edit that breaks a check, goes over its cue's budget, or
-breaks its sentence or its repeated line, and rewrites the listeners'
-files with the edits it kept. When its `kept` is above 0, run
+turns the listeners' change files into fix files, drops each change
+whose `current` is not its cue's line, each edit that breaks a check,
+goes over its cue's budget, or breaks its sentence or its repeated line,
+and rewrites the fix files with the edits it kept. When its `kept` is above 0, run
 `assemble.py listencheck --work WORK` and start one
 `subtitle-it:reviewer` subagent with this prompt:
 
@@ -680,8 +682,8 @@ Write fixes to: WORK/out/fix_listencheck.txt
 Preferences: CONFIG/preferences.md
 ```
 
-It keeps each edit that says everything the source says, or writes the
-line before it back. When it is done, run `assemble.py reviews --work WORK`
+It reads each edit with the listener's reason, and keeps it when it says
+everything the source says, or writes the line before it back. When it is done, run `assemble.py reviews --work WORK`
 (it adds the listener's counts to `review.md`) and `check`. When `check`
 has a hard fail on a cue in `listengate`'s `kept_cues`, run
 `assemble.py listendrop --work WORK --cues <those cues>` and `check`

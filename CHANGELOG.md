@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.15.0 (2026-11-30)
+
+The last readers of a run now catch far more of the lines that sound
+translated. They read the Turkish first, as a native viewer does, with
+the film's own line beside every Turkish line, and rewrite each line a
+Turkish person would not say that way. On one 2026 film, a blind judge
+rated 140 of their changes better, against 62 for the old listeners; on
+a second test film, 49 against 12, with no meaning lost.
+
+- The `listener` brief is a native read. It has no quota and names
+  seven kinds of problem: bookish words, idioms and curses put into
+  Turkish word for word, English sentence shapes, a flat register, the
+  wrong sen or siz, a sentence that does not flow over its cues, and a
+  word read differently in daily speech. Its examples are invented.
+- `assemble.py listenparts` puts `source` and `en` beside every line of
+  a part file; the separate English files are gone. Parts are about 250
+  cues, down from about 480.
+- Each listener writes `W/listen/found_<NN>.jsonl`: one change a line,
+  with the line it replaces, the new line, its kind, whether it is
+  sure, and a short reason.
+- `assemble.py listengate` turns those files into fix files. It drops a
+  change whose old line is not its cue's line now, and keeps the kinds
+  and reasons in `W/listen/notes.json`.
+- The meaning check reads each change with its reason, and also writes
+  back an edit that breaks the grammar or reads stiffer. `review.md`
+  counts the kinds kept and how many were sure.
+
 ## 0.14.4 (2026-11-29)
 
 Text a film shows on screen, such as chapter cards, is no longer lost

@@ -1,8 +1,11 @@
 """The subagent types in agents/: each one the skill names exists, and each
 keeps to a short tool list without the general Claude Code instructions."""
 
+import json
 import re
 from pathlib import Path
+
+import assemble
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "agents"
@@ -101,3 +104,25 @@ def test_the_reviewer_puts_natural_turkish_before_reading_speed():
     q7 = text.split("7. **Too fast because of the Turkish?**")[1].split("\n")[0]
     assert q7.index("everything said, in wording a Turkish speaker would use") < q7.index("Then 17 a second")
     assert "never by a stiffer shape" in q7 and "kept on purpose" in q7
+
+
+def test_the_listener_reads_the_turkish_first_and_writes_a_kind_per_change():
+    # One 2026 film: listeners that read the Turkish alone and opened the
+    # source only for lines they marked made half as many good changes as
+    # a native read with the source beside every line.
+    text = (ROOT / "agents" / "listener.md").read_text(encoding="utf-8")
+    assert "over-editing" not in text and "no quota" in text
+    assert "idiom, curse, insult, blessing" in text and "bookish or dated" in text
+    assert "`source`" in text and "English file" not in text
+    kinds = text.split("`kind` is one of ")[1].split(".")[0].split(", ")
+    assert kinds == list(assemble.LISTEN_KINDS)
+    for kind in kinds:
+        assert f"- **{kind}**:" in text
+    example = json.loads(text.split("```\n")[1].split("\n")[0])
+    assert set(example) == {"n", "current", "better", "kind", "sure", "why"} and example["kind"] in kinds
+
+
+def test_the_listener_check_asks_whether_the_edit_reads_as_well():
+    text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
+    check = text.split("## Listener check")[1]
+    assert "reads at least as naturally" in check and "breaks the grammar" in check
