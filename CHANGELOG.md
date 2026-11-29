@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.4 (2026-11-29)
+
+Text a film shows on screen, such as chapter cards, is no longer lost
+when only one subtitle track writes it down. Before, a line only one of
+several tracks had was dropped without a look at the picture. On one
+test film that cost all five chapter cards.
+
+- `screen.py unsure_ids` now sends a one-language entry to the picture
+  check, whatever the number of languages, when a track places it at
+  the top of the screen (`{\an7}` to `{\an9}`, or the older `{\a5}` to
+  `{\a7}`). Tracks caption text in the picture that way. Credits stay
+  out, and so do lines at the bottom.
+
 ## 0.14.3 (2026-11-29)
 
 When line timing moves a few lines near the start or end of the film,
