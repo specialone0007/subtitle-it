@@ -334,6 +334,10 @@ Why it is built this way:
   to show it. Some tracks also subtitle shop signs in the background. In
   one test film with 31 other languages, the story texts were shown by
   27 to 31 of them and the background signs by 5 to 21.
+- A line only one track shows is still read in the picture when that
+  track puts it at the top of the screen. Tracks caption text in the
+  picture that way. In one test film five chapter cards were shown by one
+  French track alone, and the run missed them all.
 - The frames are saved right after the first build and read while the
   timing file is checked against the speech. When that check changes
   the times, a script says whether the same frames would be saved for
