@@ -746,6 +746,34 @@ def test_basque_subtitle_credits_are_credits(text: str):
     assert prepare.CREDIT_RE.search(text)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Çeviri : Deniz Kaya",
+        "ÇEVİRİ: DENİZ KAYA",
+        "Türkçe'ye çeviren ; deniz",
+        "翻訳：佐藤 花子",
+        "日本語字幕　佐藤 花子",
+        "字幕翻译：李明",
+        "자막: 김민지",
+        "Перевод субтитров: Анна Петрова",
+        "ترجمة سارة",
+    ],
+)
+def test_translator_credits_in_more_languages_are_credits(text: str):
+    assert prepare.CREDIT_RE.search(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Bu çeviriyi sevdim.", "Çevirmen geldi mi?", "Sayfaları çeviren adam.", "Это приказ о переводе заключённого."],
+)
+def test_dialogue_about_translating_is_no_credit(text: str):
+    # Russian "перевод" is also a transfer, so only "субтитров" marks a
+    # Russian credit.
+    assert not prepare.CREDIT_RE.search(text)
+
+
 def test_a_line_shown_with_a_subtitle_credit_is_a_credit_too(tmp_path: Path):
     # "Creative supervisor" reads as a credit in no language, but the
     # Basque track names the supervisor at the same time.

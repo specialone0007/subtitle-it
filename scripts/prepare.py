@@ -146,8 +146,12 @@ ON_SCREEN_MIN_MS = 700
 # (picture_shown_end): frames are 1.5 s apart at the two ends of the film.
 PICTURE_HOLD_MS = 1500
 # A subtitler's own credit or a site's advert, in the languages tracks come in.
+# Turkish "ÇEVİRİ" is spelled out: its dotted capital İ does not match "i"
+# even ignoring case. Russian "перевод" is left out, since it also means a
+# transfer in dialogue; its credits say "субтитров".
 CREDIT_RE = re.compile(
     r"subt[ií]t|sous-titr|untertitel|sottotitol|legendas|altyaz|napisy|traduc|translat|übersetz|azpititul|ikuskatzaile"
+    r"|çev[iİ]r[iİ]\b|çev[iİ]ren\s*[:;]|翻訳|翻译|翻譯|字幕|번역|자막|субтитр|ترجم"
     r"|\bsync|opensubtitles|www\.|https?:|\.(?:com|org|net)\b",
     re.IGNORECASE,
 )
@@ -1025,6 +1029,12 @@ def build(
         src_lines, f2 = clean(src_raw, hi_source)
         en_lines, f3 = clean(en_raw, hi_en) if en_raw is not None else (None, False)
         cleaned += f1 or f2 or f3
+        if src_pairs is not None and src_lines and not timing_lines and CREDIT_RE.search(" ".join(src_lines)):
+            # The source's translator credit, where the timing file has
+            # only a sound: nothing is said here, so the cue is left out
+            # with the sound. Where the timing file has words, the source's
+            # text is the line, whatever it says.
+            src_lines = []
         # A cue whose own text and source text are only sound descriptions
         # and labels has nothing to translate: it is left out of the work
         # and of the delivered file. When the source is another file and

@@ -496,7 +496,7 @@ translators.
 
 | Order | Step | What it does |
 | --- | --- | --- |
-| 1 | `polish.py seed` | Puts the human file's text on the timing file's cues |
+| 1 | `polish.py seed` | Puts the human file's text on the timing file's cues, without its subtitler's credit |
 | 2 | `polish.py flags` | Lists the cues to fix |
 | 3 | Polish fixer | One agent changes only those cues |
 | 3 | Reviewers | Start in the same message and read the film while the fixer works |

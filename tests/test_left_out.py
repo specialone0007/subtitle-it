@@ -520,6 +520,46 @@ def test_a_source_that_marks_no_lyric_takes_the_timing_files_marks(tmp_path: Pat
     assert out["song_cues"] == 1 and out["lyrics_unmarked"] is False
 
 
+CREDIT_TIMING = """1
+00:00:01,000 --> 00:00:02,000
+Who was that?
+
+2
+00:00:03,000 --> 00:00:04,000
+[door closes]
+
+3
+00:00:05,000 --> 00:00:06,000
+Translate this, please.
+"""
+
+CREDIT_SOURCE = """1
+00:00:01,000 --> 00:00:02,000
+誰だった？
+
+2
+00:00:03,000 --> 00:00:04,000
+翻訳：佐藤 花子
+
+3
+00:00:05,000 --> 00:00:06,000
+これを翻訳してください。
+"""
+
+
+def test_a_source_credit_where_the_timing_file_has_only_a_sound_is_left_out(tmp_path: Path):
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(CREDIT_TIMING, encoding="utf-8")
+    source = tmp_path / "film.ja.srt"
+    source.write_text(CREDIT_SOURCE, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, timing, source, timing)
+    r = rows(w)
+    assert r[2]["sound_only"] is True
+    # Where the timing file has words, the source's line stays, whatever
+    # it says.
+    assert r[3]["source"] == ["これを翻訳してください。"] and "sound_only" not in r[3]
+
 
 @pytest.mark.parametrize(
     ("lines", "italic"),
