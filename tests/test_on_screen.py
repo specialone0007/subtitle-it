@@ -766,7 +766,14 @@ def test_translator_credits_in_more_languages_are_credits(text: str):
 
 @pytest.mark.parametrize(
     "text",
-    ["Bu çeviriyi sevdim.", "Çevirmen geldi mi?", "Sayfaları çeviren adam.", "Это приказ о переводе заключённого."],
+    [
+        "Bu çeviriyi sevdim.",
+        "Bu çeviri yanlış.",
+        "Çeviri berbat.",
+        "Çevirmen geldi mi?",
+        "Sayfaları çeviren adam.",
+        "Это приказ о переводе заключённого.",
+    ],
 )
 def test_dialogue_about_translating_is_no_credit(text: str):
     # Russian "перевод" is also a transfer, so only "субтитров" marks a

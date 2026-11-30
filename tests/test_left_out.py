@@ -502,15 +502,17 @@ def test_a_separate_source_decides_sounds_and_songs(tmp_path: Path):
     assert out["song_cues"] == 1 and out["bare_sound_cues_dropped"] == 1
 
 
-def test_a_source_that_marks_no_lyric_takes_the_timing_files_marks(tmp_path: Path):
+@pytest.mark.parametrize("sound", ["Oh.", "[♪ leise Musik]"])
+def test_a_source_that_marks_no_lyric_takes_the_timing_files_marks(tmp_path: Path, sound: str):
     # The source writes its lyrics bare, like its speech; only the timing
     # file's ♪ says they are sung. A timing cue that mixes a lyric with
     # speech is not all song, and stays for `songs` to check on its speech.
+    # A sound description with a ♪ in it marks no lyric.
     timing = tmp_path / "film.en.srt"
     mixed = "♪ Lanterns on the water ♪\n- Turn it off!"
     timing.write_text(TIMING_EN.replace("♪ Lanterns on the water ♪", mixed), encoding="utf-8")
     source = tmp_path / "film.de.srt"
-    bare = SOURCE_DE.replace("Mach das aus!", "Ein Lied im Radio")
+    bare = SOURCE_DE.replace("Mach das aus!", "Ein Lied im Radio").replace("Oh.", sound)
     source.write_text(bare.replace("♪ Laternen am Wasser ♪", "Laternen am Wasser\nMach das aus!"), encoding="utf-8")
     w = tmp_path / "work"
     out = prepare.build(w, timing, source, timing)
@@ -518,6 +520,21 @@ def test_a_source_that_marks_no_lyric_takes_the_timing_files_marks(tmp_path: Pat
     assert r[4]["song"] is True and r[4]["source"] == ["Ein Lied im Radio"]
     assert "song" not in r[5]
     assert out["song_cues"] == 1 and out["lyrics_unmarked"] is False
+
+
+def test_a_source_that_marks_its_songs_with_italics_keeps_its_speech(tmp_path: Path):
+    # The source marks its songs only with italics, so it marks lyrics:
+    # its plain line stays speech under a timing cue marked with ♪.
+    song = ["Down by the water", "where the boats go", "under the morning light", "over the nets and out to sea"]
+    source = tmp_path / "film.de.srt"
+    srt.write(source, italic_film([*(f"<i>{t}</i>" for t in song), "Mach das aus!"]))
+    timing = tmp_path / "film.en.srt"
+    srt.write(timing, italic_film([*(f"♪ {t} ♪" for t in song), "♪ A song on the radio ♪"]))
+    w = tmp_path / "work"
+    prepare.build(w, timing, source, timing)
+    r = rows(w)
+    assert all(r[n]["song"] is True for n in range(1, 5))
+    assert "song" not in r[5] and r[5]["source"] == ["Mach das aus!"]
 
 
 CREDIT_TIMING = """1

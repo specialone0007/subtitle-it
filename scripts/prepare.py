@@ -147,11 +147,12 @@ ON_SCREEN_MIN_MS = 700
 PICTURE_HOLD_MS = 1500
 # A subtitler's own credit or a site's advert, in the languages tracks come in.
 # Turkish "ÇEVİRİ" is spelled out: its dotted capital İ does not match "i"
-# even ignoring case. Russian "перевод" is left out, since it also means a
+# even ignoring case, and needs a colon after it, since "Bu çeviri yanlış."
+# is dialogue. Russian "перевод" is left out, since it also means a
 # transfer in dialogue; its credits say "субтитров".
 CREDIT_RE = re.compile(
     r"subt[ií]t|sous-titr|untertitel|sottotitol|legendas|altyaz|napisy|traduc|translat|übersetz|azpititul|ikuskatzaile"
-    r"|çev[iİ]r[iİ]\b|çev[iİ]ren\s*[:;]|翻訳|翻译|翻譯|字幕|번역|자막|субтитр|ترجم"
+    r"|çev[iİ]r(?:[iİ]|en)\s*[:;]|翻訳|翻译|翻譯|字幕|번역|자막|субтитр|ترجم"
     r"|\bsync|opensubtitles|www\.|https?:|\.(?:com|org|net)\b",
     re.IGNORECASE,
 )
@@ -993,9 +994,10 @@ def build(
     # source wrote its lyrics bare, so 140 cues the timing file marks as
     # all song were taken as speech, and left-out songs were delivered. In
     # 139 the source held the lyric too; in one, a name said over the song
-    # that the next cue also carries.
+    # that the next cue also carries. A sound description such as
+    # "[♪ soft music]" marks no lyric.
     source_marks_lyrics = src_pairs is not None and (
-        bool(italic_source) or any(srt.is_lyric([ln]) for c in source for ln in c.lines)
+        bool(italic_source) or any(srt.is_lyric([ln]) for c in source for ln in srt.strip_hi(c.lines)[0])
     )
     en_pairs = None
     if en_path and en_path.resolve() != timing_path.resolve():
