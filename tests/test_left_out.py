@@ -522,14 +522,16 @@ def test_a_source_that_marks_no_lyric_takes_the_timing_files_marks(tmp_path: Pat
     assert out["song_cues"] == 1 and out["lyrics_unmarked"] is False
 
 
-def test_a_source_that_marks_its_songs_with_italics_keeps_its_speech(tmp_path: Path):
+@pytest.mark.parametrize("sound", [[], ["[♪ leise Musik]"]])
+def test_a_source_that_marks_its_songs_with_italics_keeps_its_speech(tmp_path: Path, sound: list[str]):
     # The source marks its songs only with italics, so it marks lyrics:
-    # its plain line stays speech under a timing cue marked with ♪.
+    # its plain line stays speech under a timing cue marked with ♪. A sound
+    # description with a ♪ in it changes nothing.
     song = ["Down by the water", "where the boats go", "under the morning light", "over the nets and out to sea"]
     source = tmp_path / "film.de.srt"
-    srt.write(source, italic_film([*(f"<i>{t}</i>" for t in song), "Mach das aus!"]))
+    srt.write(source, italic_film([*(f"<i>{t}</i>" for t in song), "Mach das aus!", *sound]))
     timing = tmp_path / "film.en.srt"
-    srt.write(timing, italic_film([*(f"♪ {t} ♪" for t in song), "♪ A song on the radio ♪"]))
+    srt.write(timing, italic_film([*(f"♪ {t} ♪" for t in song), "♪ A song on the radio ♪", *(["[music]"] if sound else [])]))
     w = tmp_path / "work"
     prepare.build(w, timing, source, timing)
     r = rows(w)
