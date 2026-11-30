@@ -32,7 +32,8 @@ file is the draft plus, unless --no-credit, one credit cue before the
 first line (when the silence allows it) and one after the last
 translated line, on the cut to black before the end cards when the
 picture shows one (inside the video's length when --video gives a video
-ffprobe can read).
+ffprobe can read). On-screen text well into the end cards, such as the
+title shown again, may follow it.
 W/cue_map.json maps each draft number to the timing file's cue; `deliver`
 writes it as W/delivered_map.json, numbered around the credit cues,
 which are listed under "credits", and `where` answers
@@ -75,6 +76,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -1788,7 +1790,13 @@ CREDIT_NAME_MAX = layout.MAX_LINE
 # for 3 s at least (a first line from 6.5 s); with less room, nothing.
 # The closing screen comes after every translated line (goodbye_floor):
 # spoken lines, kept songs and on-screen story text, an after-credits scene
-# too, so nothing translated ever follows it. From half a second after that
+# too. The one exception is on-screen text that starts more than
+# LATE_TEXT_MS after the end cards start (late_on_screen): the film's title
+# shown again at the end of the credits would otherwise push the goodbye
+# minutes into them, and it then comes after the goodbye, in time order.
+# Late text that would start before the goodbye ends, plus CREDIT_GAP,
+# holds it back after all, so the two are never on screen together.
+# From half a second after that
 # it starts on the cut to black that leads into the end cards, else on the
 # first end card; with neither, 3 s after the last line. When the video's
 # end is known, the closing screen stays inside it: it moves earlier, to
@@ -1818,6 +1826,10 @@ ENDS_COVER_MS = 30_000
 END_CARD_KINDS = ("title card", "closing text", "credits", "logo")
 END_CARD_NEXT = 10_000
 BLACK_BEFORE_CARD = 3_000
+# On-screen text this long after the end cards start no longer holds the
+# goodbye back (late_on_screen). Over the earlier runs, text this late was
+# only a title or a credit repeated inside the credits, never story text.
+LATE_TEXT_MS = 90_000
 # How long a full tail is (screen.WINDOW_MS): a shorter one ended with the
 # video, so a card in its last frame is still up when the film ends.
 TAIL_WINDOW_MS = 150_000
@@ -1882,13 +1894,44 @@ def end_start(cards: tuple[EndCard, ...] | list[EndCard], floor: int, tail_end: 
     return None
 
 
-def goodbye_at(cues: list[srt.Cue], video_end: int | None = None, ends: Ends | None = None) -> Goodbye | None:
+def late_on_screen(cues: list[srt.Cue], on_screen: Collection[int], ends: Ends) -> set[int]:
+    """The numbers of the on-screen text cues (`on_screen`) that start more
+    than LATE_TEXT_MS after the film's end cards start (end_start, after
+    story_end), or an empty set when the frames show no end cards."""
+    story = story_end(cues, set(on_screen))
+    if story is None:
+        return set()
+    start = end_start(ends.cards, story, ends.tail_end)
+    if start is None:
+        return set()
+    return {c.n for c in cues if c.n in on_screen and c.start > start + LATE_TEXT_MS}
+
+
+def goodbye_at(
+    cues: list[srt.Cue],
+    video_end: int | None = None,
+    ends: Ends | None = None,
+    on_screen: Collection[int] = (),
+) -> Goodbye | None:
     """Where the closing credit goes, and how it was placed, or None when
     the video leaves no room for it (see CREDIT_START_AT and END_CARD_NEXT).
     `video_end` (ms), when known, keeps it inside the video; `ends` is what
-    the picture says about the film's end (read_ends)."""
+    the picture says about the film's end (read_ends); `on_screen` are the
+    cue numbers that are on-screen text, for late_on_screen."""
     ends = ends or Ends()
-    floor = goodbye_floor(cues)
+    late = late_on_screen(cues, on_screen, ends)
+    while True:
+        bye = _goodbye_after(goodbye_floor([c for c in cues if c.n not in late]), video_end, ends)
+        # Late text that would start before the goodbye is over, and its
+        # gap, holds it back after all: the two are never on screen together.
+        clash = {c.n for c in cues if bye is not None and c.n in late and c.start < bye.end + CREDIT_GAP}
+        if not clash:
+            return bye
+        late -= clash
+
+
+def _goodbye_after(floor: int, video_end: int | None, ends: Ends) -> Goodbye | None:
+    """goodbye_at's placement after `floor`, the last moment it waits for."""
     earliest = floor + CREDIT_GAP
     start = end_start(ends.cards, floor, ends.tail_end)
     black = None
@@ -1910,13 +1953,17 @@ def goodbye_at(cues: list[srt.Cue], video_end: int | None = None, ends: Ends | N
 
 
 def with_credit(
-    cues: list[srt.Cue], translator: str = "", video_end: int | None = None, ends: Ends | None = None
+    cues: list[srt.Cue],
+    translator: str = "",
+    video_end: int | None = None,
+    ends: Ends | None = None,
+    on_screen: Collection[int] = (),
 ) -> tuple[list[srt.Cue], int, list[int], str | None]:
     """The delivered cues with the credit added, renumbered from 1; how many
     cues were put before the film's own (0 or 1); the numbers of the credit
     cues, which are no translation; and how the closing credit was placed
     (Goodbye.how, GOODBYE_NO_ROOM when the video leaves no room, None with
-    no cues). `video_end` and `ends` are goodbye_at's."""
+    no cues). `video_end`, `ends` and `on_screen` are goodbye_at's."""
     if not cues:
         return cues, 0, [], None
 
@@ -1928,12 +1975,14 @@ def with_credit(
     at = CREDIT_START_AT
     if room >= at + CREDIT_MIN_MS:
         head = [cue(at, min(room, at + CREDIT_MS), credit_lines(CREDIT_HELLO, translator))]
-    bye = goodbye_at(cues, video_end, ends)
-    # The goodbye starts after every cue (goodbye_floor): it comes last.
+    bye = goodbye_at(cues, video_end, ends, on_screen)
+    # The goodbye starts after every cue but late on-screen text
+    # (late_on_screen), which keeps its place after it.
+    at = len(cues) if bye is None else next((i for i, c in enumerate(cues) if c.start > bye.start), len(cues))
     tail = [] if bye is None else [cue(bye.start, bye.end, credit_lines(CREDIT_BYE, translator))]
-    body = head + cues + tail
+    body = head + cues[:at] + tail + cues[at:]
     out = [srt.Cue(n=i, start=c.start, end=c.end, ts=c.ts, lines=c.lines) for i, c in enumerate(body, 1)]
-    credits = list(range(1, len(head) + 1)) + ([len(body)] if tail else [])
+    credits = list(range(1, len(head) + 1)) + ([len(head) + at + 1] if tail else [])
     return out, len(head), credits, GOODBYE_NO_ROOM if bye is None else bye.how
 
 
@@ -2193,8 +2242,11 @@ def deliver(
     goodbye = None
     if credit:
         cues = srt.parse_text(srt.decode(data)[0])
-        ends = read_ends(work, story_end(cues, on_screen_draft_cues(work))) if cues else None
-        shown, _, credits, goodbye = with_credit(cues, translator, video_end_ms(video) if video is not None else None, ends)
+        screen = on_screen_draft_cues(work) if cues else set()
+        ends = read_ends(work, story_end(cues, screen)) if cues else None
+        shown, _, credits, goodbye = with_credit(
+            cues, translator, video_end_ms(video) if video is not None else None, ends, screen
+        )
         data = srt.render(shown).replace("\n", "\r\n").encode("utf-8")
     if not data.startswith(UTF8_BOM):
         data = UTF8_BOM + data
