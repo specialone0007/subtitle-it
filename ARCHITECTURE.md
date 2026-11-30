@@ -710,7 +710,10 @@ film, and those need the viewer's ear too.
 | Encoding | UTF-8 with a BOM, a mark at the start of the file | TVs show ş, ğ and ı |
 | A file already there | Moved to the backups folder | The result says what it was: `earlier delivery`, `Turkish` or `not Turkish` |
 
-Unless your preferences turn it off, two lines are added.
+Unless your preferences turn it off, two lines are added. On-screen text
+that starts more than 90 seconds after the end cards start does not hold
+the goodbye back, and follows it. That text is the film's title shown again
+at the end of the credits, which once put the goodbye minutes into them.
 
 ![The start and the end of a film as a strip of frames. "İyi seyirler." sits in the silence before the first line. After the last translated line the picture cuts to black, and "Görüşmek üzere." starts on that black, just before the end cards, and lasts 4 seconds. With no black stretch it starts on the first end card, and with no end cards 3 seconds after the last line](docs/assets/act4-credit-lines.svg)
 
@@ -796,4 +799,4 @@ Three things were tried and turned down:
 | Work folder | The folder a run keeps for one film, outside your film folders. [Where files go](README.md#where-files-go) says where it is |
 | Language pack | The Turkish rules that every translator and reviewer reads, `skills/translate/pack-tr.md` |
 | Hard fail, warning | A hard fail is a cue a script can show is broken. A warning is a cue a reviewer should look at. [The checks](#steps-89-the-checks) lists both |
-| Goodbye | The closing line, "Görüşmek üzere.", added after the last translated line. [Step 12](#step-12-deliver) says where it is placed |
+| Goodbye | The closing line, "Görüşmek üzere.", added after the last translated line, save on-screen text well into the credits. [Step 12](#step-12-deliver) says where it is placed |

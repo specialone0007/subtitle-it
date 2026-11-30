@@ -136,6 +136,56 @@ def test_an_after_credits_scene_comes_before_the_goodbye():
     assert _bye(cues, Ends(((64_000, 69_000),), CREDITS)) == (205_000, 209_000, AFTER)
 
 
+# The credits start at 70 s; on-screen text from 160 s on is late.
+LATE = 70_000 + assemble.LATE_TEXT_MS
+
+
+def test_a_title_shown_again_late_in_the_credits_follows_the_goodbye():
+    # The film's title, cue 3, comes back at the end of the credits: the
+    # goodbye stays on the cut to black, and the title keeps its place
+    # after it.
+    cues = _cues(*STORY, (LATE + 1, LATE + 4_000))
+    ends = Ends(((64_000, 69_000),), CREDITS)
+    shown, shift, credits, how = assemble.with_credit(cues, "specialone0007", None, ends, {3})
+    assert how == ON_BLACK and shift == 1 and credits == [1, 4]
+    assert [c.lines for c in shown[2:]] == [["Satır 2."], BYE, ["Satır 3."]]
+    assert (shown[3].start, shown[3].end) == (64_000, 68_000)
+    assert [c.n for c in shown] == [1, 2, 3, 4, 5]
+    # Without knowing it is on-screen text, the goodbye still waits for it.
+    assert _bye(cues, ends) == (LATE + 7_000, LATE + 11_000, AFTER)
+
+
+def test_on_screen_text_up_to_the_limit_still_comes_before_the_goodbye():
+    # Starting exactly 90 s into the credits is not late yet.
+    cues = _cues(*STORY, (LATE, LATE + 3_000))
+    assert _bye(cues, Ends(((64_000, 69_000),), CREDITS)) == (LATE + 6_000, LATE + 10_000, AFTER)
+    shown, _, credits, how = assemble.with_credit(cues, "specialone0007", None, Ends(((64_000, 69_000),), CREDITS), {3})
+    assert how == AFTER and credits[-1] == len(shown)
+    # An end title on the black, early in the end, comes first as before.
+    cues = _cues(*STORY, (64_000, 67_000))
+    shown, _, credits, how = assemble.with_credit(cues, "specialone0007", None, Ends(((63_000, 75_000),), CREDITS), {3})
+    assert (shown[credits[-1] - 1].start, how, credits[-1]) == (67_500, ON_BLACK, len(shown))
+
+
+def test_late_text_needs_end_cards_and_only_on_screen_text_is_late():
+    # With no end cards the frames give no clock: the text holds it back.
+    cues = _cues(*STORY, (LATE + 1, LATE + 4_000))
+    assert assemble.late_on_screen(cues, {3}, Ends(((64_000, 69_000),))) == set()
+    assert assemble.late_on_screen(cues, {3}, Ends((), CREDITS)) == {3}
+    # A spoken line or a kept song after the credits is never late.
+    assert assemble.late_on_screen(cues, set(), Ends((), CREDITS)) == set()
+    shown, _, credits, how = assemble.with_credit(cues, "specialone0007", None, Ends((), CREDITS))
+    assert how == AFTER and credits[-1] == len(shown)
+    # Only on-screen text: no story, nothing is late.
+    assert assemble.late_on_screen(cues, {1, 2, 3}, Ends((), CREDITS)) == set()
+
+
+def test_the_delivered_map_skips_a_goodbye_before_late_text():
+    cue_map = {"cues": {"1": {"cue": 4}, "2": {"cue": 9}, "3": {"cue": 12}}}
+    moved = assemble.credit_map(cue_map, [1, 4])
+    assert moved["cues"] == {"2": {"cue": 4}, "3": {"cue": 9}, "5": {"cue": 12}} and moved["credits"] == [1, 4]
+
+
 def test_a_cue_timed_backwards_stays_before_the_goodbye():
     # Cue 3 is timed 65 s to 63 s, a typo in the timing file.
     cues = _cues(*STORY, (65_000, 63_000))
@@ -250,6 +300,24 @@ def test_read_ends_with_only_cards_or_only_black(tmp_path: Path):
     # Both: the cut to black.
     _readings(w, (68_000, 69_500, "DIRECTED BY X", "credits"), (71_000, 72_500, "WRITTEN BY Y", "credits"))
     assert _bye(_cues(*STORY), assemble.read_ends(w, 62_500)) == (64_000, 68_000, ON_BLACK)
+
+
+def test_deliver_puts_a_late_title_after_the_goodbye(tmp_path: Path):
+    # The draft's third cue is on-screen text 90 s and more into the credits.
+    rows = [{"n": 1}, {"n": 2}, {"n": 3, "on_screen": {"fr": ["FIN"], "es": ["FIN"]}}]
+    w = _work(tmp_path, rows=rows, black=[[64_000, 69_000]])
+    (w / "draft.tr.srt").write_text(srt.render(_cues(*STORY, (LATE + 1, LATE + 4_000))), encoding="utf-8")
+    _readings(w, (70_000, 71_500, "DIRECTED BY MIRA OSK", "credits"), (73_000, 74_500, "WRITTEN BY Y", "credits"))
+    (w / "out").mkdir()
+    (w / assemble.MAP_FILE).write_text(
+        json.dumps({"cues": {str(k): {"cue": k} for k in (1, 2, 3)}, "sound_only": []}), encoding="utf-8"
+    )
+    (w / "checks.json").write_text(json.dumps({"draft": "draft.tr.srt", "hard_fail_count": 0, "warning_count": 0}))
+    info = assemble.deliver(w, tmp_path / "Film.srt", tmp_path / "backups", force=False, translator="specialone0007")
+    assert info["goodbye"] == ON_BLACK and info["credit_cues"] == [1, 4]
+    shown, _ = srt.parse(tmp_path / "Film.srt")
+    assert shown[3].lines == BYE and shown[3].start == 64_000 and shown[4].start == LATE + 1
+    assert [x["delivered"] for x in assemble.where(w, [2, 3])] == [[3], [5]]
 
 
 def _ffmpeg(monkeypatch, stderr: str = "", code: int = 0) -> list[list[str]]:
