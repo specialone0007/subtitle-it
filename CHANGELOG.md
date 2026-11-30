@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.16.0 (2026-11-30)
+
+Lines that flash by too fast to read are now handled on purpose. When a
+run polishes a human subtitle, the cues that subtitle says as one line
+stay one line, instead of being split up and translated again as several
+short, fast lines. In every run, a line that reads above 25 characters a
+second is the one place where the review may leave something out, and the
+report says what it left out. On one 2026 film, a polish run delivered 112
+lines above 25 characters a second before and 1 now.
+
+Lines now sit on the film's own sound. Line timing finds each line's
+words in the soundtrack and starts the line just before them, or right
+after the line before it when that one is still being said: on one 2026
+film, late lines went from 347 to 11. A short sentence
+that the source cuts into two quick cues is shown whole, and a word few
+viewers would know is swapped for a plain one, in a human subtitle's own
+lines too.
+
+- New `align.py read` lays each line's words on the film's dialogue
+  channel with a speech model (forced alignment) and writes
+  `aligned.json`. A film in English is read by two models trained apart,
+  any other language by one. It took 264 s for that film on a laptop GPU,
+  and the first run downloads the models, about 1.2 GB each.
+- `retime.py plan --aligned` trusts a line both models put within 100 ms
+  of each other, or one model that Whisper backs (`sound.lines`). Such a
+  line starts 80 ms before its first sound when it was late or more than
+  250 ms early, or right after the line before it while that one is still
+  being said. The line before ends sooner to make room, and the line stays
+  until 200 ms after its last sound. Every other line goes the older way,
+  by the transcript and the other tracks.
+- On that film 1,778 of 2,047 spoken lines were placed by the soundtrack
+  and 1,393 cues got new times. Lines that start from 250 ms before their
+  sound to 50 ms after it went from 41% to 98%, lines more than 250 ms
+  early from 446 to 1, and lines cut short from 76 to 31.
+- `retime.py check` measures the delivered file against the soundtrack
+  when the plan read it (`measured_against`), and gives `on_time`, `late`
+  and `early` apart.
+- `prepare.py build` joins a short sentence cut into two cues, in every
+  run and before translation (`sentences_joined`, `whole_sentence` in
+  `cues.json`). The second cue starts within 150 ms of the first, the
+  first stops mid sentence, the second ends it in lower case, and the
+  whole is at most 60 characters and 7 seconds. On 51 films the rule
+  found from 0 to 26 such pairs a film. `polish.py seed` writes the human
+  file's two halves as one sentence.
+- The listener has a new kind, `rare`: a word many viewers would not
+  know, in formal speech too. In a polish run `listengate` keeps a `rare`
+  edit on a human line when it swaps at most 3 words in a row for at
+  most 4 and changes nothing else (`human_cues_with_a_word_swapped`).
+
+- `polish.py seed` keeps a human line that covers several cues together:
+  an empty cue joins the neighbour whose human line covers at least 30% of
+  its time (`CARRY_SHARE`), up to three cues, never a song or on-screen
+  cue. The earliest cue holds the line, so it never starts later than the
+  timing file has it; the others are carried (`carried` in
+  `polish_placement.json`). On that film the cues with no Turkish after
+  the seed went from 336 to 37.
+- `assemble.load_film` gives every check and listing one cue per group.
+  Text written for a carried cue is a `carried cue` warning and is left
+  out. A holder keeps the human file's dashes and italics, or takes one
+  line a speaker where the source has more dash lines.
+- `layout.CEILING_CPS` is 25. A `reading speed` warning above it starts
+  "above the ceiling"; `check` lists those lines in `above_25`, counts
+  `above_30`, and lists `carried_cues` and `short_cuts`. Review parts show
+  how many characters each cue `fits`, and the polish fixer's flags a
+  `fits:` line.
+- The reviewer's "Too fast?" question brings a line above the ceiling
+  down by wording first, then by cutting the lesser of two people talking
+  over each other to a word or two, then by dropping detail. It reports
+  each cut on a `#short:` reason line. A `#short:` on a line the review
+  was not shown above the ceiling is a `cut below the ceiling` warning.
+  Translators, the polish fixer and the listener never cut.
+- A listener's budget stops at what fits at the ceiling, so it cannot put
+  back what the review cut.
+- On that polish run: lines above 30 characters a second went from 44 to
+  1, four cuts were reported, and no line in the film's most crowded
+  scene reads above 24. Of the lines whose start could be measured
+  against the speech, those more than 0.6 s late went from 9 to 6 and
+  those as early from 8 to 6; lines cut short went from 9 to 2.
+- On two parts of a full run of another film, the 58 lines above 25
+  characters a second came down to 0 with four reported cuts, and a blind
+  judge chose the new line for 52 of 57.
+
 ## 0.15.3 (2026-11-30)
 
 "Görüşmek üzere." no longer turns up minutes into the end credits. When

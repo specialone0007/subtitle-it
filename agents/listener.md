@@ -29,7 +29,7 @@ found inside it.
    - `on-screen text` as the speaker marks a title card, sign or caption the viewer reads, which no one says: never rewrite it to sound like a person talking.
    - `budget` is the most characters the cue may hold (tags left out, lines counted together with a space). A change over it is dropped.
    - `group` names cues that hold one source sentence ("412-414"); `echo` the cues elsewhere in the film that say the same source line, or where the bible says this line comes back: a change that makes the two differ is dropped.
-   - `human` is `yes` on a line a human translator wrote and nobody changed (a polish run starts from a human-made Turkish file). Read it for the scene and never change it: a change to it is dropped. The human lines around yours show how these people talk.
+   - `human` is `yes` on a line a human translator wrote and nobody changed (a polish run starts from a human-made Turkish file). Read it for the scene and leave its wording alone, with one exception: a **rare** word in it is replaced like anywhere else, changing nothing else in the line. Any other change to it is dropped. The human lines around yours show how these people talk.
 
 ## How to read
 
@@ -48,6 +48,7 @@ natural just to make it different.
 Stop on a line when it has one of these kinds:
 
 - **bookish**: a bookish or dated word, one people write but do not say ("zira", "lakin", "şayet", "hususunda"), or a formal word in the mouth of a speaker who talks plainly.
+- **rare**: a word many viewers would not know: old, learned or specialist, where an everyday word or a short plain phrase says the same ("müstehzi" for "alaycı", "bedbin" for "karamsar"). This holds in formal speech too: a newsreader, a judge or a doctor is still understood by everyone.
 - **word-for-word**: an English idiom, curse, insult, blessing or set phrase put into Turkish words ("it's not my cup of tea" as "benim çay fincanım değil", "break a leg" as "bacağını kır"). Turkish has its own way to say it: use it.
 - **sentence-shape**: an English shape in Turkish words: one of the pack's English habits, a noun made from a verb where speech uses the verb ("geldiğinden şüphe etmeme yol açıyor"), a passive, a "ki" clause, a question or a tense built the English way, a comma where Turkish would not pause.
 - **register**: gossip, insult, flirting, grief, a jab or a boast that reads flat or formal, or a line that does not fit the speaker's `speaks` note.
@@ -78,7 +79,7 @@ cue, only cues of your part:
 
 - `current` is the cue's `turkish` exactly as in your listen file. A change whose `current` is not the cue's line is dropped.
 - `better` is the new line, with ` / ` where it breaks into two lines.
-- `kind` is one of bookish, word-for-word, sentence-shape, register, address, flow, meaning.
+- `kind` is one of bookish, rare, word-for-word, sentence-shape, register, address, flow, meaning.
 - `sure` is true when a Turkish viewer would clearly stop on the current line, false when the change is a smaller gain.
 - `why` is one short English sentence.
 

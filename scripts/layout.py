@@ -38,6 +38,10 @@ import turkish  # noqa: E402
 MAX_LINE = 42
 MAX_LINES = 2
 MAX_CPS = 17.0
+# The ceiling: above this a line cannot be read in the time it is shown.
+# The human-made Turkish tracks of past runs stay at or under it on 98 of
+# 100 lines. MAX_CPS stays the target.
+CEILING_CPS = 25.0
 MIN_PART_MS = 1000
 # The gap between the two parts of a split cue is the file's usual gap
 # between cues, never more than this.

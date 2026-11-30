@@ -63,7 +63,8 @@ its result to a file, and the skill reads that file.
 | `opensubtitles.py` | OpenSubtitles login, search and download |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
 | `transcribe.py` | Check the timing file against the speech; save the film's words; write subtitles from audio as the last resort |
-| `retime.py` | Give each line its own time from the speech and the other tracks; measure the delivered file |
+| `align.py` | Find where in the soundtrack each line's own words are said |
+| `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
 | `screen.py` | Read the picture with ffmpeg: frames for on-screen text, the cut to black |
 | `prepare.py` | Build the work folder and the chunks |
@@ -223,6 +224,16 @@ spoken lines makes the run a polish run.
 descriptions and speaker names come out of the text first, and each name
 is kept as the cue's speaker hint.
 
+**One sentence, one cue.** Some timing files cut a short sentence into
+two cues, the second right after the first. The first half alone is gone
+before it is read, so `build` shows the pair as one cue, before anything
+is translated.
+
+`prepare.one_sentence` holds the rule. The first cue must stop mid
+sentence and the second must end it, in lower case, with one speaker and
+no song. Together they are at most 60 characters and stay at most 7
+seconds.
+
 **The timing file against the speech.** A subtitle built into the video
 can still sit a fraction of a second off the speech. For a video, step 2
 checks this before anything cites a cue number.
@@ -255,7 +266,21 @@ allows it, after the check above found the file in sync or moved it. The
 timing file must be in the language the film is spoken in, and must not
 come from the audio.
 
-`retime.py plan` asks two witnesses that do not depend on each other.
+**The soundtrack first.** `align.py read` takes each line's words from
+the timing file and asks a speech model where in the film's dialogue
+channel they are said. The words are known, so the model only has to
+place them, which is steadier than Whisper's own word times. A film in
+English is read by two models that were trained apart, and any other
+language by one.
+
+A line is *heard* when the two models put its start within 100 ms of
+each other, or when one model and Whisper agree. A heard line starts
+just before its first sound when the line before it leaves room, and
+right after that line when it does not. The line before it ends sooner
+to make room, and the heard line stays until its last sound.
+
+**Every other line.** `retime.py plan` asks two witnesses that do not
+depend on each other.
 
 | Witness | What it gives |
 | --- | --- |
@@ -276,15 +301,26 @@ gives up when a neighbour would lose its room. A line that ended on its
 last word is held a little longer, and never runs into the next one.
 
 **The check at the end.** After the file is delivered, `retime.py check`
-measures it against the same saved words. The report's "Line timing"
-section gives the result, and "Check after watching" lists each line
-still well off its speech, by its time.
+measures it against the heard lines, and counts late and early lines
+apart. Without a soundtrack reading it measures against the saved words.
+The report's "Line timing" section gives the result, and "Check after
+watching" lists each line still off its speech, by its time.
 
 **Without line timing,** `build` still counts the lines that start the
 moment the one before ends. The report warns when that share is high.
 
 Why it is built this way:
 
+- A late line is the worst kind: the viewer hears the words before they
+  can read them. So a heard line may start a little early, and late
+  only while the line before it is still being said.
+- One speech model alone is sometimes wrong and sure of itself. Two that
+  were trained apart rarely make the same mistake, so a line counts as
+  heard only when they agree, or when Whisper backs one of them.
+- On one 2026 film the soundtrack reading took under 5 minutes on a
+  laptop GPU and placed 1,778 of 2,047 spoken lines. Lines that start on
+  time went from 41% to 98% of those, late lines from 347 to 11 and
+  early lines from 446 to 1.
 - A subtitler may show a line early on purpose, on a picture cut. So a
   start that other languages share is never overruled, unless the line
   and its words do not meet at all.
@@ -296,9 +332,10 @@ Why it is built this way:
 - The film is transcribed once, beside the other steps, and a later run
   on the same video reads the saved words. On one 2026 film that took
   about 4 minutes on a laptop GPU.
-- Fast exchanges stay as the timing file has them: lines that overlap, or
-  a run of late lines with no room between them. Moving one would take
-  another off its speech.
+- Where the soundtrack gives no sure reading, fast exchanges stay as
+  the timing file has them: lines that overlap, or a run of late lines
+  with no room between them. Moving one would take another off its
+  speech.
 
 #### Step 2: On-screen text
 
@@ -506,6 +543,20 @@ version wins. The human file is the evidence for *sen* and *siz*: a
 seeded line keeps its form unless the English line itself shows the
 other one.
 
+A sentence the build shows as one cue takes the human file's two
+halves, written as one sentence.
+
+**Cues the human file says as one line.** A human subtitler often says
+two short cues in one line. `seed` keeps such a group as one cue for the
+whole run: the earliest cue holds the line, and the others are carried
+with no text of their own.
+
+A cue joins the cue next to it when that cue's human line covers at
+least 30% of its time. The group is shown from the holder's own start to
+the end of its last cue, so the line never starts late. Every check and
+every agent's listing reads a group as one cue, and on-screen text and
+songs are never in one.
+
 #### Steps 8–9: Assemble and check
 
 `assemble.py check` joins the chunks and checks every cue.
@@ -570,9 +621,10 @@ Two examples of each kind, with invented cues:
 | `on-screen text` | On-screen text the build added as a cue has no cue that is delivered |
 | `file format` | An output file is malformed, so its cues cannot be read |
 
-Two warnings sit beside these: `left-out cue` and `sound-only cue`. Each
-means the Turkish has text for a cue the build left out, or for one that
-holds only sounds. That text is rejected and never delivered.
+Three warnings sit beside these: `left-out cue`, `sound-only cue` and,
+in a polish run, `carried cue`. Each means the Turkish has text for a
+cue the build left out, for one that holds only sounds, or for one its
+neighbour carries. That text is rejected and never delivered.
 
 **Warnings about reading**
 
@@ -582,6 +634,8 @@ A fast line is a warning, never a hard fail.
 | --- | --- |
 | Reading speed | A cue reads above 17 characters a second, even when the source is as fast |
 | `only the Turkish is fast` | The same, and the source reads at 17 or less |
+| `above the ceiling` | A cue reads above 25 characters a second, which no viewer can follow |
+| `cut below the ceiling` | A reviewer cut content from a line that was not above the ceiling |
 | `ve opening` | A line opens with "Ve" |
 | `stray italics` | The Turkish keeps italics on a single word beside plain ones |
 | `infinitive command` | A one-line cue is a bare infinitive, such as "Durmak." |
@@ -636,7 +690,8 @@ The reviewers compare every Turkish line with its source.
 
 One reviewer per part, all at the same time. A reviewer reads its part
 file, the language pack, the bible and, in a polish run, your
-preferences, and nothing else.
+preferences, and nothing else. Each row of the part file shows how many
+characters its cue `fits` at the ceiling.
 
 What a reviewer asks of each line:
 
@@ -647,11 +702,11 @@ What a reviewer asks of each line:
 5. Are the names and terms the bible's?
 6. Would a Turkish speaker say it this way?
 7. Where only the Turkish is too fast, can it be shorter without losing
-   anything?
+   anything? Above the ceiling, what can go?
 
 A line that passes stays word for word.
 
-**Two rules for hard calls**
+**Three rules for hard calls**
 
 - **The scene decides sen and siz.** The bible is the default. A reviewer
   never turns a natural *sen* into *siz* only to match the bible, and
@@ -659,6 +714,12 @@ A line that passes stays word for word.
 - **Meaning comes before reading speed.** A fast line is shortened only by
   rephrasing or dropping filler. Never by dropping a clause, a question, a
   name or a second sentence.
+- **The ceiling is the one exception.** A line above the ceiling cannot be
+  read at all, so its reviewer brings it down: by wording first, then by
+  cutting the second of two voices that talk over each other to a word or
+  two, then by dropping detail the scene does not need. The point of the
+  line never goes. The reviewer says what it left out on a `#short:` line,
+  and the report lists each cut under "Shortened on purpose".
 
 In a polish run the reviewers keep the human translator's wording where
 it is right. A word the bible prefers is not by itself a reason to
@@ -678,8 +739,12 @@ How a listener reads:
    said.
 4. A line that reads like a translation gets a rewrite. Each rewrite is
    one JSON line in `W/listen/found_NN.jsonl`, with the line it replaces,
-   a kind (bookish, word-for-word, sentence-shape, register, address,
-   flow, meaning), whether it is sure, and a reason.
+   a kind (bookish, rare, word-for-word, sentence-shape, register,
+   address, flow, meaning), whether it is sure, and a reason.
+
+A *rare* word is one many viewers would not know: old, learned or
+specialist. It is a defect in formal speech too, and the listener writes
+the plain word in its place.
 
 An earlier listener read the Turkish alone and opened the source only
 for lines it had marked. On one 2026 film it made half as many good
@@ -691,6 +756,10 @@ turns the change files into fix files, with the kinds and reasons in
 line now. It runs the checks on the text before and after the edits, and
 drops an edit that adds a problem.
 
+Each cue has a budget of characters, and an edit over it is dropped. The
+budget never goes above what fits at the ceiling, so a listener cannot
+put back what a reviewer cut.
+
 **The second opinion.** One reviewer reads each kept edit beside the
 line before it and the listener's reason: does it still say everything,
 and is it Turkish that reads at least as well? It keeps the edit, or writes the old line back. It never
@@ -699,6 +768,10 @@ writes a third version, which no check would see.
 **In a polish run** the listeners work only on the lines the run wrote.
 The reviewers of a polish run can change many lines, 616 of 1,351 on one
 film, and those need the viewer's ear too.
+
+A human line takes one kind of edit: a rare word swapped for a plain
+one. The gate keeps it only when a few words in a row change and every
+other word of the line stays (`assemble._swaps_a_word`).
 
 #### Step 12: Deliver
 
@@ -763,8 +836,10 @@ this way. The steps are in the four acts above.
    something is missing or wrong, never to match the plugin's own taste.
    See [steps 6–7](#steps-67-translate).
 8. **Meaning before reading speed.** A line is never made faster to read
-   by cutting meaning. Where a shorter natural wording is not enough,
-   the cue stays on screen longer. See [steps 8–9](#steps-89-assemble-and-check).
+   by cutting meaning: where a shorter natural wording is not enough,
+   the cue stays on screen longer. Only a line too fast to read at all
+   may lose detail, and the report says what. See
+   [steps 8–9](#steps-89-assemble-and-check) and [step 10](#step-10-review).
 9. **An honest report, kept out of the chat.** What the run could not
    settle goes into the report with timestamps. It is not printed in the
    chat, because you have not seen the film yet. See
@@ -796,6 +871,8 @@ Three things were tried and turned down:
 | Chunk | The stretch of the film that one translator gets, about 250 cues |
 | Timing file | The one subtitle file that gives every cue its time. [Step 2: Source subtitles](#step-2-source-subtitles) says how it is picked |
 | Polish run | A run that starts from a human-made Turkish subtitle and changes only what is missing or wrong |
+| Carried cue | In a polish run, a cue whose words the human file says in the line of the cue next to it. [Steps 6–7](#steps-67-translate) says how the two stay together |
+| Ceiling | The reading speed above which no viewer can follow a line. [The checks](#steps-89-the-checks) gives the number |
 | Work folder | The folder a run keeps for one film, outside your film folders. [Where files go](README.md#where-files-go) says where it is |
 | Language pack | The Turkish rules that every translator and reviewer reads, `skills/translate/pack-tr.md` |
 | Hard fail, warning | A hard fail is a cue a script can show is broken. A warning is a cue a reviewer should look at. [The checks](#steps-89-the-checks) lists both |

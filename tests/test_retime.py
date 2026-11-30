@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 
@@ -5,7 +6,7 @@ import pytest
 
 import retime
 import srt
-from retime import ALONE, BOTH, CARRIED, Reading
+from retime import ALONE, BOTH, CARRIED, HEARD, Reading
 from transcribe import Word
 
 # Each word of the invented speech below takes 200 ms, with 50 ms to the next.
@@ -379,3 +380,209 @@ def test_check_measures_the_delivered_file_by_its_own_numbers(tmp_path: Path):
     got = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
     assert got["measured"] == "delivered file" and got["lines_measured"] == 40 and got["off"] == []
     assert got["cut_short"] == [{"n": 22, "at": srt.fmt_ms(said[19].start), "ms": -500}]
+
+
+# --- lines heard in the soundtrack (align.py) ---
+
+
+def _sound(cues, at=None, second=20, score=0.9):
+    """What two speech models found: each line said from its cue's start,
+    or from `at[n]`, for 1700 ms, the second model `second` ms later."""
+    out = {}
+    for c in cues:
+        t = (at or {}).get(c.n, c.start)
+        out[c.n] = [(t, t + 1700, score), (t + second, t + 1700, score)]
+    return out
+
+
+def test_a_line_shown_after_it_is_said_goes_to_just_before_its_speech():
+    said = _film()
+    cues = _moved(said, 10, 400)
+    plan = retime.plan(cues, _speech(said), [], _sound(said))
+    assert _changed(plan) == {10: (said[9].start - retime.LEAD_MS, cues[9].end, HEARD)}
+    assert plan["moved"] == {HEARD: 1, BOTH: 0, ALONE: 0, CARRIED: 0}
+    assert plan["sound"] == {"lines": 40, "models_agree": 40, "one_model_and_whisper": 0, "whisper_ahead_ms": 0}
+    assert plan["heard"][9] == {
+        "n": 10,
+        "words": "line number 10 goes to room 10",
+        "start": said[9].start,
+        "end": said[9].start + 1700,
+    }
+
+
+def test_a_line_a_little_early_stays_and_one_far_too_early_moves_later():
+    said = _film()
+    cues = _moved(_moved(said, 10, -retime.EARLY_OK_MS), 20, -500)
+    plan = retime.plan(cues, _speech(said), [], _sound(said))
+    # Both were moved whole, so both would now leave before their last word.
+    hold = 1700 + retime.HEARD_END_HOLD_MS
+    assert _changed(plan) == {
+        10: (cues[9].start, said[9].start + hold, "held to its last word"),
+        20: (said[19].start - retime.LEAD_MS, said[19].start + hold, HEARD),
+    }
+
+
+def test_one_model_alone_is_not_believed_unless_whisper_hears_the_line_there_too():
+    said = _film()
+    cues = _moved(said, 10, 400)
+    sound = _sound(said)
+    # The second model puts line 10 somewhere else; line 20 it never found,
+    # and Whisper never heard line 20 either.
+    sound[10] = [sound[10][0], (said[9].start + 2000, said[9].start + 3700, 0.9)]
+    sound[20] = sound[20][:1]
+    heard, counts = retime.hear(cues, sound, retime.read_speech(cues, retime.flatten(_speech([c for c in said if c.n != 20]))))
+    assert 10 in heard and 20 not in heard and counts["one_model_and_whisper"] == 1 and counts["lines"] == 39
+
+
+def test_two_unsure_models_are_not_believed():
+    said = _film()
+    sound = _sound(said)
+    sound[10] = [(t, e, 0.1) for t, e, _ in sound[10]]
+    heard, _ = retime.hear(said, sound, {})
+    assert 10 not in heard and len(heard) == 39
+
+
+def test_a_reading_far_from_the_line_needs_whisper_even_when_two_models_agree():
+    said = _film()
+    cues = _moved(said, 10, 900)
+    speech = retime.read_speech(cues, retime.flatten(_speech(said)))
+    assert 10 in retime.hear(cues, _sound(said), speech)[0]
+    assert 10 not in retime.hear(cues, _sound(said), {n: r for n, r in speech.items() if n != 10})[0]
+
+
+def test_the_line_before_ends_sooner_to_make_room_but_never_while_it_is_said():
+    a, b = _cue(1, 10_000, 12_000, "One."), _cue(2, 12_000, 14_000, "Two.")
+    # Line 2 is said from 11.5 s. Line 1, not heard, gives up 300 ms.
+    assert retime.place([a, b], {2: (11_500, 12_500)}) == {1: (10_000, 11_700), 2: (11_740, 14_000)}
+    # Line 1 heard, and over by 11.2 s: line 2 gets its place in full.
+    assert retime.place([a, b], {1: (10_000, 11_200), 2: (11_500, 12_500)}) == {1: (10_000, 11_380), 2: (11_420, 14_000)}
+    # Line 1 still said until 11.8 s: line 2 comes right after it.
+    assert retime.place([a, b], {1: (10_000, 11_800), 2: (11_500, 12_500)}) == {1: (10_000, 11_800), 2: (11_840, 14_000)}
+
+
+def test_a_heard_line_stays_until_its_last_sound_and_never_into_the_next_line():
+    a, b = _cue(1, 10_000, 11_000, "One."), _cue(2, 13_000, 14_000, "Two.")
+    hold = retime.HEARD_END_HOLD_MS
+    assert retime.place([a, b], {1: (10_000, 12_000)})[1] == (10_000, 12_000 + hold)
+    assert retime.place([a, b], {1: (10_000, 13_500)})[1] == (10_000, 13_000 - retime.ROOM_MS)
+    # Too small a gain is no change.
+    assert retime.place([a, b], {1: (10_000, 10_850)})[1] == (10_000, 11_000)
+
+
+def test_a_move_later_leaves_the_line_long_enough_to_read():
+    a = _cue(1, 10_000, 11_000, "One.")
+    assert retime.place([a], {1: (10_900, 11_000)}) == {1: (10_300, 11_200)}
+
+
+def test_a_short_moved_line_never_runs_into_the_line_right_after_it():
+    a, b = _cue(1, 10_000, 10_400, "One."), _cue(2, 10_400, 12_000, "Two.")
+    # Heard 50 ms before it is shown: it starts sooner, and ends where it did.
+    assert retime.place([a, b], {1: (9_950, 10_300)}) == {1: (9_870, 10_400), 2: (10_400, 12_000)}
+    # Heard far after it is shown: there is no later start that leaves it readable.
+    assert retime.place([a, b], {1: (10_350, 10_400)}) == {1: (10_000, 10_400), 2: (10_400, 12_000)}
+    # With room after it, the same line is shown long enough to read.
+    c = _cue(2, 11_000, 12_000, "Two.")
+    assert retime.place([a, c], {1: (9_950, 10_300)})[1] == (9_870, 9_870 + retime.HEARD_MIN_SHOWN_MS)
+    assert retime.place([a, c], {1: (10_350, 10_400)})[1] == (10_000, 10_000 + retime.HEARD_MIN_SHOWN_MS)
+
+
+def test_lines_not_heard_still_go_the_older_way_around_the_heard_ones():
+    said = _film()
+    cues = _moved(said, 10, -900)
+    sound = {n: rs for n, rs in _sound(said).items() if n != 10}
+    plan = retime.plan(cues, _speech(said), _tracks([c.start for c in said]), sound)
+    # It gets the same lead the heard lines get.
+    assert _changed(plan) == {10: (said[9].start - retime.LEAD_MS, said[9].start + 1950, BOTH)}
+    assert plan["habit_ms"] == -retime.LEAD_MS and plan["sound"]["lines"] == 39
+
+
+def test_without_readings_of_the_soundtrack_the_plan_is_the_older_one():
+    said = _film()
+    cues = _moved(said, 10, -900)
+    plan = retime.plan(cues, _speech(said), _tracks([c.start for c in said]))
+    assert plan["sound"] is None and plan["heard"] == [] and HEARD not in plan["moved"]
+    assert _changed(plan) == {10: (said[9].start, said[9].start + 1950, BOTH)}
+
+
+def _write_aligned(path: Path, timing: Path, sound) -> Path:
+    key = hashlib.sha1(timing.read_bytes()).hexdigest()
+    path.write_text(json.dumps({"timing_sha1": key, "lines": {str(n): rs for n, rs in sound.items()}}), encoding="utf-8")
+    return path
+
+
+def test_plan_takes_the_readings_made_for_this_timing_file_only(tmp_path: Path):
+    said = _film()
+    srt.write(tmp_path / "t.srt", _moved(said, 10, 400))
+    words = _write_words(tmp_path / "words.json", _speech(said))
+    aligned = _write_aligned(tmp_path / "aligned.json", tmp_path / "t.srt", _sound(said))
+    args = ["plan", "--work", str(tmp_path / "w"), "--timing", str(tmp_path / "t.srt"), "--words", str(words)]
+    retime.main(["--result", str(tmp_path / "out.json"), *args, "--aligned", str(aligned)])
+    out = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert out["changed"] == 1 and out["moved"][HEARD] == 1 and "heard" not in out and out["sound"]["lines"] == 40
+    assert len(json.loads((tmp_path / "w" / "retime.json").read_text(encoding="utf-8"))["heard"]) == 40
+    srt.write(tmp_path / "t.srt", _moved(said, 10, 500))
+    with pytest.raises(SystemExit, match="another timing file"):
+        retime.main([*args, "--aligned", str(aligned)])
+
+
+def test_check_counts_late_and_early_lines_apart_against_the_soundtrack(tmp_path: Path):
+    said = _film()
+    w = tmp_path / "w"
+    w.mkdir()
+    # The work folder holds one on-screen cue more than the timing file
+    # the plan saw, and numbers its cues again.
+    shown = _moved(_moved(_moved(said, 10, 400), 20, -400), 30, 100)
+    work = [_cue(1, 1_000, 3_000, "RIVERSIDE STATION")] + [_cue(c.n + 1, c.start, c.end, c.text) for c in shown]
+    srt.write(w / "timing.srt", work)
+    heard = [{"n": c.n, "words": c.plain.lower().replace(".", ""), "start": c.start, "end": c.start + 1700} for c in said]
+    (w / "retime.json").write_text(json.dumps({"cues": [], "heard": heard}), encoding="utf-8")
+    out = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
+    assert out["measured_against"] == "soundtrack" and out["lines_measured"] == 40
+    assert (out["late"], out["early"], out["on_time"]) == (1, 1, 0.925)
+    assert out["off"] == [{"n": 11, "at": srt.fmt_ms(said[9].start + 400), "ms": 400}] and out["cut_short"] == []
+    assert out["verdict"] == "1 of 40 lines heard in the soundtrack start more than 150 ms after their speech; 0 are cut short"
+
+
+def test_check_falls_back_to_the_transcript_when_the_plan_heard_nothing(tmp_path: Path):
+    said = _film()
+    w = tmp_path / "w"
+    w.mkdir()
+    srt.write(w / "timing.srt", said)
+    (w / "retime.json").write_text(json.dumps({"cues": [], "heard": []}), encoding="utf-8")
+    out = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
+    assert out["measured_against"] == "transcript" and out["within_ms"] == {"300": 1.0}
+
+
+def test_a_sentence_the_build_joined_is_measured_as_its_two_lines():
+    said = _film()
+    heard = [{"n": c.n, "words": c.plain.lower().replace(".", ""), "start": c.start, "end": c.start + 1700} for c in said]
+    # The work folder shows lines 10 and 11 as one cue, and numbers again.
+    both = _cue(10, said[9].start, said[10].end, f"{said[9].text} {said[10].text}")
+    work = said[:9] + [both] + [_cue(c.n - 1, c.start, c.end, c.text) for c in said[11:]]
+    got = retime.heard_in(work, heard)
+    assert len(got) == 39 and got[10] == (said[9].start, said[10].start + 1700)
+    assert got[11] == (said[11].start, said[11].start + 1700)
+    # With only one of the two lines heard, the cue is not measured.
+    assert 10 not in retime.heard_in(work, [h for h in heard if h["n"] != 11])
+
+
+def test_a_line_said_again_and_again_is_measured_where_it_is_shown():
+    # Three cues say the same words, and the sound placed the last two.
+    work = [_cue(1, 1000, 2000, "Fine."), _cue(2, 9000, 10000, "Hold on!"), _cue(3, 14000, 15000, "Hold on!")]
+    work += [_cue(4, 19000, 20000, "Hold on!"), _cue(5, 24000, 25000, "Are you hurt?")]
+    heard = [
+        {"n": 1, "words": "fine", "start": 1080, "end": 1900},
+        {"n": 3, "words": "hold on", "start": 14080, "end": 14900},
+        {"n": 4, "words": "hold on", "start": 19080, "end": 19900},
+        {"n": 5, "words": "are you hurt", "start": 24080, "end": 24900},
+    ]
+    assert retime.heard_in(work, heard) == {1: (1080, 1900), 3: (14080, 14900), 4: (19080, 19900), 5: (24080, 24900)}
+    # A cue far from every line that says its words is not measured.
+    far = [{"n": 2, "words": "hold on", "start": 9000 + retime.SEARCH_MS + 1, "end": 30000}]
+    assert retime.heard_in(work[:2], far) == {}
+    # Two lines never swap their cues, however the times fall.
+    swap = [
+        {"n": 1, "words": "hold on", "start": 14500, "end": 15000},
+        {"n": 2, "words": "hold on", "start": 11000, "end": 12000},
+    ]
+    assert len(retime.heard_in(work[1:3], swap)) == 1

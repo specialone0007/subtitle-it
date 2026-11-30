@@ -1,0 +1,209 @@
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import align
+import srt
+
+# A toy alphabet in the models' form: column 0 is "no letter", the last
+# column fits any sound.
+LETTERS = "-abcdefghijklmnopqrstuvwxyz'|"
+LABELS = {ch: i for i, ch in enumerate(LETTERS)} | {"*": len(LETTERS)}
+QUIET = math.log(1e-6)
+SAID = math.log(0.9)
+# Surer than the silence around it, so the "*" before a line takes a
+# silent frame, not the line's first.
+CLEAR = math.log(0.999)
+
+
+def _cue(n, start, end, text):
+    return srt.Cue(n, start, end, f"{srt.fmt_ms(start)} --> {srt.fmt_ms(end)}", [text])
+
+
+def _sound(ms: int, said: dict[int, str]) -> np.ndarray:
+    """Letter odds for `ms` of film: silence, except that each text in
+    `said` is spoken from its time, two frames a letter and two of silence
+    between words."""
+    frames = ms // align.FRAME_MS
+    em = np.full((frames, len(LABELS)), QUIET, dtype=np.float32)
+    em[:, 0] = math.log(0.99)
+    # The real models give "*" odds of 1 everywhere; here it is less likely
+    # than a spoken letter, so a line's edges are exact in these tests.
+    em[:, LABELS["*"]] = math.log(0.5)
+    for at, text in said.items():
+        f = at // align.FRAME_MS
+        for word in text.split():
+            for ch in word:
+                em[f : f + 2, 0] = QUIET
+                em[f : f + 2, LABELS[ch]] = CLEAR
+                f += 2
+            em[f : f + 2, LABELS["|"]] = CLEAR
+            f += 2
+    return em
+
+
+def _rows(*letters: str) -> np.ndarray:
+    """One frame for each letter given, "-" for no letter."""
+    em = np.full((len(letters), len(LABELS)), QUIET, dtype=np.float32)
+    for t, ch in enumerate(letters):
+        em[t, LABELS[ch]] = SAID
+    return em
+
+
+def test_letters_keep_a_to_z_and_the_apostrophe():
+    assert align.letters("Café") == "cafe" and align.letters("Don’t") == "don't"
+    assert align.letters("Straße") == "strasse" and align.letters("kırık") == "kirik"
+    assert align.letters("1985") == "" and align.letters("Привет") == ""
+
+
+def test_a_word_the_model_cannot_spell_is_left_out():
+    c = _cue(1, 0, 1000, "[door slams] Room 12 is, uh, <i>ready</i>.")
+    assert align.spell(c, LABELS) == [[LABELS[ch] for ch in w] for w in ("room", "is", "uh", "ready")]
+    assert align.spell(_cue(2, 0, 1000, "♪ La la la ♪"), LABELS) == []
+
+
+def test_viterbi_puts_each_letter_on_the_frames_that_say_it():
+    em = _rows("-", "-", "a", "a", "-", "b", "b", "b", "-")
+    got = align.viterbi(em, [LABELS["a"], LABELS["b"]])
+    assert [(a, b) for a, b, _ in got] == [(2, 4), (5, 8)]
+    assert all(score == pytest.approx(0.9) for _, _, score in got)
+
+
+def test_a_doubled_letter_is_heard_twice_only_across_a_gap():
+    em = _rows("l", "l", "-", "l", "-")
+    assert [(a, b) for a, b, _ in align.viterbi(em, [LABELS["l"], LABELS["l"]])] == [(0, 2), (3, 4)]
+
+
+def test_a_letter_stays_inside_the_frames_it_is_allowed():
+    em = _rows("a", "-", "-", "-", "a", "-")
+    one = [LABELS["a"]]
+    assert align.viterbi(em, one)[0][:2] in ((0, 1), (4, 5))
+    assert align.viterbi(em, one, 0, [3], [5])[0][:2] == (4, 5)
+
+
+def test_viterbi_gives_nothing_when_the_letters_do_not_fit():
+    assert align.viterbi(_rows("a"), [LABELS["a"], LABELS["b"]]) is None
+    assert align.viterbi(_rows("a", "b", "c"), []) is None
+    # Two letters that may both sit only on the last frame.
+    assert align.viterbi(_rows("-", "-", "a"), [LABELS["a"], LABELS["a"]], 0, [2, 2], [2, 2]) is None
+
+
+def test_lines_are_read_in_small_groups_that_no_long_silence_splits():
+    cues = [_cue(i, i * 3000, i * 3000 + 2000, "x") for i in range(1, 8)] + [_cue(8, 60_000, 62_000, "x")]
+    assert [[c.n for c in g] for g in align.groups(cues)] == [[1, 2, 3, 4, 5], [6, 7], [8]]
+
+
+def test_a_line_is_found_where_its_words_are_said_not_where_it_is_shown():
+    # Line 1 is shown 300 ms before it is said, line 2 a second after.
+    cues = [_cue(1, 10_000, 12_000, "Go now."), _cue(2, 14_000, 16_000, "Not yet, Mara.")]
+    em = _sound(30_000, {10_300: "go now", 13_000: "not yet mara"})
+    got = align.read_lines(em, LABELS, cues)
+    assert got[1][:2] == (10_300, 10_300 + 6 * 40) and got[2][0] == 13_000
+    assert got[1][2] == pytest.approx(0.999, abs=0.001)
+
+
+def test_the_same_words_twice_go_to_the_line_shown_nearest():
+    # The words are said at 5 s and again at 20 s; each line can only be
+    # looked for within PAD_MS of its own times.
+    cues = [_cue(1, 5_200, 6_000, "Come on."), _cue(2, 20_300, 21_000, "Come on.")]
+    em = _sound(40_000, {5_000: "come on", 20_000: "come on"})
+    got = align.read_lines(em, LABELS, cues)
+    assert got[1][0] == 5_000 and got[2][0] == 20_000
+
+
+def test_a_line_that_says_nothing_gets_no_reading():
+    cues = [_cue(1, 1_000, 2_000, "[thunder]"), _cue(2, 3_000, 4_000, "Run.")]
+    assert set(align.read_lines(_sound(10_000, {3_000: "run"}), LABELS, cues)) == {2}
+
+
+def test_a_surround_mix_gives_its_centre_channel_and_anything_else_a_mix(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return type("Done", (), {"stdout": f"{channels}\n"})()
+
+    monkeypatch.setattr(align.subprocess, "run", fake_run)
+    channels = 6
+    assert align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "centre channel"
+    assert "pan=mono|c0=FC" in calls[-1] and "-ac" not in calls[-1]
+    channels = 2
+    assert align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "mono mix"
+    assert calls[-1][calls[-1].index("-ac") + 1] == "1" and "-af" not in calls[-1]
+
+
+def test_an_english_film_is_read_by_two_models_and_any_other_by_one():
+    assert align.models_for("en") == align.models_for("EN-us") == (align.ENGLISH, align.MANY)
+    assert align.models_for("fr") == align.models_for(None) == (align.MANY,)
+
+
+def _film(tmp_path: Path, monkeypatch) -> tuple[Path, Path, list]:
+    video, timing = tmp_path / "film.mkv", tmp_path / "t.srt"
+    video.write_bytes(b"video")
+    srt.write(timing, [_cue(1, 10_000, 12_000, "Go now."), _cue(2, 14_000, 16_000, "[sighs]")])
+    calls = []
+
+    def fake_emissions(samples, name, device):
+        calls.append((name, device))
+        # The second model hears the line 40 ms later than the first.
+        return _sound(30_000, {10_300 + 40 * len(calls) - 40: "go now"}), LABELS
+
+    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest: "centre channel")
+    monkeypatch.setattr(align.speakers, "read_wav", lambda wav: np.zeros(16, dtype=np.float32))
+    monkeypatch.setattr(align.speakers, "_device", lambda: "cpu")
+    monkeypatch.setattr(align, "emissions", fake_emissions)
+    return video, timing, calls
+
+
+def test_read_saves_each_models_reading_with_the_model_to_trust_first(tmp_path: Path, monkeypatch):
+    video, timing, calls = _film(tmp_path, monkeypatch)
+    out = align.read(video, tmp_path / "w", timing, "en")
+    assert calls == [(align.ENGLISH, "cpu"), (align.MANY, "cpu")]
+    assert out["cached"] is False and out["models"] == [align.ENGLISH, align.MANY] and out["audio"] == "centre channel"
+    assert (out["spoken"], out["lines"], out["read_by_all"]) == (1, 1, 1)
+    saved = json.loads((tmp_path / "w" / "aligned.json").read_text(encoding="utf-8"))
+    assert [r[0] for r in saved["lines"]["1"]] == [10_300, 10_340] and saved["device"] == "cpu"
+
+
+def test_the_readings_are_kept_for_the_same_video_timing_file_and_models(tmp_path: Path, monkeypatch):
+    video, timing, calls = _film(tmp_path, monkeypatch)
+    align.read(video, tmp_path / "w", timing, "en")
+    again = align.read(video, tmp_path / "w", timing, "en")
+    assert again["cached"] is True and len(calls) == 2 and again["lines"] == 1
+    # A shifted timing file is another file: its lines sit at other times.
+    srt.write(timing, [_cue(1, 10_500, 12_500, "Go now.")])
+    assert align.read(video, tmp_path / "w", timing, "en")["cached"] is False and len(calls) == 4
+    assert align.read(video, tmp_path / "w", timing, "fr")["models"] == [align.MANY] and len(calls) == 5
+
+
+def test_main_prints_and_saves_the_result(tmp_path: Path, monkeypatch, capsys):
+    video, timing, _ = _film(tmp_path, monkeypatch)
+    args = ["read", "--video", str(video), "--work", str(tmp_path / "w"), "--timing", str(timing), "--language", "en"]
+    align.main(["--result", str(tmp_path / "out.json"), *args])
+    out = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert out == json.loads(capsys.readouterr().out) and out["file"] == str(tmp_path / "w" / "aligned.json")
+
+
+@pytest.mark.parametrize("frames", [0, 1, 700, align.CHUNK, align.CHUNK + 1, 3 * align.CHUNK + 17])
+def test_the_pieces_keep_every_frame_of_the_film_once(frames):
+    def answered(samples):  # the frames a model gives for this much sound
+        return max(0, (samples - align.WINDOW_SAMPLES) // align.FRAME_SAMPLES + 1)
+
+    # A film of exactly `frames` frames, with a few samples to spare.
+    samples = (frames - 1) * align.FRAME_SAMPLES + align.WINDOW_SAMPLES + 7 if frames else align.WINDOW_SAMPLES - 1
+    assert answered(samples) == frames
+    kept = []
+    for first, end, drop, keep in align.pieces(samples):
+        assert first % align.FRAME_SAMPLES == 0 and first < end <= samples
+        assert 0 < keep <= align.CHUNK and drop + keep <= answered(end - first)
+        at = first // align.FRAME_SAMPLES + drop
+        kept += range(at, at + keep)
+    assert kept == list(range(frames))
+    assert len(align.pieces(samples)) == math.ceil(frames / align.CHUNK)
+
+
+def test_a_models_letters_are_read_in_lower_case_with_one_more_column_for_any_sound():
+    assert align.letter_columns(("-", "|", "E", "T", "'")) == {"-": 0, "|": 1, "e": 2, "t": 3, "'": 4, "*": 5}

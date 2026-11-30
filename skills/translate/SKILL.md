@@ -321,25 +321,41 @@ subtitle file. In this order:
    Never shift on the other tracks' word alone.
 
    Each line. When line timing runs and the verdict was `in sync` or the
-   files were shifted, run
-   `retime.py plan --work WORK --timing T --words 'WORK/words.json' --timing-language <the timing file's language>`.
+   files were shifted, first run
+   `align.py read --video V --work WORK --timing T --language <the timing file's language>`
+   in the background (the Bash tool's `run_in_background`: it runs longer
+   than a Bash call may), and wait for the notice that it ended. It finds
+   where in the soundtrack each line's own
+   words are said and writes `WORK/aligned.json`: about 5 minutes on a
+   GPU, and the first time it downloads two speech models. Say in one
+   line that it runs. When it fails, say so in one line, keep the reason
+   for the report and run `plan` without `--aligned`: it then reads the
+   transcript and the tracks alone. Then run
+   `retime.py plan --work WORK --timing T --words 'WORK/words.json' --aligned 'WORK/aligned.json' --timing-language <the timing file's language>`.
    It writes `WORK/retime.json`, which the builds of items 6 and 8 take
    as `--retime 'WORK/retime.json'`: do not build here. T is the timing file
-   as `build` gets it: the shifted one after a shift. `plan` takes every
+   as `build` gets it: the shifted one after a shift, for `read` and for
+   `plan` alike. `plan` takes every
    `--track <language>=<path>` that `build` got, and in a polish run
    `--track tr=<the Turkish file>` too, as it now stands: the shifted
    one after a shift, else the fitted one. `plan` lines each track up
    itself, so a track that sits off the timing file is still read. A
-   `--forced-track` is not passed. It reads each line against two witnesses: where the film's
+   `--forced-track` is not passed. A line the soundtrack placed for
+   sure (two speech models put its words at the same moment, or one does
+   and the transcript heard it there too; `sound.lines` counts them)
+   starts just before its first sound when the line before it leaves
+   room and right after that line when it does not, the line before it
+   ends sooner to make room, and it stays until its last sound.
+   Every other line is read against two witnesses: where the film's
    speech says the line's own words, and a start that the tracks in
-   other languages share. A line moves when both agree on a new time, or
+   other languages share. Such a line moves when both agree on a new time, or
    when the speech alone is clear; it stays when the tracks share a start
    at its own time, since a subtitler may show a line early on purpose.
    A line also stays on screen until its last word is said. Times change;
-   text and cue numbers never do. Keep `plan`'s `verdict`, `read`,
+   text and cue numbers never do. Keep `plan`'s `verdict`, `sound`, `read`,
    `spoken`, `habit_ms`, `languages`, `moved`, `moved_over_ms`, `kept`,
    `given_up_for_room`, `ends_held` and `disputed` for the report, and
-   the `retimed_cues` of item 8's build. `disputed` lists the lines the speech clearly
+   the `retimed_cues` and `sentences_joined` of item 8's build. `disputed` lists the lines the speech clearly
    puts elsewhere while other languages share a start at the line's own
    time: they stayed. Each has its `start` time, and the report cites it
    by that: its `n` is the line's number in the timing file, which is not
@@ -348,6 +364,11 @@ subtitle file. In this order:
    nothing: say so in the report. After item 8's build `WORK/timing.srt`
    and `WORK/cues.json` hold the new times, and the files in
    `WORK/sources` keep theirs.
+
+   One sentence, one cue. Every `build` shows a short sentence that the
+   timing file cuts into two cues, the second right after the first, as
+   one cue: the first part alone is gone before it is read. It does so
+   with or without line timing, and `sentences_joined` counts them.
 
    A warning without line timing. When line timing did not run, or did
    not go on, and `build`'s `timing_chained` is 0.3 or more, the report
@@ -514,8 +535,13 @@ it still fails, run it with `--mode skip` and say so in the report.
 In a polish run, start no translators. Run
 `polish.py seed --work WORK --tr <the fitted Turkish file>`, then
 `polish.py flags --work WORK`, then `assemble.py reviewparts --work WORK`,
-in one Bash call. Tell the user in one line how many cues were seeded,
-how many are flagged and how many of those have no Turkish (`missing`).
+in one Bash call. Where the human file says two or three short cues as
+one line, `seed` keeps them as one cue for the whole run: the earliest
+holds the line, so it never starts late, and the others are carried
+(`carried_cues`). Tell the user in one line how many cues were seeded,
+how many are carried, how many are flagged and how many of those have no
+Turkish (`missing`). Keep `reviewparts`' `above_25` and `above_30` for
+the report.
 Then, in ONE message, start the fixer and the reviewers, so they work at
 the same time:
 
@@ -590,7 +616,10 @@ less; its result counts them in `split_cues`. A cue whose Turkish reads
 above 17 characters a second stays on screen into the silence after it:
 at most half a second longer, the file's usual gap before the next cue
 kept, 7 seconds on screen at most. Its reading speed is measured over
-that time; its result counts these cues in `extended_cues`. A cue that cannot be laid
+that time; its result counts these cues in `extended_cues`. A line still
+above 25 characters a second is too fast to read: its warning starts
+"above the ceiling", and the result lists each one in `above_25` and
+counts those above 30 in `above_30`. A cue that cannot be laid
 out is a `line length` or `lines per cue` hard fail with the reason, and
 goes to the fix round like any other. With `remove`, square brackets in
 the Turkish are a hard fail too, and so are a speaker label or a
@@ -608,7 +637,11 @@ agents. Run `assemble.py reviewparts --work WORK`. It cuts the film into
 parts of about 250 cues, so each line gets a careful look: each part's
 reviewer compares every Turkish line with its source, and fixes missing
 meaning, text on the wrong cue, wrong endings, sen/siz, and lines that
-only the Turkish makes too fast. In ONE message, start one
+only the Turkish makes too fast. Each row shows how many characters its
+cue `fits`. A line above the ceiling is the only one that may lose
+content: its reviewer brings it down to `fits` and says what it left out
+on a `#short:` line. Keep the result's `above_25` and `above_30` for the
+report (in a polish run, the ones from step 6–7). In ONE message, start one
 `subtitle-it:reviewer` subagent per part in its result's `parts`, each
 with this prompt (in a polish run, add the last two lines):
 
@@ -652,8 +685,10 @@ it stops on, and rewrites the lines that read like a translation. It
 writes each change with its kind and a short reason, one JSON line a
 change. In a polish run the listener changes only the
 lines the run wrote: a line that still says the human file's words is
-marked `human`, read for the scene and left as it is, and a part with
-only such lines gets no listener (`parts_all_human`). When `parts` is
+marked `human`, read for the scene and left as it is, but for a word
+viewers would not know, which the listener swaps for a plain one (kind
+`rare`). A part with
+only human lines gets no listener (`parts_all_human`). When `parts` is
 empty, go on to step 12. In ONE message, start one
 `subtitle-it:listener` subagent per part in its result's `parts`, each
 with this prompt:
@@ -718,13 +753,19 @@ one Turkish file: the result lists each under `moved_earlier_deliveries`
 When step 2 wrote `WORK/words.json`, run
 `retime.py check --work WORK --words 'WORK/words.json'` right after
 `deliver`, in the same Bash call. It measures the delivered file against
-the film's speech: `lines_measured` (only the lines whose first word the
-speech reads clearly, about half of a film's lines, not every line), the
-share of them that start within 300 ms of their speech (`within_ms`), and
-each line still more than
-600 ms off (`off`) or cut short before its last word (`cut_short`), with
-its delivered number (`n`), its time (`at`) and by how much (`ms`; a
-minus is early). It changes nothing.
+the film's speech, and changes nothing. When the plan placed lines by
+the soundtrack (`measured_against` is `soundtrack`), those lines are the
+measure: `lines_measured`, the share that start from 250 ms before their
+speech to 50 ms after it (`on_time`), how many start more than 150 ms
+after their speech (`late`) and how many more than 250 ms before it
+(`early`), and each line more than 150 ms late or 600 ms early (`off`)
+or cut short before its last sound (`cut_short`), with its delivered
+number (`n`), its time (`at`) and by how much (`ms`; a minus is early).
+Otherwise (`transcript`) the measure is the transcript: `lines_measured`
+(only the lines whose first word the speech reads clearly, about half of
+a film's lines, not every line), the share of them that start within
+300 ms of their speech (`within_ms`), and each line still more than
+600 ms off (`off`) or cut short before its last word (`cut_short`).
 
 Write `WORK/report.md`: sources and timing confidence (for a file made
 from the audio, say so and name the model and device; in a polish run, the
@@ -734,15 +775,18 @@ of the timing file against the speech (its `offset_ms`, `matches`,
 `spread_ms` and verdict, and whether the files were shifted and by how
 much; or why it did not run), line timing (that it ran, or why not, and the
 warning of step 2 when `timing_chained` called for it; from `retime.py plan`
-its `verdict`, how many of the `spoken` lines the speech could `read`, the
+its `verdict`, how many of the `spoken` lines the soundtrack placed
+(`sound.lines`; or why `align.py read` did not run), how many of the rest the speech could `read`, the
 `languages` whose tracks were used, the `moved` counts with their reasons and
 how many moved by more than 600 ms (`moved_over_ms`), the `kept` counts with
 their reasons, `given_up_for_room` and `ends_held`, and each `disputed` line
 by its `start` time, never by its `n` (a number in the timing file, so
 `assemble.py where` is not used for it), with how far the speech puts it
 from the line (`speech_ms` minus `start`; a plus means the speech comes
-later); from `retime.py check` its `verdict` and
-the share in `within_ms`, said as a share of the `lines_measured`, not of
+later); from `retime.py check` its `verdict` and, measured against the
+soundtrack, its `on_time` share with the `late` and `early` counts, late
+and early said apart; measured against the transcript,
+the share in `within_ms`; either way said as a share of the `lines_measured`, not of
 every line), any other timing shift and sync verdict, whether each source file is hearing-impaired and how
 many cues lost tags or labels and how many sound-only cues were left
 out, how many bare sounds were left out, where the goodbye went
@@ -754,8 +798,17 @@ translated, left out, and the `Songs` mode), the on-screen text from `deliver`'s
 judged, ties, questions the second reader never answered), in a polish
 run the lines whose sen or siz differs from the human file
 (`address_changes` in `WORK/checks.json`, each with its reason, and those
-with none), cue count
-(work folder and delivered), cues split per speaker, hard fails and
+with none), the fast lines (how many lines read above 25 and above 30
+characters a second before the review, from `reviewparts`' `above_25` and
+`above_30`, and as delivered, from the last `check`'s `above_25` and
+`above_30`; under `### Shortened on purpose` each cue in that check's
+`short_cuts` with its time, what was left out (`left_out`) and its speed
+before (`cps_before`), and the count of `cut below the ceiling` warnings;
+then each delivered line still above 25 from `above_25`, with its time
+and speed; in a polish run also `carried_cues` and the count of `carried
+cue` warnings), cue count
+(work folder and delivered), how many short sentences cut in two are
+shown as one cue (`sentences_joined`), cues split per speaker, hard fails and
 warnings left, the review's summary from `review.md` (with the listener's
 edits kept, dropped and written back). The work folder numbers cues by
 the timing file; the delivered file is numbered on its own. Before

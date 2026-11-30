@@ -227,16 +227,17 @@ not settle for certain, each with a timestamp.
 
 </details>
 
-Three more sections are for the curious: on-screen text, line timing,
-and time and usage.
+Four more sections are for the curious: fast lines, on-screen text,
+line timing, and time and usage.
 
 <details>
-<summary><b>What those three sections tell you</b></summary>
+<summary><b>What those four sections tell you</b></summary>
 
 | Section | Tells you |
 | --- | --- |
+| Fast lines | How many lines were too fast to read before the review and as delivered. Under "Shortened on purpose", each line that lost a detail to become readable, with what was left out |
 | On-screen text | Which title cards and signs were added, and which were left out and why. In a polish run, also the human file's lines that sit under no on-screen cue |
-| Line timing | How many lines got a new start and why, and how the delivered file sits on the film's speech |
+| Line timing | How many lines got a new start and why, and how the delivered file sits on the film's speech, with late and early lines counted apart |
 | Time and usage | How long each step took, and how many tokens each kind of agent used |
 
 </details>
@@ -325,6 +326,10 @@ film on your computer with the speech-to-text model, so it takes as long
 as [speech-to-text](#the-three-extras) does. It only moves times, never
 text, and [Step 2: Line timing](ARCHITECTURE.md#step-2-line-timing) has
 the rules.
+
+It then finds each line's words in the film's soundtrack, which takes a
+few more minutes on a GPU. Its first run downloads two speech models for
+a film in English and one for any other language, about 1.2 GB each.
 
 **Hearing-impaired tags.** `remove` takes sound descriptions
 (`[door slams]`) and speaker labels (`MARA:`, `[Mara]`) out of the text
@@ -416,6 +421,7 @@ frames, the words heard in the film and the report.
 | The film's title and year | Web search | Once when they are unknown, and when the bible writer and second reader look up the cast and plot |
 | Your Hugging Face token | Hugging Face | When audio hints download the pyannote models |
 | Nothing | Hugging Face | When the speech model is downloaded. See the note below |
+| Nothing | download.pytorch.org, dl.fbaipublicfiles.com | When line timing downloads the models that find each line in the soundtrack |
 | Requests to download packages | PyPI, download.pytorch.org | The first time each script runs |
 
 <details>
@@ -665,8 +671,9 @@ one right answer, and Claude does only the language.
   that fails goes back to its translator.
 - **Finish.** Reviewers compare every Turkish line with its source.
   Listeners then read it as a native viewer does, Turkish first with the
-  source beside it, and rewrite lines that sound translated. The file is
-  written next to the video.
+  source beside it. They rewrite lines that sound translated and swap a
+  word few viewers would know for a plain one. The file is written next
+  to the video.
 
 When a human-made Turkish subtitle already exists and fits the video,
 the run polishes that file instead of translating from scratch. That is
@@ -703,6 +710,9 @@ what they need when they first run.
 - The pyannote speaker models are gated on Hugging Face and come under
   their own terms, which you accept there with your own account.
 - Whisper and faster-whisper, used for speech-to-text, are MIT-licensed.
+- Line timing finds each line in the soundtrack with two models that
+  torchaudio downloads. The wav2vec 2.0 model is MIT-licensed. The MMS
+  model is CC-BY-NC 4.0, which allows non-commercial use only.
 - ffmpeg is not bundled; you install it yourself.
 
 </details>
