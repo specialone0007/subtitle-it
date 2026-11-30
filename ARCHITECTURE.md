@@ -465,9 +465,10 @@ One translator agent per chunk, all started at once. Each one gets:
 - its neighbours' chunks, for context
 
 **Songs first.** `prepare.py songs` applies the `Songs` setting from
-your preferences. A song that is not translated gets no line in any
-chunk and is not delivered. Some files mark no lyric at all, with no ♪
-and no italics: the bible writer then finds the songs in the script and
+your preferences, and a song that is not translated gets no line in any
+chunk and is not delivered. When the source file marks no lyric, with no
+♪ and no italics, the timing file's ♪ says which cues are sung. When
+neither marks one, the bible writer finds the songs in the script and
 lists them in `songs.json`, and `songs` marks them before choosing.
 
 **Why medium effort**

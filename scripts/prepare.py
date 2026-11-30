@@ -984,6 +984,15 @@ def build(
     # italics on another language's track say nothing about songs.
     italic_timing = srt.italic_songs([c for c in timing if c.n not in screen])
     italic_source = srt.italic_songs(source) if src_pairs is not None else set()
+    # A source file that marks no lyric anywhere cannot tell a sung line
+    # from speech, so there the timing file's ♪ decides. One 2023 film's
+    # source wrote its lyrics bare, so 140 cues the timing file marks as
+    # all song were taken as speech, and left-out songs were delivered. In
+    # 139 the source held the lyric too; in one, a name said over the song
+    # that the next cue also carries.
+    source_marks_lyrics = src_pairs is not None and (
+        bool(italic_source) or any(srt.is_lyric([ln]) for c in source for ln in c.lines)
+    )
     en_pairs = None
     if en_path and en_path.resolve() != timing_path.resolve():
         repairs["en"] = []
@@ -1073,11 +1082,14 @@ def build(
                     else c.n in italic_timing
                 )
             )
+            or (src_lines and not source_marks_lyrics and srt.is_lyric(timing_lines))
         ):
             # The source text decides, and the timing text only when the
-            # source has none here: speech in the source stays speech even
-            # where the timing file shows a lyric. Which songs are
-            # translated is decided after the bible, by `songs`.
+            # source has none here, or marks no lyric anywhere and the
+            # timing file marks this one with ♪: speech in a source that
+            # marks its songs stays speech even where the timing file shows
+            # a lyric. Which songs are translated is decided after the
+            # bible, by `songs`.
             row["song"] = True
             songs += 1
         elif (
