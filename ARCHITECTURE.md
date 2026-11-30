@@ -275,8 +275,9 @@ language by one.
 
 A line is *heard* when the two models put its start within 100 ms of
 each other, or when one model and Whisper agree. A heard line starts
-just before its first sound and never after it. The line before it ends
-sooner to make room, and the heard line stays until its last sound.
+just before its first sound when the line before it leaves room, and
+right after that line when it does not. The line before it ends sooner
+to make room, and the heard line stays until its last sound.
 
 **Every other line.** `retime.py plan` asks two witnesses that do not
 depend on each other.

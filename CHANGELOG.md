@@ -11,8 +11,9 @@ report says what it left out. On one 2026 film, a polish run delivered 112
 lines above 25 characters a second before and 1 now.
 
 Lines now sit on the film's own sound. Line timing finds each line's
-words in the soundtrack and starts the line just before them, never
-after: on one 2026 film, late lines went from 347 to 11. A short sentence
+words in the soundtrack and starts the line just before them, or right
+after the line before it when that one is still being said: on one 2026
+film, late lines went from 347 to 11. A short sentence
 that the source cuts into two quick cues is shown whole, and a word few
 viewers would know is swapped for a plain one, in a human subtitle's own
 lines too.

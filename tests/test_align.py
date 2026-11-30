@@ -185,3 +185,25 @@ def test_main_prints_and_saves_the_result(tmp_path: Path, monkeypatch, capsys):
     align.main(["--result", str(tmp_path / "out.json"), *args])
     out = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
     assert out == json.loads(capsys.readouterr().out) and out["file"] == str(tmp_path / "w" / "aligned.json")
+
+
+@pytest.mark.parametrize("frames", [0, 1, 700, align.CHUNK, align.CHUNK + 1, 3 * align.CHUNK + 17])
+def test_the_pieces_keep_every_frame_of_the_film_once(frames):
+    def answered(samples):  # the frames a model gives for this much sound
+        return max(0, (samples - align.WINDOW_SAMPLES) // align.FRAME_SAMPLES + 1)
+
+    # A film of exactly `frames` frames, with a few samples to spare.
+    samples = (frames - 1) * align.FRAME_SAMPLES + align.WINDOW_SAMPLES + 7 if frames else align.WINDOW_SAMPLES - 1
+    assert answered(samples) == frames
+    kept = []
+    for first, end, drop, keep in align.pieces(samples):
+        assert first % align.FRAME_SAMPLES == 0 and first < end <= samples
+        assert 0 < keep <= align.CHUNK and drop + keep <= answered(end - first)
+        at = first // align.FRAME_SAMPLES + drop
+        kept += range(at, at + keep)
+    assert kept == list(range(frames))
+    assert len(align.pieces(samples)) == math.ceil(frames / align.CHUNK)
+
+
+def test_a_models_letters_are_read_in_lower_case_with_one_more_column_for_any_sound():
+    assert align.letter_columns(("-", "|", "E", "T", "'")) == {"-": 0, "|": 1, "e": 2, "t": 3, "'": 4, "*": 5}

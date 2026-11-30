@@ -254,6 +254,28 @@ def dialogue_audio(video: Path, dest: Path) -> str:
     return "centre channel" if centre else "mono mix"
 
 
+def pieces(samples: int) -> list[tuple[int, int, int, int]]:
+    """How a film of `samples` samples goes through a model: for each
+    piece (first sample, end sample, frames to drop, frames to keep). A
+    piece is CHUNK frames with CONTEXT frames of sound on either side, and
+    the frames kept, laid end to end, are every frame of the film once."""
+    total = max(0, (samples - WINDOW_SAMPLES) // FRAME_SAMPLES + 1)
+    out = []
+    for first in range(0, total, CHUNK):
+        left = min(CONTEXT, first)
+        end = min(samples, (first + CHUNK + CONTEXT) * FRAME_SAMPLES + WINDOW_SAMPLES)
+        out.append(((first - left) * FRAME_SAMPLES, end, left, min(CHUNK, total - first)))
+    return out
+
+
+def letter_columns(letters) -> dict[str, int]:
+    """Each letter of a model's own list by its column, in lower case,
+    with "*" as one more column after them: the one that fits any sound."""
+    labels = {c.lower(): i for i, c in enumerate(letters)}
+    labels["*"] = len(labels)
+    return labels
+
+
 def emissions(samples, name: str, device: str):
     """The letter odds of the whole film from the model `name`, as (frames
     x letters, log odds) with a last column, "*", that fits any sound, and
@@ -269,23 +291,18 @@ def emissions(samples, name: str, device: str):
     else:
         bundle = pipes.WAV2VEC2_ASR_LARGE_LV60K_960H
         model = bundle.get_model()
-        labels = {c.lower(): i for i, c in enumerate(bundle.get_labels())}
-        labels["*"] = len(labels)
+        labels = letter_columns(bundle.get_labels())
     model = model.to(device).eval()
     audio = torch.from_numpy(samples)
     parts = []
-    total = max(0, (len(audio) - WINDOW_SAMPLES) // FRAME_SAMPLES + 1)
-    for first in range(0, total, CHUNK):
-        left = min(CONTEXT, first)
-        a = (first - left) * FRAME_SAMPLES
-        b = min(len(audio), (first + CHUNK + CONTEXT) * FRAME_SAMPLES + WINDOW_SAMPLES)
+    for a, b, drop, keep in pieces(len(audio)):
         with torch.inference_mode():
             em, _ = model(audio[a:b].unsqueeze(0).to(device))
             if name != MANY:
                 # This model gives raw scores and has no "any sound" column.
                 em = torch.log_softmax(em, dim=-1)
                 em = torch.cat((em, torch.zeros((1, em.size(1), 1), device=em.device)), dim=-1)
-        parts.append(em[0, left : left + CHUNK].float().cpu().numpy())
+        parts.append(em[0, drop : drop + keep].float().cpu().numpy())
     del model
     if device == "cuda":
         torch.cuda.empty_cache()

@@ -343,8 +343,9 @@ subtitle file. In this order:
    `--forced-track` is not passed. A line the soundtrack placed for
    sure (two speech models put its words at the same moment, or one does
    and the transcript heard it there too; `sound.lines` counts them)
-   starts just before its first sound and never after it, the line
-   before it ends sooner to make room, and it stays until its last sound.
+   starts just before its first sound when the line before it leaves
+   room and right after that line when it does not, the line before it
+   ends sooner to make room, and it stays until its last sound.
    Every other line is read against two witnesses: where the film's
    speech says the line's own words, and a start that the tracks in
    other languages share. Such a line moves when both agree on a new time, or

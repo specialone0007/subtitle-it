@@ -474,6 +474,18 @@ def test_a_move_later_leaves_the_line_long_enough_to_read():
     assert retime.place([a], {1: (10_900, 11_000)}) == {1: (10_300, 11_200)}
 
 
+def test_a_short_moved_line_never_runs_into_the_line_right_after_it():
+    a, b = _cue(1, 10_000, 10_400, "One."), _cue(2, 10_400, 12_000, "Two.")
+    # Heard 50 ms before it is shown: it starts sooner, and ends where it did.
+    assert retime.place([a, b], {1: (9_950, 10_300)}) == {1: (9_870, 10_400), 2: (10_400, 12_000)}
+    # Heard far after it is shown: there is no later start that leaves it readable.
+    assert retime.place([a, b], {1: (10_350, 10_400)}) == {1: (10_000, 10_400), 2: (10_400, 12_000)}
+    # With room after it, the same line is shown long enough to read.
+    c = _cue(2, 11_000, 12_000, "Two.")
+    assert retime.place([a, c], {1: (9_950, 10_300)})[1] == (9_870, 9_870 + retime.HEARD_MIN_SHOWN_MS)
+    assert retime.place([a, c], {1: (10_350, 10_400)})[1] == (10_000, 10_000 + retime.HEARD_MIN_SHOWN_MS)
+
+
 def test_lines_not_heard_still_go_the_older_way_around_the_heard_ones():
     said = _film()
     cues = _moved(said, 10, -900)

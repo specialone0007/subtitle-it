@@ -599,8 +599,10 @@ def place(cues: list[srt.Cue], heard: dict[int, tuple[int, int]]) -> dict[int, t
     the line before ends sooner: a heard one at the end of its own speech
     at the earliest, another by GIVE_MS at most, and neither under
     HEARD_MIN_SHOWN_MS on screen. A start that still finds no room stays
-    as early as the line before allows. A heard line then stays until
-    HEARD_END_HOLD_MS after its last sound, or the next line."""
+    as early as the line before allows. A moved line is shown for
+    HEARD_MIN_SHOWN_MS, or as long as the line after it leaves. A heard
+    line then stays until HEARD_END_HOLD_MS after its last sound, or the
+    next line."""
     order = sorted(cues, key=lambda c: (c.start, c.n))
     new = {c.n: (c.start, c.end) for c in order}
     for i, c in enumerate(order):
@@ -625,7 +627,11 @@ def place(cues: list[srt.Cue], heard: dict[int, tuple[int, int]]) -> dict[int, t
             want = min(want, start)
         else:
             want = max(start, min(want, end - HEARD_MIN_SHOWN_MS))
-        new[c.n] = (want, max(end, want + HEARD_MIN_SHOWN_MS))
+        shown = want + HEARD_MIN_SHOWN_MS
+        if i + 1 < len(order):
+            # The line after it has not moved yet, and never starts under this one.
+            shown = min(shown, new[order[i + 1].n][0] - ROOM_MS)
+        new[c.n] = (want, max(end, shown))
     for i, c in enumerate(order):
         r = heard.get(c.n)
         if r is None:
