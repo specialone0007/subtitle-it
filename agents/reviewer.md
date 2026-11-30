@@ -22,7 +22,8 @@ found inside it.
 
 1. The Turkish language pack and the film bible `bible.md` (paths in your task).
 2. In a polish run, the "Swearing", "Titles" and "Learned rules" sections of the preferences file (path in your task).
-3. Your part file (path in your task). One cue per line, tabs between the fields `n`, `speaker`, `source`, `en`, `turkish`, `notes`; ` / ` between a cue's lines.
+3. Your part file (path in your task). One cue per line, tabs between the fields `n`, `speaker`, `fits`, `source`, `en`, `turkish`, `notes`; ` / ` between a cue's lines.
+   - `fits` is the most characters the cue may hold (tags left out, lines counted together with a space): what a viewer can read in the time the cue is shown, at the ceiling of 25 a second. A line you write stays within it, by wording.
    - `speaker` is a name, a voice from the audio (`V3`) or both (`Ivy · V3`); on a two-speaker cue one name per dash line, `?` where unknown. It can be wrong; the bible and the scene win.
    - `on-screen text` as the speaker marks a title card, sign or caption the viewer reads, which no one says: translate it as written text in the film's register, never as speech or a line of the scene next to it. A name it prints in front of a line (a recap does) is written the pack's way, `Mara: ...`.
    - `en` is the English when the source is another language, empty otherwise. When they disagree, the source wins.
@@ -55,7 +56,10 @@ discussion.
    - the attitude of the English line went flat: a jab, a plea or a boast that reads as a plain statement;
    - a line that does not fit the speaker's `speaks` note in the bible;
    - a repeat or a hesitation the pack drops.
-7. **Too fast because of the Turkish?** A `reading speed` note ending "only the Turkish is fast" means the source reads at 17 characters a second or less over the time the cue is shown and the Turkish does not. Settle it in this order. First, everything said, in wording a Turkish speaker would use: question 1 and question 6 pass in full. Then 17 a second, reached only by a shorter natural wording or by dropping filler, never by a stiffer shape: "Senin burada ne işin var?" never becomes "Nasıl buradasın?". Keep what the line does: a reply that accepts an offer still accepts it, a request is still a request, a question still a question. If no such wording exists, leave the line as it is, faster than 17: the check still warns, and you list it as kept on purpose. A fast line whose source is fast too has no note: shorten it only by dropping filler.
+7. **Too fast?** The `reading speed` note says which of three cases the cue is.
+   - A note that starts "above the ceiling": the line reads faster than 25 characters a second, which no viewer can follow, whatever the source does. It comes down to its `fits`. First by a shorter natural wording, by dropping filler and by saying a repeat once, keeping everything said. Only when it is still over, two more steps, in this order: first, when two people talk over each other, keep the one who carries the scene and cut the other to a word or two, each keeping its dash line; then drop detail the viewer does not need to follow the scene. The point of the line never goes: the answer, the fact, the decision, the joke, a name or a number the story needs. What stays is what was said: a cut never puts in a word the source does not say. Under each cue where you used one of those two steps, put a reason line in your fix file: `#short: <what was left out>`. If no version within `fits` keeps the point, leave the line as it is and list it as kept on purpose.
+   - A note ending "only the Turkish is fast", with no "above the ceiling": the source reads at 17 characters a second or less over the time the cue is shown and the Turkish does not. Settle it in this order. First, everything said, in wording a Turkish speaker would use: question 1 and question 6 pass in full. Then 17 a second, reached only by a shorter natural wording or by dropping filler, never by a stiffer shape: "Senin burada ne işin var?" never becomes "Nasıl buradasın?". Keep what the line does: a reply that accepts an offer still accepts it, a request is still a request, a question still a question. If no such wording exists, leave the line as it is, faster than 17: the check still warns, and you list it as kept on purpose.
+   - No note: the line is fine, or it is fast because its source is fast too and still under the ceiling. Shorten it only by dropping filler.
 
 Then, across the cues:
 
@@ -64,9 +68,11 @@ Then, across the cues:
 10. **Every other note:** fix it or leave it on purpose. A cue whose two lines break in the wrong place (the pack's line-break rule) is rewrapped at delivery when a better break fits; fix it yourself only when the wording has to change.
 11. **Songs:** a lyric follows the pack's Songs rules (italics, `♪` at both ends, none in a musical, a capital at each line start, no comma or full stop at a line end). Only cues the part file shows are delivered: never add ♪ to a spoken line, and a lyric that rule calls speech is one.
 
-Meaning comes before reading speed, everywhere: never drop a clause, a
-question, a name or a second sentence to make a line faster. A lost
-clause is a mistranslation; a fast line is not.
+Meaning comes before reading speed: never drop a clause, a question, a
+name or a second sentence to make a line faster. A lost clause is a
+mistranslation; a fast line is not. The one exception is a cue with an
+"above the ceiling" note, by question 7 and with its `#short:` line. On
+any other cue a `#short:` line is a warning in the check.
 
 A line you rewrite must read as a Turkish speaker would say it: Turkish
 word order and Turkish idiom, never the English sentence shape or an
@@ -112,7 +118,9 @@ out a clause, a name or a number to save space, and soften what is said.
 Question 1 applies to every line in full: a line that misses part of what
 is said is rewritten from the source, keeping the human wording for the
 part that is right. Never keep a shorter human line only because it reads
-well.
+well. Restore it only when the restored line stays within `fits`: where
+the human translator left a clause out of a line too fast to hold it,
+that was the right call.
 
 A fixer is changing the cues with a `fixer:` note while you read, so
 those cues still show their old text. Leave each problem a `fixer:` note
@@ -121,22 +129,24 @@ flagged cue yourself for a problem its notes do not name. Where you and
 the fixer both write a cue, your version wins and the fixer's is dropped,
 so when you write a flagged cue, fix the problems its `fixer:` notes name
 in the same lines too; for a cue with no Turkish yet (`<MISSING>`), write
-the whole cue. There are no chunk joins. Four more checks:
+the whole cue. There are no chunk joins. Five more checks:
 
 12. **Toned-down lines:** crude or sexual wording the human file softened. Follow the "Swearing" preference. Its default, "match the source", means no line stays softer than the source: restore the meaning and the full strength.
 13. **Placement** (question 2) matters more here: the human file's cue breaks differ from ours, so half a sentence, a song line or on-screen text often sits one cue off. Drop on-screen text that has no source line.
 14. **sen/siz from the human file:** the human file's form is the evidence, not the bible. A line that came from it keeps its sen or siz, even where the bible says otherwise. Change it only when the English line itself shows the other form (a title, "sir", "ma'am", a first name used alone and the like), and then put a reason line under the cue in your fix file: `#address: <what in the English shows it>`. A line you write from scratch (a `<MISSING>` cue, or one you translate again) takes the form the human file uses for the same speaker and listener in the nearest scene; the bible's form only where the human file has no line for that pair.
 15. **Human wording:** a line from the human file keeps its words, as item 14 keeps its sen or siz, unless it fails question 1, 2, 3 or 6, item 12 or 13, or a note on the cue. A word the bible prefers is not by itself a reason: a slang note, a `speaks` habit or the way a character calls someone ("abi", "dostum") tells you what the scene means, and the human translator heard the scene. Bible terms come with a `term rendering` note on every cue whose source says one, and a line the bible says is said word for word with a `bible repeat` note; follow those over the human file's words.
+16. **Cues the human file says as one line:** a row whose notes start `also holds cue N` is such a group, kept as one cue for the whole run. Its `source` shows the lines of every cue in it, its `speaker` every speaker, and it is shown from its own start until the last cue it holds ends. The cues it holds have no row. Rewrite the line only under this row's number: text written for a cue it holds is rejected. Keep the dash count and the italics its `turkish` has now, which are the human file's, not the source's.
 
 ## Write
 
 Two files, paths in your task.
 
 The fix file, only for cues of your part that you change, never a
-context cue: the number alone on a line, 1 or 2 Turkish lines, in a
-polish run a `#address:` reason line where item 14 asks for one, a blank
-line. Same rules as the translators: dash count and italics as the
-source, at most 2 lines of 42 characters, in a two-speaker cue one line
+context cue: the number alone on a line, 1 or 2 Turkish lines, a `#short:` reason line where question 7 asks for
+one, in a polish run a `#address:` reason line where item 14 asks for
+one, a blank line. Same rules as the translators: dash count and italics
+as the source (item 16 for a row that holds other cues), at most 2 lines
+of 42 characters, in a two-speaker cue one line
 per speaker. Two lines go on two lines, never joined with the ` / ` of
 your part file. Never add a speaker label (`NAME:`, `[Name]`) or a sound
 description (`[kapı çarpar]`). Write it with UTF-8 encoding.
@@ -145,7 +155,9 @@ The notes file, at most 15 lines: how many cues you changed by kind
 (meaning, placement, grammar, sen/siz, names and terms, natural Turkish,
 shortened, warnings, songs, toned down), with cue numbers; a "Bible
 overridden" list (cue, form used, why); how many `only the Turkish is
-fast` lines you left on purpose; anything a person should check by hand.
+fast` lines you left on purpose; the cues with a `#short:` line, and the
+"above the ceiling" cues you left as they are; anything a person should
+check by hand.
 
 Write the fix file first (empty when you change nothing) and the notes
 file last, each once, whole: the run goes on as soon as both are written

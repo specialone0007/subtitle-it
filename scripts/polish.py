@@ -18,6 +18,16 @@ as in a full run.
 to W/out/tr_00.txt, as if a translator had written it. A cue no Turkish line
 lands on gets no text, so `check` reports it as missing. Two Turkish cues on
 one timing cue are joined and, when that makes more than two lines, rewrapped.
+The halves of a short sentence the build joined into one cue
+(`prepare.whole_sentences`) are written as one sentence.
+
+Where the human file says two short cues as one line, the two stay one cue
+for the run. An empty cue whose neighbour's Turkish covers at least
+CARRY_SHARE of its time forms a group with that neighbour: the earliest cue
+of the group holds the line, so it never starts later than the timing file
+has it, and the others are carried. The line keeps the human file's dashes
+and italics. W/polish_placement.json lists the groups (`carried`), and every
+check and listing reads a group as one cue (`assemble.load_film`).
 
 `flags` runs the same checks as `assemble.py check` and lists the cues that
 need a fix, with their English and Turkish text, in W/polish_flags.txt for
@@ -71,9 +81,12 @@ REVIEWER_ONLY = {"reading speed", "ve opening", "repeat drift", "bible echo"}
 # The human file's sen and siz are the evidence in a polish run: a seeded
 # line keeps its form unless the English itself shows the other one, which
 # only a reader of the line can tell, so the fixer gets no address flags.
-NOT_FOR_FIXER = REVIEWER_ONLY | {"sound-only cue", "address form"}
+NOT_FOR_FIXER = REVIEWER_ONLY | {"sound-only cue", "carried cue", "address form"}
 # A cue with no Turkish at all. Its flag and its tr: line say so in words a
 # fixer cannot read past: a skipped one is a hard fail and a fix round.
+# An empty cue joins the cue next to it when that cue's Turkish covers at
+# least this share of the empty cue's time.
+CARRY_SHARE = 0.3
 MISSING_FLAG = "cue count: missing: this cue has no Turkish yet; write it, translated from en: or src:"
 NO_TURKISH = "<none: write this cue>"
 WORD_RE = re.compile(r"[^\W\d_]+")
@@ -150,6 +163,38 @@ def _dashed(line: str) -> str:
     return re.sub(r"^(\s*(?:<i>)?)\s*", lambda m: m.group(1).strip() + "- ", line, count=1)
 
 
+def carried_groups(view: list[srt.Cue], pairs: dict[int, list[srt.Cue]], never: set[int]) -> dict[int, list[int]]:
+    """The cues the human file says as one line: the cue that holds the
+    line, and the cues it carries, by the times the Turkish was paired on
+    (`view`, in time order).
+
+    An empty cue joins the cue right before or after it when that cue's
+    Turkish covers at least CARRY_SHARE of the empty cue's time; with both,
+    the one whose Turkish covers more. So a group is two cues, or three
+    when the Turkish runs over an empty cue on each side. The earliest cue
+    holds the line. A cue in `never` (on-screen text, a song) is in no
+    group, and an empty cue with no Turkish next to it stays empty."""
+    joins: dict[int, list[int]] = {}
+    for i, c in enumerate(view):
+        if pairs[c.n] or c.n in never:
+            continue
+        best, best_ov = None, 0
+        for j in (i - 1, i + 1):
+            if not 0 <= j < len(view) or view[j].n in never:
+                continue
+            for o in pairs[view[j].n]:
+                ov = min(o.end, c.end) - max(o.start, c.start)
+                if ov > best_ov:
+                    best, best_ov = j, ov
+        if best is not None and best_ov >= CARRY_SHARE * c.duration:
+            joins.setdefault(best, []).append(i)
+    groups = {}
+    for j, empties in joins.items():
+        first, *rest = sorted([j, *empties])
+        groups[view[first].n] = [view[k].n for k in rest]
+    return groups
+
+
 def seed(work: Path, tr_path: Path) -> dict:
     timing, _ = srt.parse(work / "timing.srt")
     rows = {r["n"]: r for r in json.loads((work / "cues.json").read_text(encoding="utf-8"))}
@@ -177,9 +222,14 @@ def seed(work: Path, tr_path: Path) -> dict:
     # A Turkish file cut like the timing file still sits on the times
     # `build --retime` moved the cues from, and is paired by those.
     came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in timing if rows.get(c.n, {}).get("came_with")}
-    pairs = srt.pair(prepare.pairing_view(timing, came_with, turkish), turkish)
+    view = prepare.pairing_view(timing, came_with, turkish)
+    pairs = srt.pair(view, turkish)
     used = {id(o) for v in pairs.values() for o in v}
-    placement = {"joined": [], "unplaced": []}
+    never = {c.n for c in timing if rows.get(c.n, {}).get("on_screen") or assemble.song_cue(rows.get(c.n, {}))}
+    groups = carried_groups(view, pairs, never)
+    # Where each cue's Turkish is written: on the holder of its group.
+    home = {n: h for h, ms in groups.items() for n in (h, *ms)}
+    placement = {"joined": [], "unplaced": [], "carried": {str(h): ms for h, ms in sorted(groups.items())}}
     starts = [c.start for c in timing]
     for o in turkish:
         if id(o) in used:
@@ -202,26 +252,34 @@ def seed(work: Path, tr_path: Path) -> dict:
             lines = [ln for o in parts for ln in o.lines if ln.strip()]
             if len(parts) > 1:
                 joined += 1
-                placement["joined"].append(c.n)
+                placement["joined"].append(home.get(c.n, c.n))
                 if one_part_per_speaker(c.lines, parts):
                     # A two-speaker cue a delivery split at the speaker
                     # change: each part is one speaker's turn again.
                     lines = [_dashed(layout.one_line(o.lines)) for o in parts]
-                elif len(lines) > 2:
+                elif len(lines) > 2 or rows.get(c.n, {}).get("whole_sentence"):
+                    # More than two lines, or one short sentence the build
+                    # joined (`prepare.whole_sentences`): written afresh,
+                    # on one line when it fits.
                     lines = srt.wrap(" ".join(ln.strip() for ln in lines), assemble.MAX_LINE, lang="tr")
                     rewrapped += 1
-            prev = timing[i - 1].lines if i else None
-            lines, changed = match_form(c.lines, lines, assemble.song_cue(rows.get(c.n, {})), prev)
-            reformed += changed
+            if c.n not in home:
+                # A group's line keeps the human file's dashes and italics:
+                # its source is two cues' lines, with marks of their own.
+                prev = timing[i - 1].lines if i else None
+                lines, changed = match_form(c.lines, lines, assemble.song_cue(rows.get(c.n, {})), prev)
+                reformed += changed
             seeded += 1
-            f.write(f"{c.n}\n" + "\n".join(lines) + "\n\n")
+            f.write(f"{home.get(c.n, c.n)}\n" + "\n".join(lines) + "\n\n")
     (work / PLACEMENT_FILE).write_text(json.dumps(placement, ensure_ascii=False, indent=1), encoding="utf-8")
     return {
         "file": str(out / SEED_FILE),
         "turkish_encoding": enc,
         "cues": len(timing),
         "seeded": seeded,
-        "without_turkish": len(timing) - seeded,
+        "carried_groups": len(groups),
+        "carried_cues": sum(len(ms) for ms in groups.values()),
+        "without_turkish": len(timing) - seeded - sum(len(ms) for ms in groups.values()),
         "turkish_cues_with_tags_or_labels_removed": tags_removed,
         "turkish_credits_dropped": credits,
         "joined": joined,
@@ -261,16 +319,23 @@ def _toned_down_label(word: str) -> str:
     return f'toned down: the English says "{word}", the Turkish has nothing as strong'
 
 
-def _write_flags(path: Path, header: str, reasons: dict[int, list[str]], rows: dict, texts: dict) -> None:
+def _write_flags(path: Path, header: str, reasons: dict[int, list[str]], rows: dict, texts: dict, fits: dict) -> None:
+    """Each cue with its source, its Turkish now and its flags. `fits` is
+    the most characters the cue may hold (`assemble.fits`); a cue that
+    carries others says so on a `note:` line."""
     with open(path, "w", encoding="utf-8") as f:
         f.write(header + "\n\n")
         for n in sorted(reasons):
             r = rows[n]
             f.write(f"#{n} {r['ts'][:8]}\n")
+            if r.get("carries"):
+                f.write(f"note: {assemble._holds_note(r)}\n")
             f.write("src: " + prepare._one_line(r["source"]) + "\n")
             if r["en"] is not None and r["en"] != r["source"]:
                 f.write("en: " + prepare._one_line(r["en"]) + "\n")
             f.write("tr: " + (prepare._one_line(texts.get(n)) if n in texts else NO_TURKISH) + "\n")
+            if n in fits:
+                f.write(f"fits: {fits[n]}\n")
             for label in reasons[n]:
                 f.write(f"flag: {label}\n")
             f.write("\n")
@@ -278,7 +343,7 @@ def _write_flags(path: Path, header: str, reasons: dict[int, list[str]], rows: d
 
 def flags(work: Path) -> dict:
     checks = assemble.run_checks(work)
-    rows = {r["n"]: r for r in json.loads((work / "cues.json").read_text(encoding="utf-8"))}
+    _, rows, holder_of = assemble.load_film(work)
     texts, _ = assemble.load_translation(work)
     reasons: dict[int, list[str]] = {}
     missing: list[int] = []
@@ -312,7 +377,7 @@ def flags(work: Path) -> dict:
                     "placement: two Turkish cues were joined here; check none belongs to a neighbour"
                 )
         for item in placement["unplaced"]:
-            for n in item["near"]:
+            for n in dict.fromkeys(holder_of.get(m, m) for m in item["near"]):
                 if n in rows:
                     reasons.setdefault(n, []).append(f"placement: a Turkish line nearby landed on no cue: {item['text']}")
     by_check: dict[str, int] = {}
@@ -326,10 +391,11 @@ def flags(work: Path) -> dict:
             f"\n# {len(missing)} of them {verb} no Turkish yet (tr: {NO_TURKISH}). Every one must be in"
             f" your file, or the check fails: {', '.join(map(str, sorted(missing)))}"
         )
-    _write_flags(work / FLAG_FILE, header, reasons, rows, texts)
+    _write_flags(work / FLAG_FILE, header, reasons, rows, texts, assemble.cue_fits(work))
     return {
         "file": str(work / FLAG_FILE),
         "cues": checks["cues"],
+        "carried_cues": len(holder_of),
         "flagged": len(reasons),
         "missing": len(missing),
         "missing_cues": sorted(missing),
@@ -342,7 +408,7 @@ def soft(work: Path) -> dict:
     """The cues still softer than the source after every fix so far,
     written to W/polish_soft.txt in the flags format, for one more fixer
     pass and for the report."""
-    rows = {r["n"]: r for r in json.loads((work / "cues.json").read_text(encoding="utf-8"))}
+    _, rows, _ = assemble.load_film(work)
     texts, _ = assemble.load_translation(work)
     reasons: dict[int, list[str]] = {}
     for n, tr in texts.items():
@@ -351,7 +417,7 @@ def soft(work: Path) -> dict:
             if word:
                 reasons[n] = [_toned_down_label(word)]
     header = f"# {len(reasons)} cues still softer than the source. Write each fixed cue to out/{SOFT_FIX_FILE}."
-    _write_flags(work / SOFT_FILE, header, reasons, rows, texts)
+    _write_flags(work / SOFT_FILE, header, reasons, rows, texts, assemble.cue_fits(work))
     return {"file": str(work / SOFT_FILE), "left": len(reasons), "cue_numbers": sorted(reasons)}
 
 

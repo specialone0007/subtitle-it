@@ -390,13 +390,16 @@ def write(path: str | Path, cues: list[Cue], texts: dict[int, list[str]] | None 
 # --- block files (what translators read and write) -----------------------
 
 
-# A reason line in a fix file: after a cue's Turkish, `#address: <why>`
-# says why the fix changed the line's sen or siz. It is no Turkish line.
-REASON_RE = re.compile(r"^\s*#\s*address\s*:\s*(.*?)\s*$", re.I)
+# A reason line in a fix file, after a cue's Turkish. `#address: <why>`
+# says why the fix changed the line's sen or siz; `#short: <what was left
+# out>` says the fix left content out of a line too fast to read. Neither
+# is a Turkish line.
+REASON_RE = re.compile(r"^\s*#\s*(address|short)\s*:\s*(.*?)\s*$", re.I)
 
 
-def read_reasons(path: str | Path) -> dict[int, str]:
-    """The `#address:` reason lines of a fix file, by cue."""
+def read_reasons(path: str | Path, kind: str = "address") -> dict[int, str]:
+    """The reason lines of one kind (`#address:` or `#short:`) of a fix
+    file, by cue."""
     text = Path(path).read_text(encoding="utf-8-sig").replace(BOM, "").replace("\r\n", "\n")
     out: dict[int, str] = {}
     for block in re.split(r"\n[ \t]*\n", text.strip()):
@@ -404,7 +407,7 @@ def read_reasons(path: str | Path) -> dict[int, str]:
         head = lines[0].strip().lstrip("#") if lines else ""
         if not head.isdigit():
             continue
-        why = [m.group(1) for ln in lines[1:] if (m := REASON_RE.match(ln))]
+        why = [m.group(2) for ln in lines[1:] if (m := REASON_RE.match(ln)) and m.group(1).lower() == kind]
         if why and why[0]:
             out[int(head)] = why[0]
     return out
@@ -412,7 +415,7 @@ def read_reasons(path: str | Path) -> dict[int, str]:
 
 def read_blocks(path: str | Path) -> tuple[dict[int, list[str]], list[str]]:
     """Read a 'number, then lines' file. Returns ({n: lines}, problems).
-    Reason lines (`#address: ...`) are not part of a cue's text."""
+    Reason lines (`#address: ...`, `#short: ...`) are not part of a cue's text."""
     text = Path(path).read_text(encoding="utf-8-sig").replace(BOM, "")
     text = text.replace("\r\n", "\n")
     out: dict[int, list[str]] = {}

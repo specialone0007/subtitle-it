@@ -95,15 +95,47 @@ def test_translate_points_to_the_learn_command_by_its_full_name():
 
 def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # The natural-lines rules fold into three principles instead of adding
-    # one line per case: the pack is no longer than it was before them.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_486
+    # one line per case: the pack is no longer than it was before them,
+    # save one sentence that points to the reviewer's exception for a line
+    # above the ceiling. The exception itself is in the reviewer's brief.
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_510
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
     text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
-    q7 = text.split("7. **Too fast because of the Turkish?**")[1].split("\n")[0]
-    assert q7.index("everything said, in wording a Turkish speaker would use") < q7.index("Then 17 a second")
-    assert "never by a stiffer shape" in q7 and "kept on purpose" in q7
+    q7 = text.split("7. **Too fast?**")[1].split("\n\n")[0]
+    only_tr = next(ln for ln in q7.split("\n") if 'ending "only the Turkish is fast"' in ln)
+    assert only_tr.index("everything said, in wording a Turkish speaker would use") < only_tr.index("Then 17 a second")
+    assert "never by a stiffer shape" in only_tr and "kept on purpose" in only_tr
+
+
+def test_only_the_reviewer_may_cut_a_line_and_only_above_the_ceiling():
+    # A pilot on 81 real lines above the ceiling: 75 came down by wording
+    # and filler alone, 6 needed a real cut. So the cutting steps are the
+    # reviewer's, on a line its part file marks, and no other agent reads
+    # them: the pack every agent reads does not hold them.
+    reviewer = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
+    q7 = reviewer.split("7. **Too fast?**")[1].split("\n\n")[0]
+    above = next(ln for ln in q7.split("\n") if f'starts "{assemble.ABOVE_CEILING}"' in ln)
+    assert f"faster than {assemble.CEILING_CPS:.0f} characters a second" in above
+    wording, voices, detail = (above.index(s) for s in ("shorter natural wording", "talk over each other", "drop detail"))
+    assert wording < voices < detail
+    assert "each keeping its dash line" in above and "The point of the line never goes" in above
+    assert "`#short: <what was left out>`" in above and "`fits`" in above
+    fixer = (ROOT / "agents" / "polish-fixer.md").read_text(encoding="utf-8")
+    assert "never write a `#short:` line" in fixer and "`fits:`" in fixer
+    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    for other in (pack, fixer, *((ROOT / "agents" / f"{a}.md").read_text(encoding="utf-8") for a in ("translator", "listener"))):
+        assert "talk over each other" not in other and "drop detail" not in other.lower()
+
+
+def test_the_briefs_say_how_a_group_of_cues_is_written():
+    # Text for a carried cue is rejected, so both agents that write in a
+    # polish run are told to write the holder, with the human file's dashes.
+    for name in ("reviewer", "polish-fixer"):
+        text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
+        assert "also holds cue N" in text and "is rejected" in text
+        assert "human file's, not the source's" in text
 
 
 def test_the_listener_reads_the_turkish_first_and_writes_a_kind_per_change():

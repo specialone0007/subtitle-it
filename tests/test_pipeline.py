@@ -190,10 +190,11 @@ def test_review_parts_hold_each_cue_once_with_its_notes(work: Path):
     assert [(p["part"], p["first"], p["last"], p["cues"]) for p in got["parts"]] == [("01", 1, 4, 4)]
     assert got["parts"][0]["write_to"] == str(work / "out" / "fix_review_01.txt")
     lines = Path(got["parts"][0]["file"]).read_text(encoding="utf-8").splitlines()
+    # `fits`: the most characters the cue may hold at the ceiling.
     assert lines[:3] == [
-        "n\tspeaker\tsource\ten\tturkish\tnotes",
+        "n\tspeaker\tfits\tsource\ten\tturkish\tnotes",
         "# --- your part: cues 1-4 ---",
-        "1\tMara\tViens.\tCome.\tGel.\t",
+        f"1\tMara\t{assemble.cue_fits(work)[1]}\tViens.\tCome.\tGel.\t",
     ]
     assert lines[4].endswith("\ttranslator: unsure who asks")
     # Cue 4, the last, is shown half a second longer: over 2.5 s the
@@ -256,21 +257,27 @@ def test_review_parts_mark_a_chunk_join_on_a_part_s_first_cue(tmp_path: Path):
 def test_review_parts_keep_only_the_notes_a_reviewer_acts_on(tmp_path: Path):
     w = _film(tmp_path, 10, pause_after=5)
     warn = [
-        {"check": "reading speed", "cue": 2, "detail": "21.0 chars/s, source 9.0; only the Turkish is fast"},
-        {"check": "reading speed", "cue": 3, "detail": "21.0 chars/s, source 20.0"},
+        {"check": "reading speed", "cue": 2, "detail": "21.0 chars/s, source 9.0; only the Turkish is fast", "cps": 21.0},
+        {"check": "reading speed", "cue": 3, "detail": "21.0 chars/s, source 20.0", "cps": 21.0},
+        {"check": "reading speed", "cue": 7, "detail": "above the ceiling: 31.0 chars/s, source 28.0", "cps": 31.0},
         {"check": "term drift", "cue": 4, "detail": "x" * 300},
         {"check": "spelling", "cue": 5, "detail": "same"},
         {"check": "spelling", "cue": 5, "detail": "same"},
         {"check": "repeat drift", "cue": 6, "detail": "y" * 300},
     ]
     (w / "checks.json").write_text(json.dumps({"hard": [], "warnings": warn}), encoding="utf-8")
+    got = assemble.review_parts(w)
     rows = {
-        ln.split("\t")[0]: ln.split("\t")[5]
-        for ln in Path(assemble.review_parts(w)["parts"][0]["file"]).read_text(encoding="utf-8").splitlines()[2:]
+        ln.split("\t")[0]: ln.split("\t")[6] for ln in Path(got["parts"][0]["file"]).read_text(encoding="utf-8").splitlines()[2:]
     }
     # Only the Turkish is fast on cue 2: the reviewer can shorten it. On cue
     # 3 the source is fast too, so there is nothing new to do.
     assert "only the Turkish is fast" in rows["2"] and rows["3"] == ""
+    # Cue 7 is above the ceiling: the one kind of line the reviewer may
+    # cut, so its note is shown whatever the source does.
+    assert rows["7"].startswith("reading speed: above the ceiling") and got["above_25"] == 1 and got["above_30"] == 1
+    # The speeds shown are kept as the state before the review.
+    assert assemble.review_before(w) == {2: 21.0, 3: 21.0, 7: 31.0}
     assert len(rows["4"]) == assemble.NOTE_CHARS and rows["4"].endswith("…")
     assert rows["5"] == "spelling: same"
     # A repeat note quotes a wording to copy and says where: it is cut later.

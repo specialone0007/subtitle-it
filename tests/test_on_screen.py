@@ -585,7 +585,8 @@ def test_the_review_and_listen_parts_mark_a_card(tmp_path: Path):
     _translate(w)
     assemble.run_checks(w)
     review = Path(assemble.review_parts(w, size=50)["parts"][0]["file"]).read_text(encoding="utf-8")
-    assert "\n1\ton-screen text\tUN JOUR\t" in review and "\n2\t\tLine 1, here.\t" in review
+    fits = assemble.cue_fits(w)
+    assert f"\n1\ton-screen text\t{fits[1]}\tUN JOUR\t" in review and f"\n2\t\t{fits[2]}\tLine 1, here.\t" in review
     listen = Path(assemble.listen_parts(w, size=50)["parts"][0]["file"]).read_text(encoding="utf-8")
     assert "\n1\t00:00:01\ton-screen text\t" in listen
 

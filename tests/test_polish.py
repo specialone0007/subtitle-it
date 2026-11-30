@@ -335,7 +335,7 @@ def test_review_parts_show_the_fixers_flags(work: Path, tmp_path: Path):
         int(ln[1:].split()[0]) for ln in (work / polish.FLAG_FILE).read_text(encoding="utf-8").splitlines() if ln[1:2].isdigit()
     }
     rows = {
-        ln.split("\t")[0]: ln.split("\t")[4:6]
+        ln.split("\t")[0]: ln.split("\t")[5:7]
         for ln in Path(assemble.review_parts(work)["parts"][0]["file"]).read_text(encoding="utf-8").splitlines()[2:]
     }
     shown = [rows[str(n)] for n in flagged if str(n) in rows]
