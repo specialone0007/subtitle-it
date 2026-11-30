@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.15.3 (2026-11-30)
+
+"Görüşmek üzere." no longer turns up minutes into the end credits. When
+a film shows its title again at the end of the credits, that title is
+translated, and the goodbye used to wait for it. Over the earlier runs
+this put the goodbye 2 to 7 minutes into the credits in 6 runs, once on
+the start of a scene after the credits.
+
+- On-screen text that starts more than 90 s after the end cards start
+  (`LATE_TEXT_MS`, `late_on_screen`) no longer holds the goodbye back,
+  and follows it in time order. This narrows 0.13.2's rule that nothing
+  translated follows the goodbye. Over the 51 earlier runs it moves the
+  goodbye in those 6 runs only, 2 to 7 minutes earlier, and no spoken
+  line or kept song ends up after it; what follows is a repeated title,
+  a dedication card and a crew credit.
+- `with_credit` and `goodbye_at` take the on-screen cue numbers;
+  `deliver` passes them, and `credit_cues` can now name a goodbye that
+  is not the last cue.
+
 ## 0.15.2 (2026-11-30)
 
 Lyrics of songs that are left out no longer end up in the file when the
