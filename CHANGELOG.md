@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.15.2 (2026-11-30)
+
+Lyrics of songs that are left out no longer end up in the file when the
+film's own-language subtitles write their songs without music marks.
+A subtitler's credit from a downloaded file is no longer delivered as a
+line either. On one 2023 film, about 90 lyric lines of left-out songs
+and a Turkish subtitler's credit were delivered before.
+
+- `prepare.py build` takes a cue as all song from the timing file's ♪
+  when the source file marks no lyric anywhere. On that film 140 cues
+  changed: 139 held the lyric in the source too, and one a name said
+  over the song that the next cue also carries. Cues mixing a left-out
+  song with speech went from 106 to 12, and cues the polish fixer must
+  write from 183 to 89.
+- `CREDIT_RE` knows subtitle credits in Turkish, Japanese, Chinese,
+  Korean, Russian and Arabic. `build` leaves out a source credit where
+  the timing file has only a sound, and `polish.py seed` leaves out the
+  human Turkish file's credit (`turkish_credits_dropped`).
+
 ## 0.15.1 (2026-11-30)
 
 A film in another language is now translated from its own language
