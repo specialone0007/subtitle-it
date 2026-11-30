@@ -170,6 +170,10 @@ def seed(work: Path, tr_path: Path) -> dict:
             o.lines, _, found = srt.strip_hi(o.lines, tr_hi)
             tags_removed += found
         turkish = [o for o in turkish if o.lines]
+    # The Turkish subtitler's own credit ("Çeviri: ...") is no line of the
+    # film: left on a spoken cue, it would be delivered.
+    credits = sum(1 for o in turkish if prepare.CREDIT_RE.search(o.plain))
+    turkish = [o for o in turkish if not prepare.CREDIT_RE.search(o.plain)]
     # A Turkish file cut like the timing file still sits on the times
     # `build --retime` moved the cues from, and is paired by those.
     came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in timing if rows.get(c.n, {}).get("came_with")}
@@ -219,6 +223,7 @@ def seed(work: Path, tr_path: Path) -> dict:
         "seeded": seeded,
         "without_turkish": len(timing) - seeded,
         "turkish_cues_with_tags_or_labels_removed": tags_removed,
+        "turkish_credits_dropped": credits,
         "joined": joined,
         "rewrapped": rewrapped,
         "form_matched": reformed,

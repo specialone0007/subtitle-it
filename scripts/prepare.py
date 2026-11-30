@@ -146,8 +146,13 @@ ON_SCREEN_MIN_MS = 700
 # (picture_shown_end): frames are 1.5 s apart at the two ends of the film.
 PICTURE_HOLD_MS = 1500
 # A subtitler's own credit or a site's advert, in the languages tracks come in.
+# Turkish "ÇEVİRİ" is spelled out: its dotted capital İ does not match "i"
+# even ignoring case, and needs a colon after it, since "Bu çeviri yanlış."
+# is dialogue. Russian "перевод" is left out, since it also means a
+# transfer in dialogue; its credits say "субтитров".
 CREDIT_RE = re.compile(
     r"subt[ií]t|sous-titr|untertitel|sottotitol|legendas|altyaz|napisy|traduc|translat|übersetz|azpititul|ikuskatzaile"
+    r"|çev[iİ]r(?:[iİ]|en)\s*[:;]|翻訳|翻译|翻譯|字幕|번역|자막|субтитр|ترجم"
     r"|\bsync|opensubtitles|www\.|https?:|\.(?:com|org|net)\b",
     re.IGNORECASE,
 )
@@ -984,6 +989,16 @@ def build(
     # italics on another language's track say nothing about songs.
     italic_timing = srt.italic_songs([c for c in timing if c.n not in screen])
     italic_source = srt.italic_songs(source) if src_pairs is not None else set()
+    # A source file that marks no lyric anywhere cannot tell a sung line
+    # from speech, so there the timing file's ♪ decides. One 2023 film's
+    # source wrote its lyrics bare, so 140 cues the timing file marks as
+    # all song were taken as speech, and left-out songs were delivered. In
+    # 139 the source held the lyric too; in one, a name said over the song
+    # that the next cue also carries. A sound description such as
+    # "[♪ soft music]" marks no lyric.
+    source_marks_lyrics = src_pairs is not None and (
+        bool(italic_source) or any(srt.is_lyric([ln]) for c in source for ln in srt.strip_hi(c.lines)[0])
+    )
     en_pairs = None
     if en_path and en_path.resolve() != timing_path.resolve():
         repairs["en"] = []
@@ -1016,6 +1031,12 @@ def build(
         src_lines, f2 = clean(src_raw, hi_source)
         en_lines, f3 = clean(en_raw, hi_en) if en_raw is not None else (None, False)
         cleaned += f1 or f2 or f3
+        if src_pairs is not None and src_lines and not timing_lines and CREDIT_RE.search(" ".join(src_lines)):
+            # The source's translator credit, where the timing file has
+            # only a sound: nothing is said here, so the cue is left out
+            # with the sound. Where the timing file has words, the source's
+            # text is the line, whatever it says.
+            src_lines = []
         # A cue whose own text and source text are only sound descriptions
         # and labels has nothing to translate: it is left out of the work
         # and of the delivered file. When the source is another file and
@@ -1073,11 +1094,14 @@ def build(
                     else c.n in italic_timing
                 )
             )
+            or (src_lines and not source_marks_lyrics and srt.is_lyric(timing_lines))
         ):
             # The source text decides, and the timing text only when the
-            # source has none here: speech in the source stays speech even
-            # where the timing file shows a lyric. Which songs are
-            # translated is decided after the bible, by `songs`.
+            # source has none here, or marks no lyric anywhere and the
+            # timing file marks this one with ♪: speech in a source that
+            # marks its songs stays speech even where the timing file shows
+            # a lyric. Which songs are translated is decided after the
+            # bible, by `songs`.
             row["song"] = True
             songs += 1
         elif (

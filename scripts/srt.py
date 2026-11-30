@@ -1026,8 +1026,9 @@ def whole_italic(lines: list[str]) -> bool:
 def italic_songs(cues: list[Cue]) -> set[int]:
     """The cue numbers that look like song lyrics marked only with italics.
     Empty when the file marks any lyric with ♪, ♫ or #: such a file marks
-    its songs, so its italics are speech."""
-    if any(is_lyric([ln]) for c in cues for ln in c.lines):
+    its songs, so its italics are speech. A sound description such as
+    "[♪ soft music]" marks no lyric."""
+    if any(is_lyric([ln]) for c in cues for ln in strip_hi(c.lines)[0]):
         return set()
     kinds: list[str | None] = []
     for c in cues:

@@ -455,6 +455,10 @@ Oh.
 4
 00:00:07,000 --> 00:00:08,000
 Mach das aus!
+
+5
+00:00:09,000 --> 00:00:10,000
+♪ Laternen am Wasser ♪
 """
 
 TIMING_EN = """1
@@ -472,6 +476,10 @@ Oh.
 4
 00:00:07,000 --> 00:00:08,000
 <i>♪ A song on the radio ♪</i>
+
+5
+00:00:09,000 --> 00:00:10,000
+♪ Lanterns on the water ♪
 """
 
 
@@ -487,9 +495,89 @@ def test_a_separate_source_decides_sounds_and_songs(tmp_path: Path):
     assert "left_out" not in r[2]
     # "Oh." in both is a bare sound and goes.
     assert r[3]["left_out"] == "sound"
-    # Speech in the source stays speech, whatever the timing file shows.
+    # The source marks its songs (5), so its speech stays speech, whatever
+    # the timing file shows.
     assert "song" not in r[4] and "left_out" not in r[4]
-    assert out["song_cues"] == 0 and out["bare_sound_cues_dropped"] == 1
+    assert r[5]["song"] is True
+    assert out["song_cues"] == 1 and out["bare_sound_cues_dropped"] == 1
+
+
+@pytest.mark.parametrize("sound", ["Oh.", "[♪ leise Musik]"])
+def test_a_source_that_marks_no_lyric_takes_the_timing_files_marks(tmp_path: Path, sound: str):
+    # The source writes its lyrics bare, like its speech; only the timing
+    # file's ♪ says they are sung. A timing cue that mixes a lyric with
+    # speech is not all song, and stays for `songs` to check on its speech.
+    # A sound description with a ♪ in it marks no lyric.
+    timing = tmp_path / "film.en.srt"
+    mixed = "♪ Lanterns on the water ♪\n- Turn it off!"
+    timing.write_text(TIMING_EN.replace("♪ Lanterns on the water ♪", mixed), encoding="utf-8")
+    source = tmp_path / "film.de.srt"
+    bare = SOURCE_DE.replace("Mach das aus!", "Ein Lied im Radio").replace("Oh.", sound)
+    source.write_text(bare.replace("♪ Laternen am Wasser ♪", "Laternen am Wasser\nMach das aus!"), encoding="utf-8")
+    w = tmp_path / "work"
+    out = prepare.build(w, timing, source, timing)
+    r = rows(w)
+    assert r[4]["song"] is True and r[4]["source"] == ["Ein Lied im Radio"]
+    assert "song" not in r[5]
+    assert out["song_cues"] == 1 and out["lyrics_unmarked"] is False
+
+
+@pytest.mark.parametrize("sound", [[], ["[♪ leise Musik]"]])
+def test_a_source_that_marks_its_songs_with_italics_keeps_its_speech(tmp_path: Path, sound: list[str]):
+    # The source marks its songs only with italics, so it marks lyrics:
+    # its plain line stays speech under a timing cue marked with ♪. A sound
+    # description with a ♪ in it changes nothing.
+    song = ["Down by the water", "where the boats go", "under the morning light", "over the nets and out to sea"]
+    source = tmp_path / "film.de.srt"
+    srt.write(source, italic_film([*(f"<i>{t}</i>" for t in song), "Mach das aus!", *sound]))
+    timing = tmp_path / "film.en.srt"
+    srt.write(timing, italic_film([*(f"♪ {t} ♪" for t in song), "♪ A song on the radio ♪", *(["[music]"] if sound else [])]))
+    w = tmp_path / "work"
+    prepare.build(w, timing, source, timing)
+    r = rows(w)
+    assert all(r[n]["song"] is True for n in range(1, 5))
+    assert "song" not in r[5] and r[5]["source"] == ["Mach das aus!"]
+
+
+CREDIT_TIMING = """1
+00:00:01,000 --> 00:00:02,000
+Who was that?
+
+2
+00:00:03,000 --> 00:00:04,000
+[door closes]
+
+3
+00:00:05,000 --> 00:00:06,000
+Translate this, please.
+"""
+
+CREDIT_SOURCE = """1
+00:00:01,000 --> 00:00:02,000
+誰だった？
+
+2
+00:00:03,000 --> 00:00:04,000
+翻訳：佐藤 花子
+
+3
+00:00:05,000 --> 00:00:06,000
+これを翻訳してください。
+"""
+
+
+def test_a_source_credit_where_the_timing_file_has_only_a_sound_is_left_out(tmp_path: Path):
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(CREDIT_TIMING, encoding="utf-8")
+    source = tmp_path / "film.ja.srt"
+    source.write_text(CREDIT_SOURCE, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, timing, source, timing)
+    r = rows(w)
+    assert r[2]["sound_only"] is True
+    # Where the timing file has words, the source's line stays, whatever
+    # it says.
+    assert r[3]["source"] == ["これを翻訳してください。"] and "sound_only" not in r[3]
 
 
 @pytest.mark.parametrize(

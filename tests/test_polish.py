@@ -93,6 +93,16 @@ def test_seed_puts_the_turkish_on_the_timing_cues(work: Path, tmp_path: Path):
     assert 6 not in texts
 
 
+def test_seed_leaves_out_the_turkish_subtitlers_credit(work: Path, tmp_path: Path):
+    # The credit is shown over the first line: joined to it, it would be
+    # delivered.
+    (tmp_path / "tr_credit.srt").write_text(TR.replace("Buraya\n\n2", "Çeviri : Deniz Kaya\n\n2"), encoding="utf-8")
+    out = polish.seed(work, tmp_path / "tr_credit.srt")
+    assert out["turkish_credits_dropped"] == 1
+    assert _seeded(work)[1] == ["gel."]
+    assert json.loads((work / polish.PLACEMENT_FILE).read_text(encoding="utf-8"))["unplaced"] == []
+
+
 def test_seed_places_the_turkish_by_time_when_numbers_are_out_of_time_order(tmp_path: Path):
     # Cue 2 is shown before cue 1, as a picture card a sync rebuild showed
     # at its own time.
