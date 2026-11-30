@@ -4,7 +4,7 @@
 # ///
 """Each line's own times against the film's speech.
 
-    uv run retime.py plan  --work W --timing T --words W/words.json [--track LANG=PATH ...]
+    uv run retime.py plan  --work W --timing T --words W/words.json [--aligned W/aligned.json] [--track LANG=PATH ...]
     uv run retime.py check --work W --words W/words.json
 
 A timing file can fit the film as a whole while single lines start well
@@ -12,7 +12,14 @@ before or after their words. A track whose cues each start the moment the
 one before ends shows a line seconds before it is said, whenever the
 speaker pauses first. No single shift fixes that.
 
-`plan` reads every line against two witnesses that do not depend on each
+`plan` first takes the lines `align.py read` found in the soundtrack
+(--aligned). A line counts as heard when two speech models put its words
+at the same moment, or one does and Whisper heard the line there too
+(hear). A heard line starts LEAD_MS before its first sound and never
+after it, the line before it makes room, and it stays until its last
+sound (place). Every other line goes the older way, below.
+
+That way reads a line against two witnesses that do not depend on each
 other. The speech: the words Whisper heard in the whole film
 (`transcribe.py words`), matched to the line's own first and last words.
 The other tracks: a start that subtitle files in other languages share.
@@ -34,13 +41,17 @@ in the language the film is spoken in.
 
 `check` measures the delivered file the same way, after `deliver`: how
 many lines the speech could read, the share within FINE_MS of it, and
-each line still more than OFF_MS off or cut short, by its time.
+each line still more than OFF_MS off or cut short, by its time. When the
+plan heard lines in the soundtrack, it measures against those: late and
+early lines are counted apart, and a line more than LATE_MS late is
+listed.
 """
 
 from __future__ import annotations
 
 import argparse
 import bisect
+import hashlib
 import itertools
 import json
 import math
@@ -118,6 +129,42 @@ CUT_SHORT_MS = 300
 MIN_SHOWN_MS = 500
 STILL_SPOKEN_MS = 300
 
+# --- the soundtrack (align.py) ---
+# Two models' starts this near each other are one reading, when one of
+# them is at least this sure of its letters. Measured on three films:
+# such a reading sat within 150 ms of the first sound on 9 lines in 10.
+HEARD_AGREE_MS = 100
+HEARD_MIN_SCORE = 0.2
+# Whisper puts a word's start before its sound, by about this much. The
+# real figure is measured on each film; this stands in when too few lines
+# were read both ways. Whisper backs a reading within HEARD_WHISPER_MS of
+# its own, once that lead is taken off.
+WHISPER_AHEAD_MS = 200
+HEARD_WHISPER_MS = 250
+# A reading further than this from the line's own start needs Whisper's
+# backing even when two models agree: of the readings over a second away
+# that the loudness of the sound could judge, none was right.
+HEARD_FAR_MS = 600
+# A heard line starts LEAD_MS before its first sound. One that starts up
+# to EARLY_OK_MS before it, and not after it, is left alone.
+LEAD_MS = 80
+EARLY_OK_MS = 250
+# The gap a moved line keeps from the line before, and the least a line
+# stays on screen when a move shortens it. The line before, when it was
+# not heard, gives up GIVE_MS at most and no more than 1 part in GIVE_PART.
+ROOM_MS = 40
+HEARD_MIN_SHOWN_MS = 700
+GIVE_MS = 300
+GIVE_PART = 5
+# A heard line stays until this long after its last sound, where the next
+# line leaves room.
+HEARD_END_HOLD_MS = 200
+# `check` lists a heard line that starts more than this after its sound,
+# and counts one from EARLY_OK_MS before to ON_TIME_LATE_MS after as on time.
+LATE_MS = 150
+ON_TIME_LATE_MS = 50
+
+HEARD = "heard in the soundtrack"
 BOTH = "speech and tracks"
 ALONE = "speech alone"
 CARRIED = "said before the next line"
@@ -383,19 +430,25 @@ def decide(cues: list[srt.Cue], readings: dict[int, Reading], lead: int, shared:
     return moves, dict(kept), disputed
 
 
-def carry(cues: list[srt.Cue], moves: dict[int, tuple[int, str]], readings: dict[int, Reading], shared: list[int]) -> int:
+def carry(
+    cues: list[srt.Cue],
+    moves: dict[int, tuple[int, str]],
+    readings: dict[int, Reading],
+    shared: list[int],
+    fixed: frozenset[int] | set[int] = frozenset(),
+) -> int:
     """Add the moves that make room for an earlier start, and return how
     many. When a line's new start leaves the line before it no room, that
     line is late too: its words are said before this line's. With no
     reading of its own, it moves back by as much, onto a start the tracks
     share there, when they share none at its own start. Going from the
     last line to the first lets a run of late lines move one after
-    another."""
+    another. A line in `fixed` (one the soundtrack placed) never moves."""
     order = sorted(cues, key=lambda c: (c.start, c.n))
     added = 0
     for i in range(len(order) - 1, 0, -1):
         c, p = order[i], order[i - 1]
-        if c.n not in moves or p.n in moves:
+        if c.n not in moves or p.n in moves or p.n in fixed:
             continue
         s = moves[c.n][0]
         room = min(MIN_SHOWN_MS, p.duration)
@@ -484,12 +537,125 @@ def settle(cues: list[srt.Cue], moves: dict[int, tuple[int, str]], readings: dic
     return out, given_up, held
 
 
-def plan(timing: list[srt.Cue], words: list[transcribe.Word], tracks: list[tuple[str, list[srt.Cue]]]) -> dict:
+def hear(
+    cues: list[srt.Cue], lines: dict[int, list[tuple[int, int, float]]], readings: dict[int, Reading]
+) -> tuple[dict[int, tuple[int, int]], dict]:
+    """The lines the soundtrack reads, as cue number to the (start, end)
+    of its speech, and what was counted. `lines` gives each cue the
+    (start, end, score) each speech model found for its words, the model
+    to trust first coming first (align.py). `readings` are Whisper's."""
+    by_n = {c.n: c for c in cues}
+    lines = {n: rs for n, rs in lines.items() if n in by_n and rs}
+
+    def near(n: int, start: int) -> bool:
+        return abs(start - by_n[n].start) <= HEARD_FAR_MS
+
+    def clean(n: int) -> bool:
+        r = readings.get(n)
+        return r is not None and r.strong and not r.stretched and r.start is not None
+
+    agreed: dict[int, tuple[int, int]] = {}
+    for n, rs in lines.items():
+        for x, y in itertools.combinations(rs, 2):
+            if abs(x[0] - y[0]) <= HEARD_AGREE_MS and max(x[2], y[2]) >= HEARD_MIN_SCORE:
+                agreed[n] = (min(x[0], y[0]), max(x[1], y[1]))
+                break
+    # Whisper's lead, from the lines read both ways: two models that
+    # agree, or with one model only, a reading it is sure of.
+    gaps = [s - readings[n].start for n, (s, _) in agreed.items() if near(n, s) and clean(n)]
+    if len(gaps) < MIN_READINGS:
+        sure = {n: max(rs, key=lambda x: x[2]) for n, rs in lines.items() if clean(n)}
+        gaps = [x[0] - readings[n].start for n, x in sure.items() if x[2] >= 0.5 and near(n, x[0])]
+    ahead = round(statistics.median(gaps)) if len(gaps) >= MIN_READINGS else WHISPER_AHEAD_MS
+
+    def backed(n: int, start: int) -> bool:
+        r = readings.get(n)
+        return r is not None and r.start is not None and abs(r.start + ahead - start) <= HEARD_WHISPER_MS
+
+    heard: dict[int, tuple[int, int]] = {}
+    both = 0
+    for n, rs in lines.items():
+        if n in agreed:
+            if near(n, agreed[n][0]) or backed(n, agreed[n][0]):
+                heard[n] = agreed[n]
+                both += 1
+            continue
+        x = next((x for x in rs if x[2] >= HEARD_MIN_SCORE and backed(n, x[0])), None)
+        if x is not None:
+            heard[n] = (x[0], x[1])
+    counts = {
+        "lines": len(heard),
+        "models_agree": both,
+        "one_model_and_whisper": len(heard) - both,
+        "whisper_ahead_ms": ahead,
+    }
+    return heard, counts
+
+
+def place(cues: list[srt.Cue], heard: dict[int, tuple[int, int]]) -> dict[int, tuple[int, int]]:
+    """The (start, end) of every cue once the heard lines sit on their
+    speech. A heard line that starts after its first sound, or more than
+    EARLY_OK_MS before it, goes to LEAD_MS before it. For an earlier start
+    the line before ends sooner: a heard one at the end of its own speech
+    at the earliest, another by GIVE_MS at most, and neither under
+    HEARD_MIN_SHOWN_MS on screen. A start that still finds no room stays
+    as early as the line before allows. A heard line then stays until
+    HEARD_END_HOLD_MS after its last sound, or the next line."""
+    order = sorted(cues, key=lambda c: (c.start, c.n))
+    new = {c.n: (c.start, c.end) for c in order}
+    for i, c in enumerate(order):
+        r = heard.get(c.n)
+        if r is None:
+            continue
+        start, end = new[c.n]
+        if -EARLY_OK_MS <= start - r[0] <= 0:
+            continue
+        want = r[0] - LEAD_MS
+        if want < start:
+            if i:
+                p = order[i - 1]
+                ps, pe = new[p.n]
+                if pe > want - ROOM_MS:
+                    pr = heard.get(p.n)
+                    keep = pr[1] if pr is not None else pe - min(GIVE_MS, (pe - ps) // GIVE_PART)
+                    cut = max(ps + HEARD_MIN_SHOWN_MS, keep, want - ROOM_MS)
+                    if cut < pe:
+                        new[p.n] = (ps, cut)
+                    want = max(want, new[p.n][1] + ROOM_MS)
+            want = min(want, start)
+        else:
+            want = max(start, min(want, end - HEARD_MIN_SHOWN_MS))
+        new[c.n] = (want, max(end, want + HEARD_MIN_SHOWN_MS))
+    for i, c in enumerate(order):
+        r = heard.get(c.n)
+        if r is None:
+            continue
+        s, e = new[c.n]
+        to = min(r[1] + HEARD_END_HOLD_MS, e + END_MAX_MS)
+        if i + 1 < len(order):
+            to = min(to, new[order[i + 1].n][0] - ROOM_MS)
+        if to - e >= END_GAIN_MS:
+            new[c.n] = (s, to)
+    return new
+
+
+def plan(
+    timing: list[srt.Cue],
+    words: list[transcribe.Word],
+    tracks: list[tuple[str, list[srt.Cue]]],
+    aligned: dict[int, list[tuple[int, int, float]]] | None = None,
+) -> dict:
     """The whole plan for one timing file: `cues` lists each cue whose
-    times change, the rest says what was measured."""
+    times change, the rest says what was measured. `aligned` is what
+    `align.py read` found for each line; without it every line goes the
+    older way."""
     flat = flatten(words)
     readings = read_speech(timing, flat)
     spoken = len(readings)
+    heard, sound = hear(timing, aligned, readings) if aligned else ({}, None)
+    placed = place(timing, heard)
+    said = {c.n: " ".join(transcribe.cue_words(c)) for c in timing}
+    reasons = (HEARD, BOTH, ALONE, CARRIED) if aligned else (BOTH, ALONE, CARRIED)
     out: dict = {
         "cues": [],
         "disputed": [],
@@ -504,32 +670,51 @@ def plan(timing: list[srt.Cue], words: list[transcribe.Word], tracks: list[tuple
         "languages": 0,
         "shared_starts": 0,
         "fine": 0,
-        "moved": {BOTH: 0, ALONE: 0, CARRIED: 0},
+        "moved": dict.fromkeys(reasons, 0),
         "moved_over_ms": {str(OFF_MS): 0},
         "kept": {},
         "given_up_for_room": 0,
         "ends_held": 0,
+        "sound": sound,
+        "heard": [{"n": c.n, "words": said[c.n], "start": heard[c.n][0], "end": heard[c.n][1]} for c in timing if c.n in heard],
     }
-    lead = habit(timing, readings)
-    if lead is None:
+    # The lines not heard go the older way, on the times `place` left,
+    # with the heard lines fixed. Whisper's lead is known once enough
+    # lines were heard; without them the file's own habit stands in.
+    lead = sound["whisper_ahead_ms"] - LEAD_MS if len(heard) >= MIN_READINGS else habit(timing, readings)
+    if lead is None and not heard:
         return {**out, "verdict": f"too little speech matched: fewer than {MIN_READINGS} lines read; nothing moves"}
-    targets = sorted(r.start + lead for r in readings.values() if r.strong and r.start is not None)
-    shared, info = shared_starts(tracks, targets, timing)
-    moves, kept, disputed = decide(timing, readings, lead, shared)
-    carry(timing, moves, readings, shared)
-    new, given_up, held = settle(timing, moves, readings)
+    after = [srt.Cue(c.n, *placed[c.n], c.ts, c.lines) for c in timing]
+    rest = {n: (Reading(end=heard[n][1]) if n in heard else r) for n, r in readings.items()}
+    moves, kept, disputed, shared, info = {}, {}, [], [], []
+    if lead is not None:
+        targets = sorted(r.start + lead for r in readings.values() if r.strong and r.start is not None)
+        shared, info = shared_starts(tracks, targets, timing)
+        moves, kept, disputed = decide(after, rest, lead, shared)
+        carry(after, moves, rest, shared, set(heard))
+    new, given_up, _ = settle(after, moves, rest)
     by_n = {c.n: c for c in timing}
 
     def why(n: int, s: int, e: int) -> str:
         if s != by_n[n].start:
-            return moves[n][1]
+            return HEARD if n in heard else moves[n][1]
         return "held to its last word" if e > by_n[n].end else "ends before the next line"
 
+    final = {c.n: new.get(c.n, placed[c.n]) for c in timing}
     cues = [
-        {"n": n, "start": by_n[n].start, "end": by_n[n].end, "new_start": s, "new_end": e, "why": why(n, s, e)}
-        for n, (s, e) in sorted(new.items())
+        {
+            "n": c.n,
+            "start": c.start,
+            "end": c.end,
+            "new_start": final[c.n][0],
+            "new_end": final[c.n][1],
+            "why": why(c.n, *final[c.n]),
+        }
+        for c in sorted(timing, key=lambda c: c.n)
+        if final[c.n] != (c.start, c.end)
     ]
     started = [c for c in cues if c["new_start"] != c["start"]]
+    held = sum(1 for c in cues if c["new_start"] == c["start"] and c["new_end"] > c["end"])
     out |= {
         "cues": cues,
         "disputed": disputed,
@@ -538,13 +723,91 @@ def plan(timing: list[srt.Cue], words: list[transcribe.Word], tracks: list[tuple
         "languages": len({t["language"] for t in info if t["used"]}),
         "shared_starts": len(shared),
         "fine": kept.pop("fine", 0),
-        "moved": {why: sum(1 for c in started if c["why"] == why) for why in (BOTH, ALONE, CARRIED)},
+        "moved": {why: sum(1 for c in started if c["why"] == why) for why in reasons},
         "moved_over_ms": {str(OFF_MS): sum(1 for c in started if abs(c["new_start"] - c["start"]) > OFF_MS)},
         "kept": kept,
         "given_up_for_room": given_up,
         "ends_held": held,
     }
     return {**out, "verdict": f"{len(started)} lines get a new start, {held} are held to their last word"}
+
+
+def measure_heard(shown: dict[int, tuple[int, int]], heard: dict[int, tuple[int, int]]) -> dict:
+    """How the times in `shown` sit on the speech the soundtrack gave
+    (`heard`), both by cue number. Late and early are counted apart: a
+    line that comes after its speech is the worse of the two."""
+    gaps, off, cut = [], [], []
+    for n, (speech, speech_end) in sorted(heard.items()):
+        if n not in shown:
+            continue
+        start, end = shown[n]
+        gap = start - speech
+        gaps.append(gap)
+        if gap > LATE_MS or gap < -OFF_MS:
+            off.append({"n": n, "at": srt.fmt_ms(start), "ms": gap})
+        if end < speech_end - CUT_SHORT_MS:
+            cut.append({"n": n, "at": srt.fmt_ms(start), "ms": end - speech_end})
+    late = sum(g > LATE_MS for g in gaps)
+
+    def share(ok: int) -> float | None:
+        return round(ok / len(gaps), 3) if gaps else None
+
+    return {
+        "lines_measured": len(gaps),
+        "within_ms": {str(FINE_MS): share(sum(abs(g) <= FINE_MS for g in gaps))},
+        "on_time": share(sum(-EARLY_OK_MS <= g <= ON_TIME_LATE_MS for g in gaps)),
+        "late": late,
+        "early": sum(g < -EARLY_OK_MS for g in gaps),
+        "off": off,
+        "cut_short": cut,
+        "habit_ms": None,
+        "verdict": f"{late} of {len(gaps)} lines heard in the soundtrack start more than {LATE_MS} ms after their speech; "
+        f"{len(cut)} are cut short",
+    }
+
+
+def heard_in(work_cues: list[srt.Cue], heard: list[dict]) -> dict[int, tuple[int, int]]:
+    """The plan's heard lines by the work folder's cue numbers. The plan
+    numbered the timing file as it came; the work folder adds on-screen
+    cues and numbers again. The lines keep their words and their order,
+    and a cue is shown within SEARCH_MS of where its line is heard. So
+    each heard line goes to a cue that says its words, the pairs nearest
+    in time first, and no pair crosses another: of a line said three times
+    in a row, the right one is the one shown where the sound is. A short
+    sentence the build shows as one cue (`prepare.whole_sentences`) says
+    the words of two lines: it starts with the first and ends with the
+    second."""
+    order = [c for c in sorted(work_cues, key=lambda c: (c.start, c.n)) if transcribe.cue_words(c)]
+    says: dict[str, list[int]] = {}
+    for j, c in enumerate(order):
+        says.setdefault(" ".join(transcribe.cue_words(c)), []).append(j)
+    pairs = []
+    for i, h in enumerate(heard):
+        lines = [heard[i : i + 1]]
+        if i + 1 < len(heard) and heard[i + 1]["n"] == h["n"] + 1:
+            lines.append(heard[i : i + 2])
+        for said in lines:
+            for j in says.get(" ".join(x["words"] for x in said), ()):
+                apart = abs(order[j].start - h["start"])
+                if apart <= SEARCH_MS:
+                    pairs.append((apart, i, len(said), j))
+    out = {}
+    lines_taken: set[int] = set()
+    cues_taken: set[int] = set()
+    firsts: list[int] = []  # the first heard line of each pair taken, in order
+    cue_of: dict[int, int] = {}
+    for _, i, size, j in sorted(pairs):
+        if j in cues_taken or not lines_taken.isdisjoint(range(i, i + size)):
+            continue
+        at = bisect.bisect_left(firsts, i)
+        if (at and cue_of[firsts[at - 1]] > j) or (at < len(firsts) and cue_of[firsts[at]] < j):
+            continue
+        firsts.insert(at, i)
+        cue_of[i] = j
+        cues_taken.add(j)
+        lines_taken.update(range(i, i + size))
+        out[order[j].n] = (heard[i]["start"], heard[i + size - 1]["end"])
+    return out
 
 
 def measure(cues: list[srt.Cue], shown: dict[int, tuple[int, int]], flat: list[tuple[int, int, str]]) -> dict:
@@ -588,13 +851,28 @@ def track_arg(text: str) -> tuple[str, Path]:
     return lang.strip().lower(), result.path(path)
 
 
+def read_aligned(path: Path, timing_path: Path) -> dict[int, list[tuple[int, int, float]]]:
+    """What `align.py read` saved, by cue number. The file must have been
+    read for this timing file: line numbers and times are its own."""
+    found = json.loads(path.read_text(encoding="utf-8"))
+    if found.get("timing_sha1") != hashlib.sha1(timing_path.read_bytes()).hexdigest():
+        raise SystemExit(f"{path} was read for another timing file: run `align.py read` on this one")
+    return {int(n): [tuple(x) for x in rs] for n, rs in found["lines"].items()}
+
+
 def run_plan(
-    work: Path, timing_path: Path, words_path: Path, tracks: list[tuple[str, Path]], timing_language: str | None
+    work: Path,
+    timing_path: Path,
+    words_path: Path,
+    tracks: list[tuple[str, Path]],
+    timing_language: str | None,
+    aligned_path: Path | None = None,
 ) -> dict:
     timing, _ = srt.parse(timing_path)
     own = (timing_language or "").strip().lower().split("-")[0]
     read = [(lang, srt.parse(p)[0]) for lang, p in tracks if not (own and lang.split("-")[0] == own)]
-    out = plan(timing, transcribe.read_words(words_path), read)
+    aligned = read_aligned(aligned_path, timing_path) if aligned_path is not None else None
+    out = plan(timing, transcribe.read_words(words_path), read, aligned)
     dest = work / PLAN_FILE
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps({"timing": str(timing_path), **out}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -602,7 +880,7 @@ def run_plan(
     return {
         "file": str(dest),
         "timing": str(timing_path),
-        **{k: v for k, v in out.items() if k != "cues"},
+        **{k: v for k, v in out.items() if k not in ("cues", "heard")},
         "changed": len(out["cues"]),
     }
 
@@ -610,7 +888,9 @@ def run_plan(
 def run_check(work: Path, words_path: Path) -> dict:
     """Measure W/delivered.tr.srt, or the timing file when nothing is
     delivered yet. The words come from W/timing.srt; a line the layout
-    split is measured by its first part's start and its last part's end."""
+    split is measured by its first part's start and its last part's end.
+    When W/retime.json holds lines heard in the soundtrack, those are the
+    measure (measure_heard); else Whisper's words are (measure)."""
     timing, _ = srt.parse(work / "timing.srt")
     shown = {c.n: (c.start, c.end) for c in timing}
     measured = "timing file"
@@ -625,7 +905,14 @@ def run_check(work: Path, words_path: Path) -> dict:
                 parts.setdefault(entry["cue"], []).append(by_n[int(d)])
         shown = {n: (min(c.start for c in ps), max(c.end for c in ps)) for n, ps in parts.items()}
         numbers = {n: min(c.n for c in ps) for n, ps in parts.items()}
-    out = measure(timing, shown, flatten(transcribe.read_words(words_path)))
+    heard: dict[int, tuple[int, int]] = {}
+    plan_file = work / PLAN_FILE
+    if plan_file.exists():
+        heard = heard_in(timing, json.loads(plan_file.read_text(encoding="utf-8")).get("heard") or [])
+    if len(heard) >= MIN_READINGS:
+        out = {"measured_against": "soundtrack", **measure_heard(shown, heard)}
+    else:
+        out = {"measured_against": "transcript", **measure(timing, shown, flatten(transcribe.read_words(words_path)))}
     for row in out["off"] + out["cut_short"]:
         # The delivered file numbers its cues on its own.
         row["n"] = numbers.get(row["n"], row["n"])
@@ -644,13 +931,14 @@ def main(argv: list[str] | None = None) -> None:
         "--track", type=track_arg, action="append", default=[], help="LANG=PATH: another subtitle file of this film (repeatable)"
     )
     a.add_argument("--timing-language", help="the timing file's language: tracks in it are left out")
+    a.add_argument("--aligned", type=result.path, help="W/aligned.json from `align.py read` on this timing file")
     c = sub.add_parser("check")
     c.add_argument("--work", type=result.path, required=True)
     c.add_argument("--words", type=result.path, required=True)
     result.add_argument(p)
     args = result.parse(p, argv)
     if args.cmd == "plan":
-        result.emit(run_plan(args.work, args.timing, args.words, args.track, args.timing_language), args.result)
+        result.emit(run_plan(args.work, args.timing, args.words, args.track, args.timing_language, args.aligned), args.result)
     else:
         result.emit(run_check(args.work, args.words), args.result)
 
