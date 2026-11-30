@@ -26,7 +26,8 @@ lines too.
 - `retime.py plan --aligned` trusts a line both models put within 100 ms
   of each other, or one model that Whisper backs (`sound.lines`). Such a
   line starts 80 ms before its first sound when it was late or more than
-  250 ms early, the line before ends sooner to make room, and it stays
+  250 ms early, or right after the line before it while that one is still
+  being said. The line before ends sooner to make room, and the line stays
   until 200 ms after its last sound. Every other line goes the older way,
   by the transcript and the other tracks.
 - On that film 1,778 of 2,047 spoken lines were placed by the soundtrack

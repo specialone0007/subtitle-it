@@ -312,8 +312,8 @@ moment the one before ends. The report warns when that share is high.
 Why it is built this way:
 
 - A late line is the worst kind: the viewer hears the words before they
-  can read them. So a heard line may start a little early, and never
-  late.
+  can read them. So a heard line may start a little early, and late
+  only while the line before it is still being said.
 - One speech model alone is sometimes wrong and sure of itself. Two that
   were trained apart rarely make the same mistake, so a line counts as
   heard only when they agree, or when Whisper backs one of them.

@@ -15,8 +15,9 @@ speaker pauses first. No single shift fixes that.
 `plan` first takes the lines `align.py read` found in the soundtrack
 (--aligned). A line counts as heard when two speech models put its words
 at the same moment, or one does and Whisper heard the line there too
-(hear). A heard line starts LEAD_MS before its first sound and never
-after it, the line before it makes room, and it stays until its last
+(hear). A heard line starts LEAD_MS before its first sound when the
+line before it leaves room, and right after that line when it does not.
+The line before it makes room, and the heard line stays until its last
 sound (place). Every other line goes the older way, below.
 
 That way reads a line against two witnesses that do not depend on each
@@ -145,8 +146,9 @@ HEARD_WHISPER_MS = 250
 # backing even when two models agree: of the readings over a second away
 # that the loudness of the sound could judge, none was right.
 HEARD_FAR_MS = 600
-# A heard line starts LEAD_MS before its first sound. One that starts up
-# to EARLY_OK_MS before it, and not after it, is left alone.
+# A heard line starts LEAD_MS before its first sound, where the line
+# before it leaves room. One that starts up to EARLY_OK_MS before its
+# first sound, and not after it, is left alone.
 LEAD_MS = 80
 EARLY_OK_MS = 250
 # The gap a moved line keeps from the line before, and the least a line
