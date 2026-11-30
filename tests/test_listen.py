@@ -368,6 +368,40 @@ def test_listen_gate_drops_an_edit_to_a_human_line(tmp_path: Path):
     assert "- Human lines read for the scene and left as they are: 96" in summary
 
 
+def test_listen_gate_keeps_a_rare_word_swapped_in_a_human_line(tmp_path: Path):
+    w = _polish_hundred(tmp_path)
+    assemble.listen_parts(w, size=50)
+    found = [
+        # One word swapped, the rest of the line as it was.
+        {"n": 12, "current": "Satır 12.", "better": "Dize 12.", "kind": "rare", "sure": True, "why": "A rare word."},
+        # Called rare, but the line is written again.
+        {"n": 13, "current": "Satır 13.", "better": "On üçüncü satır işte.", "kind": "rare", "sure": True, "why": "A rare word."},
+        # A swap of any other kind stays out of a human line.
+        {"n": 14, "current": "Satır 14.", "better": "Dize 14.", "kind": "bookish", "sure": True, "why": "Bookish."},
+    ]
+    text = "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in found)
+    (w / "listen" / "found_01.jsonl").write_text(text, encoding="utf-8")
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["kept_cues"] == [12] and gate["dropped"] == {"human line": [13, 14]}
+    assert (gate["human_cues"], gate["human_cues_with_a_word_swapped"]) == (96, [12])
+    summary = assemble.listen_summary(w)
+    assert "- Human lines read for the scene and left as they are: 95" in summary
+    assert "- Human lines with a rare word swapped for a plain one: 1 (12)" in summary
+
+
+def test_a_swap_changes_one_run_of_words_and_nothing_else():
+    line = ["<i>Bu münzevi balıkçı", "ağır yaralı.</i>"]
+    assert assemble._swaps_a_word(line, ["<i>Bu yalnız yaşayan balıkçı", "ağır yaralı.</i>"])
+    # Where the line breaks does not count.
+    assert assemble._swaps_a_word(line, ["<i>Bu yalnız yaşayan", "balıkçı ağır yaralı.</i>"])
+    assert not assemble._swaps_a_word(line, line)
+    assert not assemble._swaps_a_word(line, ["<i>Yalnız yaşayan balıkçı", "çok ağır yaralı.</i>"])
+    assert not assemble._swaps_a_word(line, ["<i>Bu kimseyle hiçbir zaman görüşmeden yaşayan balıkçı", "ağır yaralı.</i>"])
+    assert not assemble._swaps_a_word(line, ["<i>Bu balıkçı", "ağır yaralı.</i>"])
+
+
 # --- the order fix files apply in --------------------------------------------
 
 

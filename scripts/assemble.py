@@ -69,7 +69,9 @@ that breaks a check or its cue's budget, `listencheck` lists the kept
 edits for a meaning check, and `listendrop` drops edits on cues the last
 check fails. In a polish run the listener reads the whole film but changes
 only the lines the run wrote: a cue that still says the human file's line
-is marked `human` and an edit to it is dropped.
+is marked `human` and an edit to it is dropped. The one edit kept there
+swaps a word viewers would not know for a plain one (kind `rare`) and
+leaves the rest of the line as it is (`_swaps_a_word`).
 
 `fixround` writes, per chunk with a hard fail, W/fixes/<round>_<NN>.txt:
 each failing cue with its checks, its source and its current Turkish, so a
@@ -79,6 +81,7 @@ fix round edits what is there instead of translating the cue again.
 from __future__ import annotations
 
 import argparse
+import difflib
 import glob
 import hashlib
 import json
@@ -1407,7 +1410,13 @@ GATE_FILE = "gate.json"
 # A listener's changes, one JSON object a line, and the reasons kept.
 FOUND_RE = re.compile(r"^found_(\d+)\.jsonl$")
 NOTES_FILE = "notes.json"
-LISTEN_KINDS = ("bookish", "word-for-word", "sentence-shape", "register", "address", "flow", "meaning")
+LISTEN_KINDS = ("bookish", "rare", "word-for-word", "sentence-shape", "register", "address", "flow", "meaning")
+# The kind of edit a human line of a polish run takes: a word viewers
+# would not know, swapped for a plain one. At most RARE_OUT words in a row
+# go and RARE_IN come in their place; every other word stays.
+RARE = "rare"
+RARE_OUT = 3
+RARE_IN = 4
 # New warnings of these kinds, on an edited cue, its sentence group or its
 # repeat pair, drop the edit. Reading speed is held by the budget instead.
 GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term rendering", "term variant", "term drift"}
@@ -1702,12 +1711,24 @@ def _listen_notes(work: Path) -> dict[int, dict]:
     return {int(n): v for n, v in json.loads(path.read_text(encoding="utf-8")).items()}
 
 
+def _swaps_a_word(before: list[str], after: list[str]) -> bool:
+    """The edit changes one run of at most RARE_OUT words into at most
+    RARE_IN, and no other word; where the line breaks does not count."""
+    a, b = ([turkish.lower(w) for w in turkish.WORD_RE.findall(_plain(x))] for x in (before, after))
+    changed = [op for op in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal"]
+    if len(changed) != 1:
+        return False
+    _, i1, i2, j1, j2 = changed[0]
+    return 1 <= i2 - i1 <= RARE_OUT and 1 <= j2 - j1 <= RARE_IN
+
+
 def listen_gate(work: Path) -> dict:
     """Hold the listeners' edits to the checks. First each listener's
     change file becomes its fix file (`_take_found`), leaving out a change
     whose `current` is not its cue's line. An edit is dropped when it
     is not on a cue of a listen part, when it changes a human line of a
-    polish run, when the cue goes over its budget,
+    polish run in any way but swapping a rare word (`_swaps_a_word`),
+    when the cue goes over its budget,
     or when its cue, its sentence group or its repeat pair gains a hard
     fail or a new warning of a kind in GATE_WARNINGS. The checks then run
     again on what is left, and an edit still causing a new problem is
@@ -1720,6 +1741,7 @@ def listen_gate(work: Path) -> dict:
     budgets = {int(n): v for n, v in json.loads(budgets_file.read_text(encoding="utf-8")).items()}
     frame = _listen_frame(work)
     wrong, found_problems = _take_found(work, before)
+    notes = _listen_notes(work)
     files = sorted(out.glob("fix_listen_*.txt"))
     edits: dict[int, list[str]] = {}
     home: dict[int, Path] = {}
@@ -1734,7 +1756,7 @@ def listen_gate(work: Path) -> dict:
             edits[n], home[n] = lines, f
             if n not in budgets:
                 dropped[n] = "not a listen cue"
-            elif n in human:
+            elif n in human and not (notes.get(n, {}).get("kind") == RARE and _swaps_a_word(before[n], lines)):
                 dropped[n] = "human line"
             elif len(_plain(lines)) > budgets[n]:
                 dropped[n] = "over budget"
@@ -1772,6 +1794,7 @@ def listen_gate(work: Path) -> dict:
         "kept_cues": sorted(live),
         "spoken_cues": len(budgets),
         "human_cues": len(human & set(budgets)),
+        "human_cues_with_a_word_swapped": sorted(n for n in live if n in human),
         "dropped": by_reason,
         "passes": passes,
         "left_unblamed": [{"cue": x["cue"], "check": x["check"]} for x in left],
@@ -1882,7 +1905,10 @@ def listen_summary(work: Path) -> list[str]:
         sure = sum(1 for n in gate["kept_cues"] if notes.get(n, {}).get("sure"))
         lines.append(f"- Kinds kept: {', '.join(f'{k} {v}' for k, v in kinds.most_common())}; sure {sure}")
     if gate.get("human_cues"):
-        lines.append(f"- Human lines read for the scene and left as they are: {gate['human_cues']}")
+        swapped = gate.get("human_cues_with_a_word_swapped", [])
+        lines.append(f"- Human lines read for the scene and left as they are: {gate['human_cues'] - len(swapped)}")
+        if swapped:
+            lines.append(f"- Human lines with a rare word swapped for a plain one: {len(swapped)} ({cues(swapped)})")
     for why, ns in gate["dropped"].items():
         lines.append(f"- Dropped by the gate, {why}: {len(ns)} ({cues(ns)})")
     lines.append(f"- Written back by the meaning check: {len(written_back)} ({cues(written_back)})")
