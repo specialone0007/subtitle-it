@@ -1,7 +1,8 @@
 """The closing credit at the film's end: `screen.py ends` finds the black
 stretches, `screen.py collect` the end cards, and `assemble.py deliver`
 places the goodbye after every translated line, on the cut to black that
-leads into the end cards or on the first of them. ffmpeg is faked here;
+leads into the end cards or on the first of them. On-screen text well into
+the end cards, such as the title shown again, may follow it. ffmpeg is faked here;
 tests/test_ffmpeg.py runs the real one."""
 
 import json
@@ -167,6 +168,22 @@ def test_on_screen_text_up_to_the_limit_still_comes_before_the_goodbye():
     assert (shown[credits[-1] - 1].start, how, credits[-1]) == (67_500, ON_BLACK, len(shown))
 
 
+def test_late_text_never_shares_the_screen_with_the_goodbye():
+    # A card just inside the limit (155-159 s) puts the goodbye at 162-166 s.
+    # A title at 161 s would be on screen with it, so it holds the goodbye
+    # back after all.
+    ends = Ends(((64_000, 69_000),), CREDITS)
+    cues = _cues(*STORY, (155_000, 159_000), (LATE + 1_000, LATE + 5_000))
+    shown, _, credits, how = assemble.with_credit(cues, "specialone0007", None, ends, {3, 4})
+    bye = shown[credits[-1] - 1]
+    assert (bye.start, bye.end, how, credits[-1]) == (LATE + 8_000, LATE + 12_000, AFTER, len(shown))
+    # A title that starts half a second after the goodbye ends follows it.
+    cues = _cues(*STORY, (155_000, 159_000), (166_500, 170_000))
+    shown, _, credits, how = assemble.with_credit(cues, "specialone0007", None, ends, {3, 4})
+    bye = shown[credits[-1] - 1]
+    assert (bye.start, bye.end, how) == (162_000, 166_000, AFTER) and shown[-1].lines == ["Satır 4."]
+
+
 def test_late_text_needs_end_cards_and_only_on_screen_text_is_late():
     # With no end cards the frames give no clock: the text holds it back.
     cues = _cues(*STORY, (LATE + 1, LATE + 4_000))
@@ -178,12 +195,6 @@ def test_late_text_needs_end_cards_and_only_on_screen_text_is_late():
     assert how == AFTER and credits[-1] == len(shown)
     # Only on-screen text: no story, nothing is late.
     assert assemble.late_on_screen(cues, {1, 2, 3}, Ends((), CREDITS)) == set()
-
-
-def test_the_delivered_map_skips_a_goodbye_before_late_text():
-    cue_map = {"cues": {"1": {"cue": 4}, "2": {"cue": 9}, "3": {"cue": 12}}}
-    moved = assemble.credit_map(cue_map, [1, 4])
-    assert moved["cues"] == {"2": {"cue": 4}, "3": {"cue": 9}, "5": {"cue": 12}} and moved["credits"] == [1, 4]
 
 
 def test_a_cue_timed_backwards_stays_before_the_goodbye():

@@ -1794,6 +1794,8 @@ CREDIT_NAME_MAX = layout.MAX_LINE
 # LATE_TEXT_MS after the end cards start (late_on_screen): the film's title
 # shown again at the end of the credits would otherwise push the goodbye
 # minutes into them, and it then comes after the goodbye, in time order.
+# Late text that would start before the goodbye ends, plus CREDIT_GAP,
+# holds it back after all, so the two are never on screen together.
 # From half a second after that
 # it starts on the cut to black that leads into the end cards, else on the
 # first end card; with neither, 3 s after the last line. When the video's
@@ -1918,7 +1920,18 @@ def goodbye_at(
     cue numbers that are on-screen text, for late_on_screen."""
     ends = ends or Ends()
     late = late_on_screen(cues, on_screen, ends)
-    floor = goodbye_floor([c for c in cues if c.n not in late])
+    while True:
+        bye = _goodbye_after(goodbye_floor([c for c in cues if c.n not in late]), video_end, ends)
+        # Late text that would start before the goodbye is over, and its
+        # gap, holds it back after all: the two are never on screen together.
+        clash = {c.n for c in cues if bye is not None and c.n in late and c.start < bye.end + CREDIT_GAP}
+        if not clash:
+            return bye
+        late -= clash
+
+
+def _goodbye_after(floor: int, video_end: int | None, ends: Ends) -> Goodbye | None:
+    """goodbye_at's placement after `floor`, the last moment it waits for."""
     earliest = floor + CREDIT_GAP
     start = end_start(ends.cards, floor, ends.tail_end)
     black = None
