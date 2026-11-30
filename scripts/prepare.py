@@ -764,6 +764,94 @@ def retimed(timing: list[srt.Cue], plan_path: Path) -> dict[int, tuple[int, int]
     return came_with
 
 
+# One short sentence that the timing file cuts into two cues, the second
+# shown right after the first, is shown whole: the first part alone is gone
+# before it is read. Together the two parts are at most WHOLE_MAX_CHARS
+# long and stay WHOLE_MAX_MS at most, the longest a cue is shown
+# (`layout.MAX_SHOWN_MS`).
+WHOLE_GAP_MS = 150
+WHOLE_MAX_CHARS = 60
+WHOLE_MAX_MS = 7000
+WHOLE_END_RE = re.compile(r"[.?!][\"'”’)\]]*$")
+ITALIC_LINE_RE = re.compile(r"\s*<i>(.*)</i>\s*", re.I)
+
+
+def one_sentence(a: srt.Cue, b: srt.Cue, hi: bool) -> list[str] | None:
+    """The lines of the one cue that `a` and the cue right after it make
+    when the two are one short sentence cut in two, else None.
+
+    Each is one line of speech, and `b` starts within WHOLE_GAP_MS of the
+    end of `a`. `a` stops in the middle of the sentence (on a letter, a
+    digit or a comma), `b` goes on in lower case and ends the sentence. A
+    cue with two speakers, a song line, or a sound description in `b`
+    is left alone, and so is a pair only one of which is in italics."""
+    if not 0 <= b.start - a.end <= WHOLE_GAP_MS or b.end - a.start > WHOLE_MAX_MS:
+        return None
+    if len(a.lines) != 1 or len(b.lines) != 1 or srt.is_lyric(a.lines) or srt.is_lyric(b.lines):
+        return None
+    said_a, said_b = srt.strip_hi(a.lines, hi)[0], srt.strip_hi(b.lines, hi)[0]
+    if len(said_a) != 1 or [ln.strip() for ln in said_b] != [b.lines[0].strip()]:
+        return None
+    if srt.is_dash_line(said_a[0]) or srt.is_dash_line(said_b[0]):
+        return None
+    first, second = a.lines[0].strip(), b.lines[0].strip()
+    italic = [ITALIC_LINE_RE.fullmatch(ln) for ln in (first, second)]
+    if all(italic):
+        first, second = (m.group(1).strip() for m in italic)
+    if srt.TAG_RE.search(first) or srt.TAG_RE.search(second):
+        return None
+    ta, tb = srt.strip_tags(said_a[0]).strip(), second
+    if not ta or not tb or not (ta[-1].isalnum() or ta[-1] == ",") or not tb[0].islower():
+        return None
+    if not WHOLE_END_RE.search(tb) or len(ta) + 1 + len(tb) > WHOLE_MAX_CHARS:
+        return None
+    lines = srt.wrap(f"{first} {second}")
+    return [f"<i>{ln}</i>" for ln in lines] if all(italic) else lines
+
+
+def whole_sentences(
+    timing: list[srt.Cue], came_with: dict[int, tuple[int, int]], hi: bool
+) -> tuple[list[srt.Cue], dict[int, tuple[int, int]], set[int]]:
+    """The timing cues with each short sentence cut in two as one cue
+    (`one_sentence`), numbered again from 1, the times `--retime` moved
+    cues from under the new numbers, and the numbers of the joined cues.
+    A joined cue starts where its first part starts and ends where its
+    second part ends. The same file gives the same cues on every build,
+    shifted or not."""
+    order = by_start(timing)
+    songs = srt.italic_songs(order)
+    second: dict[int, tuple[srt.Cue, list[str]]] = {}
+    gone: set[int] = set()
+    for a, b in zip(order, order[1:]):
+        if a.n in gone or a.n in songs or b.n in songs:
+            continue
+        lines = one_sentence(a, b, hi)
+        if lines:
+            second[a.n] = (b, lines)
+            gone.add(b.n)
+    if not second:
+        return timing, came_with, set()
+    out: list[srt.Cue] = []
+    old_times: dict[int, tuple[int, int]] = {}
+    whole: set[int] = set()
+    for c in timing:
+        if c.n in gone:
+            continue
+        n = len(out) + 1
+        if c.n not in second:
+            if c.n in came_with:
+                old_times[n] = came_with[c.n]
+            out.append(srt.Cue(n=n, start=c.start, end=c.end, ts=c.ts, lines=c.lines))
+            continue
+        b, lines = second[c.n]
+        if c.n in came_with or b.n in came_with:
+            old_times[n] = (came_with.get(c.n, (c.start, c.end))[0], came_with.get(b.n, (b.start, b.end))[1])
+        ts = f"{c.ts.split('-->')[0].strip()} --> {b.ts.split('-->')[1].strip()}"
+        out.append(srt.Cue(n=n, start=c.start, end=b.end, ts=ts, lines=lines))
+        whole.add(n)
+    return out, old_times, whole
+
+
 # A file shares the timing file's times when more than half of the retimed
 # cues have a cue of that file starting within this of their old start.
 SAME_TIMES_MS = 50
@@ -860,6 +948,8 @@ def build(
     # placed around them. `came_with` keeps the old times by cue number.
     came_with = retimed(timing, retime_path) if retime_path is not None else {}
     retimed_cues = len(came_with) if retime_path is not None else None
+    # A short sentence cut in two is one cue from here on, for every step.
+    timing, came_with, whole = whole_sentences(timing, came_with, hearing_impaired["timing"])
 
     # On-screen text the timing file lacks joins it as cues of its own, so
     # every later step (pairing, chunks, the delivered file) treats them
@@ -959,10 +1049,13 @@ def build(
                 screen_summary["picture"] = {**screen_summary["picture"], **picture_counts(entries)}
         timing = []
         old_numbers, came_with = came_with, {}
+        old_whole, whole = whole, set()
         for i, (c, e) in enumerate(merged, 1):
             if c is not None:
                 if c.n in old_numbers:
                     came_with[i] = old_numbers[c.n]
+                if c.n in old_whole:
+                    whole.add(i)
                 timing.append(srt.Cue(n=i, start=c.start, end=c.end, ts=c.ts, lines=c.lines))
             else:
                 ts = f"{srt.fmt_ms(e['start'])} --> {srt.fmt_ms(e['end'])}"
@@ -1065,6 +1158,9 @@ def build(
             # The times `--retime` moved the cue from, for a later step that
             # pairs a file cut like the timing file (pairing_view).
             row["came_with"] = list(came_with[c.n])
+        if c.n in whole:
+            # Two cues of the timing file, shown as one (`whole_sentences`).
+            row["whole_sentence"] = True
         if card:
             # The other tracks' text stands in where the source file has
             # none here; `chunks` shows the rest of the languages.
@@ -1151,6 +1247,7 @@ def build(
         "timing_encoding": enc,
         "timing_chained": chained,
         "retimed_cues": retimed_cues,
+        "sentences_joined": len(whole),
         "source_paired_from_other_file": src_pairs is not None,
         "cues_without_source_text": unpaired,
         "has_english": en_path is not None,

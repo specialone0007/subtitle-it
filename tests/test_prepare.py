@@ -190,3 +190,120 @@ def test_a_retimed_line_keeps_its_own_english_when_a_card_before_it_renumbers_th
     # The moved line is cue 3 now, and its old times went with it.
     assert (rows[2]["n"], rows[2]["start"], rows[2]["came_with"]) == (3, 22_000, [20_000, 21_500])
     assert [r["n"] for r in rows if "came_with" in r] == [3]
+
+
+# --- a short sentence the timing file cuts into two cues ---
+
+
+def _c(n, start, end, *lines):
+    return srt.Cue(n, start, end, f"{srt.fmt_ms(start)} --> {srt.fmt_ms(end)}", list(lines))
+
+
+def _two(first, second, gap=100, hi=False):
+    return prepare.one_sentence(_c(1, 1000, 1800, first), _c(2, 1800 + gap, 3500, second), hi)
+
+
+def test_a_short_sentence_cut_into_two_cues_is_one_line():
+    assert _two("And the only key", "was in her coat.") == ["And the only key was in her coat."]
+    assert _two("Well,", "maybe tomorrow?") == ["Well, maybe tomorrow?"]
+    # Over 42 characters it takes two lines.
+    assert _two("Before the ferry left,", "she tried to tell us something.") == [
+        "Before the ferry left,",
+        "she tried to tell us something.",
+    ]
+    # Both parts in italics: one line in italics.
+    assert _two("<i>And the only key</i>", "<i>was in her coat.</i>") == ["<i>And the only key was in her coat.</i>"]
+    # A speaker's label goes with the line, and is cleaned with it later.
+    assert _two("MARA: And the only key", "was in her coat.", hi=True) == ["MARA: And the only key was in her coat."]
+
+
+def test_two_cues_that_are_not_one_short_sentence_stay_apart():
+    # Not shown right after each other, or overlapping.
+    assert _two("And the only key", "was in her coat.", gap=prepare.WHOLE_GAP_MS + 1) is None
+    assert _two("And the only key", "was in her coat.", gap=-10) is None
+    # The first part ends a sentence, or the second starts a new one.
+    assert _two("And then she left.", "with the key.") is None
+    assert _two("And the only key...", "was in her coat.") is None
+    assert _two("And the only key", "Was in her coat.") is None
+    # The sentence goes on after the second part.
+    assert _two("And the only key", "was in her coat,") is None
+    assert _two("And the only key", "was in her coat") is None
+    # Too long to be a short sentence.
+    assert _two("And the only key to the harbour office", "was in the pocket of her coat.") is None
+    # Two speakers, a song, a sound description, italics on one part only.
+    assert _two("- And the only key", "was in her coat.") is None
+    assert _two("♪ And the only key", "was in her coat. ♪") is None
+    assert _two("And the only key", "(sighs) was in her coat.", hi=True) is None
+    assert _two("<i>And the only key</i>", "was in her coat.") is None
+    assert (
+        prepare.one_sentence(_c(1, 1000, 1800, "And the only key"), _c(2, 1900, 3500, "was in her coat,", "she said."), False)
+        is None
+    )
+    # Together they would stay longer than a cue is shown.
+    assert prepare.one_sentence(_c(1, 1000, 5000, "And the only key"), _c(2, 5000, 8100, "was in her coat."), False) is None
+
+
+def test_the_joined_cue_takes_both_parts_times_and_the_cues_are_numbered_again():
+    cues = [
+        _c(1, 1000, 2000, "Come in."),
+        _c(2, 3000, 3800, "And the only key"),
+        _c(3, 3900, 5500, "was in her coat."),
+        _c(4, 7000, 8000, "Goodbye."),
+    ]
+    # The retime plan had moved cues 3 and 4.
+    out, old_times, whole = prepare.whole_sentences(cues, {3: (4100, 5700), 4: (7200, 8200)}, False)
+    assert [(c.n, c.start, c.end, c.lines) for c in out] == [
+        (1, 1000, 2000, ["Come in."]),
+        (2, 3000, 5500, ["And the only key was in her coat."]),
+        (3, 7000, 8000, ["Goodbye."]),
+    ]
+    assert out[1].ts == "00:00:03,000 --> 00:00:05,500"
+    assert old_times == {2: (3000, 5700), 3: (7200, 8200)} and whole == {2}
+    # Nothing to join: the cues as they came.
+    assert prepare.whole_sentences(cues[:2], {}, False) == (cues[:2], {}, set())
+
+
+WHOLE = """1
+00:00:01,000 --> 00:00:03,000
+Come in.
+
+2
+00:00:04,000 --> 00:00:04,800
+And the only key
+
+3
+00:00:04,900 --> 00:00:06,500
+was in her coat.
+
+4
+00:00:08,000 --> 00:00:10,000
+Goodbye.
+"""
+
+
+def test_build_shows_a_short_sentence_cut_in_two_as_one_cue(tmp_path: Path):
+    (tmp_path / "en.srt").write_text(WHOLE, encoding="utf-8")
+    w = tmp_path / "work"
+    summary = prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt")
+    assert (summary["cues"], summary["sentences_joined"]) == (3, 1)
+    rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
+    assert [(r["n"], r["start"], r["end"], r["source"]) for r in rows] == [
+        (1, 1000, 3000, ["Come in."]),
+        (2, 4000, 6500, ["And the only key was in her coat."]),
+        (3, 8000, 10000, ["Goodbye."]),
+    ]
+    assert [r.get("whole_sentence", False) for r in rows] == [False, True, False]
+    timing, _ = srt.parse(w / "timing.srt")
+    assert [(c.n, c.ts) for c in timing][1] == (2, "00:00:04,000 --> 00:00:06,500")
+
+
+def test_build_joins_the_sentence_after_the_lines_are_retimed(tmp_path: Path):
+    (tmp_path / "en.srt").write_text(WHOLE, encoding="utf-8")
+    # The plan moves the second part 300 ms earlier, and names the file's own numbers.
+    plan = {"cues": [{"n": 3, "start": 4900, "end": 6500, "new_start": 4840, "new_end": 6200}]}
+    (tmp_path / "retime.json").write_text(json.dumps(plan), encoding="utf-8")
+    w = tmp_path / "work"
+    summary = prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt", retime_path=tmp_path / "retime.json")
+    assert (summary["retimed_cues"], summary["sentences_joined"]) == (1, 1)
+    row = json.loads((w / "cues.json").read_text(encoding="utf-8"))[1]
+    assert (row["start"], row["end"], row["came_with"]) == (4000, 6200, [4000, 6500])

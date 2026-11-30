@@ -491,3 +491,15 @@ def test_seed_cleans_the_turkish_by_its_own_flag(tmp_path: Path, flagged: bool):
     texts = _seeded(w)
     assert texts[1] == (["Evet."] if flagged else ["Evet (iç çeker)."])
     assert texts[2] == ["(Orada mısın?)"] and texts[3] == ["BÖLÜM 1: Başlangıç"]
+
+
+def test_seed_writes_the_halves_of_a_joined_sentence_as_one_sentence(tmp_path: Path):
+    en = "1\n00:00:01,000 --> 00:00:01,800\nAnd the only key\n\n2\n00:00:01,900 --> 00:00:03,500\nwas in her coat.\n"
+    tr = "1\n00:00:01,000 --> 00:00:01,800\nTek anahtar da\n\n2\n00:00:01,900 --> 00:00:03,500\nonun paltosundaydı.\n"
+    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
+    (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
+    w = tmp_path / "work"
+    assert prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt")["sentences_joined"] == 1
+    out = polish.seed(w, tmp_path / "tr.srt")
+    assert (out["cues"], out["seeded"], out["joined"], out["carried_groups"]) == (1, 1, 1, 0)
+    assert assemble.load_translation(w)[0] == {1: ["Tek anahtar da onun paltosundaydı."]}
