@@ -128,7 +128,7 @@ LINE_JOIN_RE = re.compile(r"(?:^|\s)/(?:\s|$)")
 # A Turkish sound standing as a sentence of its own ("Kapı açık. Haa."):
 # a sound turn whose dash went may still hold it. Not "ay", an everyday
 # word (month, moon).
-TR_SOUND_RE = re.compile(r"(?:^|[.!?…]\s+)(?:ah+|a{2,}|ha{2,}|of+|öf+|uf+|hı+|hı+m+|vay)[.!?…]", re.I)
+TR_SOUND_RE = re.compile(r"(?:^|[.!?…]\s+)(?:ah+|a{2,}|ha{2,}|(?:ha){2,}h?|hah+|of+|öf+|uf+|hı+|hı+m+|vay)[.!?…]", re.I)
 
 
 def word_italics(lines: list[str]) -> bool:

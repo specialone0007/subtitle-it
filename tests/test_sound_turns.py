@@ -128,7 +128,7 @@ def test_an_unmarked_cue_still_keeps_its_dashes(work: Path):
     assert [(x["cue"], x["check"]) for x in hard] == [(3, "dialogue dashes")]
 
 
-@pytest.mark.parametrize("left", ["Hartley! Ah.", "Hartley!\nAh.", "Hartley!\nHaa."])
+@pytest.mark.parametrize("left", ["Hartley! Ah.", "Hartley!\nAh.", "Hartley!\nHaa.", "Hartley!\nHaha.", "Hartley! Hah!"])
 def test_a_sound_left_with_no_dash_is_warned(work: Path, left: str):
     _write(work, {**TR, 1: left})
     r = assemble.run_checks(work)
@@ -150,6 +150,16 @@ def test_review_notes_say_dropped_kept_or_kept_with_no_reason(work: Path):
     (work / "out" / "flags_01.txt").write_text("2: sound kept: the other speaker reacts to it\n", encoding="utf-8")
     part = Path(assemble.review_parts(work)["parts"][0]["file"]).read_text(encoding="utf-8")
     assert "sound turn 1: kept, the translator says why" in part
+
+
+def test_a_sound_turn_trailing_off_carries_no_sentence_into_the_next_cue():
+    # "- Uh..." ends without a full stop, but a sound turn is no sentence
+    # going on: only the speech is read.
+    kept = [srt.Cue(1, 1000, 2000, "", ["- Hartley!", "- Uh..."]), srt.Cue(2, 2100, 3000, "", ["Come in."])]
+    rows = {1: {"source": ["- Hartley!", "- Uh..."], "sound_turn": 2}, 2: {"source": ["Come in."]}}
+    assert assemble.sentence_groups(kept, rows) == []
+    del rows[1]["sound_turn"]
+    assert assemble.sentence_groups(kept, rows) == [[1, 2]]
 
 
 def test_a_cue_that_holds_the_next_is_not_counted_or_called_kept(tmp_path: Path):
