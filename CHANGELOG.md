@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.17.0 (2026-12-02)
+
+Fewer sounds on screen. When one of two speakers in a line only makes a
+sound ("- Hartley! / - Ah."), that sound is now left out, since the viewer
+hears it anyway and it crowds busy scenes. It stays when the line before
+or after needs it, and a sound that answers or asks a question always
+stays. Lines that are only a pain, effort or laugh sound ("Oof!",
+"Ouch!", "Ha-ha") are left out like "Oh." already was.
+
+- `srt.py` adds pain, effort and laugh sounds to the bare sounds left
+  out whole; "Shh", "Oops" and "Uh-oh" stay. `sound_turn` finds a
+  two-speaker line whose one turn is only a sound, never right after a
+  question and never one that asks.
+- `prepare.py` marks that turn, shows it in the chunk as `sound turn: N`
+  and counts the marks.
+- The dash check lets a marked line lose that turn's dash, warns when the
+  sound still stands as its own sentence, tells the reviewer whether
+  each one was dropped or kept, and reports how many were. A line the
+  human file joins with the next is not counted, since its dashes cannot
+  tell.
+- The translator drops a marked turn unless it gives a reason; the
+  reviewer, listener and polish fixer follow the same rule.
+- On ten test films' sources: 11 more sound-only lines left out and 50
+  sound turns marked. On one test film's polish run all 15 marked sounds
+  were gone from the delivered file, none of them needed.
+
 ## 0.16.1 (2026-12-02)
 
 Five fixes found on one test film. A scene whose source timing falls many

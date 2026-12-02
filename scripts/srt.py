@@ -1143,9 +1143,13 @@ def _italic_runs(cues: list[Cue], kinds: list[str | None], loose: bool) -> list[
 
 # Sounds the audience understands from the audio, which the Netflix
 # Turkish style guide (I.22) leaves unsubtitled when they stand alone.
-# Each pattern takes stretched spellings: "Ohh", "Hmmm", "Uhh".
+# Each pattern takes stretched spellings: "Ohh", "Hmmm", "Uhh". Pain,
+# effort and a laugh count too ("Oof", "Ow", "Argh", "Ha-ha"): oof needs
+# two o's, so the word "of" is never one. Left out on purpose, as each
+# says something a viewer may need: "Shh" (be quiet), "Oops", "Uh-oh".
 BARE_SOUNDS = re.compile(
-    r"(?:a+h+|o+h+|o+o+h+|h+u+h+|h+m+|m+h*m+|u+h+|u+m+|e+r+|e+h+|a+w+|u+g+h+|w+h+o+a+|w+o+w+|m+)",
+    r"(?:a+h+|o+h+|o+o+h+|h+u+h+|h+m+|m+h*m+|u+h+|u+m+|e+r+|e+h+|a+w+|u+g+h+|w+h+o+a+|w+o+w+|m+"
+    r"|o{2,}f+|o+w+|o+u+c+h+|a+r+g+h+|a+g+h+|h+a+(?:-?h+a+)*h*|p+h+e+w+|w+h+o+o+)",
     re.I,
 )
 # A yes or no said as a sound: subtitled as a word when it answers a
@@ -1174,6 +1178,46 @@ def is_bare_sound(lines: list[str]) -> bool:
     counts too; the caller keeps it when it answers a question."""
     words = _sound_tokens(lines)
     return bool(words) and all(BARE_SOUNDS.fullmatch(w) or ANSWER_SOUNDS.fullmatch(w) for w in words)
+
+
+def _asks(lines: list[str]) -> bool:
+    return bool(lines) and strip_tags(lines[-1]).strip().endswith("?")
+
+
+def sound_turn(
+    said: list[str],
+    timing: list[str],
+    en: list[str] | None,
+    asked: bool,
+    prev: list[str] | None,
+) -> int | None:
+    """In a two-speaker cue, the turn (1 or 2) that is only a bare sound,
+    when a translation may leave it out: "- Hartley! / - Ah.". The viewer
+    hears it, and on a busy screen it is one more line to read.
+
+    None when the sound may say something: it follows a question (the
+    turn before it, or `asked` for the first turn, ends with "?"), or it
+    asks ("- Theo, come. / - Hmm?"). None too when the English, if it
+    has text here, does not show the same turn as a sound (German "- Wer?
+    / - Er."), when the timing text has another number of turns, when
+    the cue holds a lyric, or when its "- " only carries on the sentence
+    of the cue before (`continues_from`)."""
+    if continues_from(prev, said) or any(is_lyric([ln]) for ln in said):
+        return None
+    parts = turns(said)
+    if len(parts) != 2 or len(turns(timing)) != 2:
+        return None
+    bare = [is_bare_sound(p) for p in parts]
+    if bare.count(True) != 1:
+        return None
+    i = bare.index(True)
+    if en:
+        en_parts = turns(en)
+        if len(en_parts) != 2 or not is_bare_sound(en_parts[i]):
+            return None
+    if _asks(parts[i]) or (asked if i == 0 else _asks(parts[0])):
+        return None
+    return i + 1
 
 
 def _coverage(a: list[Cue], b: list[Cue]) -> list[float]:

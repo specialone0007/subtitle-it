@@ -204,8 +204,10 @@ sounds; they are not in the delivered file. Keep its `hearing_impaired`,
 `cues_with_tags_or_labels_removed` and `sound_only_cues_dropped` for the
 report, and its `warnings`. Whatever `--hi` says, `build` also leaves out,
 as the Netflix Turkish style guide does, a cue that is only a bare sound
-the audience hears ("Oh.", "Hmm?"); a yes or no said as a sound right
-after a question stays. It marks the cues that are all song lyrics; step
+the audience hears ("Oh.", "Hmm?", "Ouch!"); a yes or no said as a sound
+right after a question stays. In a two-speaker cue it marks a turn that
+is only a sound (`sound_turn_cues` counts them); the translation leaves
+it out unless the line before or after needs it. It marks the cues that are all song lyrics; step
 6–7 decides which songs are translated. `lyrics_unmarked` true means the
 files mark no lyric at all, so `song_cues` is 0 even if the film has
 songs: the bible writer finds them. Keep `bare_sound_cues_dropped`,
@@ -789,7 +791,8 @@ and early said apart; measured against the transcript,
 the share in `within_ms`; either way said as a share of the `lines_measured`, not of
 every line), any other timing shift and sync verdict, whether each source file is hearing-impaired and how
 many cues lost tags or labels and how many sound-only cues were left
-out, how many bare sounds were left out, where the goodbye went
+out, how many bare sounds were left out, the sound turns as the check's
+`sound_turns` gives them ("sound turns: 6 marked, 5 dropped"), where the goodbye went
 (`deliver`'s `goodbye`: `cut to black before the end cards`, `first end
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
 when it had one), the songs (song cues found,

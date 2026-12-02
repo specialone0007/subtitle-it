@@ -125,6 +125,10 @@ VE_OPENING_RE = re.compile(r"^\s*(?:<i>)?\s*(?:-\s*)?(?:<i>)?Ve\s")
 # A slash standing alone ("var ya… / Oysa"), as the agents' listings join
 # a cue's lines. An agent that copies it back means a line break.
 LINE_JOIN_RE = re.compile(r"(?:^|\s)/(?:\s|$)")
+# A Turkish sound standing as a sentence of its own ("Kapı açık. Haa."):
+# a sound turn whose dash went may still hold it. Not "ay", an everyday
+# word (month, moon).
+TR_SOUND_RE = re.compile(r"(?:^|[.!?…]\s+)(?:ah+|a{2,}|ha{2,}|(?:ha){2,}h?|hah+|of+|öf+|uf+|hı+|hı+m+|vay)[.!?…]", re.I)
 
 
 def word_italics(lines: list[str]) -> bool:
@@ -548,6 +552,17 @@ def _source_lines(row: dict) -> list[str]:
     return [srt.strip_tags(ln).strip() for ln in (row.get("en") or row.get("source") or row.get("timing_lines") or [])]
 
 
+def _speech_lines(row: dict) -> list[str]:
+    """The source lines without a marked sound turn: "- Uh..." is no
+    sentence going on into the next cue."""
+    lines = _source_lines(row)
+    turn = row.get("sound_turn")
+    if not turn:
+        return lines
+    parts = srt.turns(lines)
+    return [ln for k, part in enumerate(parts, 1) if k != turn for ln in part] if len(parts) == 2 else lines
+
+
 def _runs_on(lines: list[str]) -> bool:
     """The cue's sentence goes on in the next cue: a line ends without a
     full stop, a question mark or an exclamation mark ("..." counts as
@@ -585,7 +600,7 @@ def sentence_groups(kept: list[srt.Cue], rows: dict[int, dict]) -> list[list[int
             run = []
             continue
         run.append(c.n)
-        if not _runs_on(_source_lines(row)):
+        if not _runs_on(_speech_lines(row)):
             if 2 <= len(run) <= MAX_SENTENCE_CUES:
                 groups.append(run)
             run = []
@@ -872,7 +887,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     next_start = {a.n: b.start for a, b in zip(by_start, by_start[1:])}
     prev_lines = {b.n: a.lines for a, b in zip(by_start, by_start[1:])}
     parts: dict[int, list[layout.Part]] = {}
-    extended = 0
+    extended = sound_turns = sound_turns_dropped = 0
     for c in kept:
         tr = texts.get(c.n)
         if tr is None:
@@ -911,6 +926,17 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         allowed = {src_dashes}
         if form:
             allowed = {srt.dash_lines(form), max(srt.dash_lines(form), src_dashes)}
+        if rows[c.n].get("sound_turn"):
+            # One speaker's turn is only a sound: the Turkish may leave it
+            # out, and the one speaker left has no dash.
+            allowed.add(0)
+            # A cue that also holds the next one keeps that cue's dashes, so
+            # its dashes cannot tell whether the sound is gone: not counted.
+            if not rows[c.n].get("carries"):
+                sound_turns += 1
+                sound_turns_dropped += not srt.dash_lines(tr)
+            if not srt.dash_lines(tr) and TR_SOUND_RE.search(srt.strip_tags(" ".join(tr))):
+                w(c.n, "sound turn", "the sound turn's dash is gone but a sound still stands as its own sentence")
         if srt.dash_lines(tr) not in allowed:
             want = f"human file {srt.dash_lines(form)} (source {src_dashes})" if form else f"source {src_dashes}"
             h(c.n, "dialogue dashes", f"{want}, Turkish {srt.dash_lines(tr)}")
@@ -1142,6 +1168,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         "sound_only_cues": len(sound_only) - len(left_why),
         "bare_sounds_left_out": sum(1 for v in left_why.values() if v == "sound"),
         "songs_left_out": sum(1 for v in left_why.values() if v == "song"),
+        "sound_turns": {"marked": sound_turns, "dropped": sound_turns_dropped},
         "delivered_cues": len(shown),
         "split_cues": sum(1 for p in parts.values() if len(p) > 1),
         "extended_cues": extended,
@@ -1194,6 +1221,22 @@ def _part_cuts(rows: list[dict], size: int) -> list[int]:
         hi = min(len(rows) - 1, max(lo, even + PART_SLACK))
         cuts.append(max(range(lo, hi + 1), key=lambda j: (rows[j]["start"] - rows[j - 1]["end"], -abs(j - even))))
     return cuts
+
+
+SOUND_KEPT = "sound kept:"
+
+
+def _sound_turn_note(turn: int, tr: list[str], flags: list[str], holds: bool = False) -> str:
+    """The review note on a cue whose turn `turn` is only a sound: dropped,
+    kept with the translator's reason, or kept with none. A cue that also
+    holds the next one keeps that cue's dashes, so they cannot tell."""
+    if holds:
+        return f"sound turn {turn}: drop it unless the line before or after needs it"
+    if not srt.dash_lines(tr):
+        return f"sound turn {turn}: dropped; put it back only if the line before or after needs it"
+    if any(f.lower().startswith(SOUND_KEPT) for f in flags):
+        return f"sound turn {turn}: kept, the translator says why"
+    return f"sound turn {turn}: kept, no reason given; drop it unless the line before or after needs it"
 
 
 def _translator_flags(work: Path) -> dict[int, list[str]]:
@@ -1326,8 +1369,15 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
         )
     for n, fl in _fixer_flags(work).items():
         notes.setdefault(holder_of.get(n, n), []).extend(f"fixer: {f}" for f in fl if not f.startswith("cue count: missing"))
-    for n, fl in _translator_flags(work).items():
+    flags = _translator_flags(work)
+    for n, fl in flags.items():
         notes.setdefault(holder_of.get(n, n), []).extend(f"translator: {f}" for f in fl)
+    # Every marked sound turn, so the reviewer sees what was dropped as
+    # well as what was kept.
+    for r in rows:
+        if r.get("sound_turn") and r["n"] in texts:
+            note = _sound_turn_note(r["sound_turn"], texts[r["n"]], flags.get(r["n"], []), bool(r.get("carries")))
+            notes.setdefault(r["n"], []).append(note)
     chunks_file = work / "chunks.json"
     chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() and not seeded else []
     joins = {c["first"] for c in chunks[1:]}
@@ -2559,6 +2609,7 @@ def _summary(result: dict) -> dict:
         "sound_only_cues": result["sound_only_cues"],
         "bare_sounds_left_out": result["bare_sounds_left_out"],
         "songs_left_out": result["songs_left_out"],
+        "sound_turns": result["sound_turns"],
         "delivered_cues": result["delivered_cues"],
         "split_cues": result["split_cues"],
         "extended_cues": result["extended_cues"],

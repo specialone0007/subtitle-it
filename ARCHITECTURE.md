@@ -224,6 +224,14 @@ spoken lines makes the run a polish run.
 descriptions and speaker names come out of the text first, and each name
 is kept as the cue's speaker hint.
 
+**Sounds the viewer hears.** A cue that is only a sound ("Oh.", "Hmm?",
+"Ouch!", a laugh) is left out, and `srt.BARE_SOUNDS` lists them; sounds in
+other source languages ("Aïe", "Au") are not in it. In a two-speaker cue
+whose one turn is only a sound ("- Hartley! / - Ah."), `srt.sound_turn`
+marks that turn, and the translator leaves it out unless the line before
+or after needs it. A sound right after a question, or one that asks, is
+never marked.
+
 **One sentence, one cue.** Some timing files cut a short sentence into
 two cues, the second right after the first. The first half alone is gone
 before it is read, so `build` shows the pair as one cue, before anything
@@ -618,7 +626,7 @@ Two examples of each kind, with invented cues:
 | --- | --- |
 | Missing, extra or empty cue | The Turkish has a cue the source lacks, lacks one, or leaves one empty |
 | `italic tags` | Italics differ from the source |
-| `dialogue dashes` | The dashes that mark two speakers differ from the source |
+| `dialogue dashes` | The dashes that mark two speakers differ from the source, except a marked sound turn left out with its dash |
 | Layout | The cue cannot be laid out in two lines of 42 characters |
 | Square brackets | With hearing-impaired tags on `remove` (the default), the Turkish holds `[` or `]` |
 | Speaker label or description | The Turkish holds a label or a parenthesis where the source cue had tags removed |
@@ -630,7 +638,9 @@ Two examples of each kind, with invented cues:
 Three warnings sit beside these: `left-out cue`, `sound-only cue` and,
 in a polish run, `carried cue`. Each means the Turkish has text for a
 cue the build left out, for one that holds only sounds, or for one its
-neighbour carries. That text is rejected and never delivered.
+neighbour carries. That text is rejected and never delivered. A fourth,
+`sound turn`, means a sound turn's dash went but the sound still stands
+as a sentence of its own ("Kapı açık. Haa.").
 
 **Warnings about reading**
 
