@@ -108,6 +108,16 @@ def test_parse_reports_repairs_from_a_file(tmp_path: Path):
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["repairs"] == 3
 
 
+def test_parse_puts_right_a_windows_character_read_as_a_hidden_one():
+    # A Windows-1252 ’ read as Latin-1 is U+0092, a box on a TV; U+0081 is
+    # empty in that code page and goes.
+    text = "1\n00:00:01,000 --> 00:00:02,000\nBen Rook\u0092um, Nell\u0081 değil.\n"
+    repairs: list[str] = []
+    [cue] = srt.parse_text(text, repairs)
+    assert cue.lines == ["Ben Rook’um, Nell değil."]
+    assert repairs == ["hidden characters put right: U+0081, U+0092"]
+
+
 def test_decode_turkish_cp1254_and_bom():
     raw = "Şey... Ağır bir gün.\nİyi geceler, Çağrı.\n".encode("cp1254") * 20
     text, enc = srt.decode(raw)

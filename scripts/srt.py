@@ -221,6 +221,18 @@ def decode(raw: bytes) -> tuple[str, str]:
     return raw.decode("cp1252", errors="replace"), "cp1252"
 
 
+# Control characters U+0080-U+009F are never meant in a subtitle: a file
+# once in Windows-1252 was read as Latin-1, so its ’ (0x92) became U+0092,
+# which a TV shows as a box. One test film's human Turkish file held one.
+# Each is read as the Windows-1252 character it was; the five bytes that
+# code page leaves empty are dropped.
+C1_RE = re.compile("[\u0080-\u009f]")
+
+
+def _from_cp1252(m: re.Match) -> str:
+    return bytes([ord(m.group(0))]).decode("cp1252", errors="ignore")
+
+
 def parse_text(text: str, repairs: list[str] | None = None) -> list[Cue]:
     """Parse SRT text into cues, tolerating two common faults.
 
@@ -235,6 +247,11 @@ def parse_text(text: str, repairs: list[str] | None = None) -> list[Cue]:
     def note(what: str) -> None:
         if repairs is not None:
             repairs.append(what)
+
+    stray = sorted(set(C1_RE.findall(text)))
+    if stray:
+        text = C1_RE.sub(_from_cp1252, text)
+        note("hidden characters put right: " + ", ".join("U+" + format(ord(ch), "04x").upper() for ch in stray))
 
     def more_text(lines: list[str]) -> None:
         # Text with no timestamp of its own belongs to the cue above. Before
