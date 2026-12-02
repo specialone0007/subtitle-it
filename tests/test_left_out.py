@@ -640,6 +640,48 @@ def test_a_spoken_line_or_a_long_pause_breaks_an_italic_song():
     assert srt.italic_songs(cues) == set()
 
 
+def test_a_song_under_a_fight_is_found_between_the_shouts():
+    texts = (
+        [
+            "Understood.",
+            "SINGER: (SINGING)\n<i>Down by the harbour lights</i>",  # 2
+            "<i>the boats come rolling in</i>",
+            "<i>and Nell was standing waiting</i>",
+            '<i>my father told me, "Son..."</i>',  # 5: a quote left hanging
+            "Get off me!",
+            "-(SCREAMING)\n-What was that?",
+            '<i>"Never sail at night"</i>',  # 8
+            "We need to talk.",  # the song stops a while
+        ]
+        + ["Fine." for _ in range(6)]
+        + [
+            "<i>Down by the harbour lights</i>",  # 16: the song again
+            "Let go!",
+            "<i>the boats come rolling in</i>",
+            "(GROANS)",
+            "<i>and Nell was standing waiting</i>",
+            "<i>under the morning light</i>",
+            "Cheers.",
+            "<i>I know it's late,</i>",  # 23: someone talking
+            "<i>but I made you this.</i>",
+        ]
+    )
+    cues = italic_film(texts)
+    for c in cues:
+        c.lines[:] = c.lines[0].split("\n")
+    assert srt.italic_songs(cues) == {2, 3, 4, 5, 8, 16, 18, 20, 21}
+
+
+def test_italic_voices_between_interviews_are_no_song():
+    texts = []
+    for k in range(6):
+        texts += [f"<i>when I worked on the {k}th floor,</i>", "[Mark] It was hard."]
+    assert srt.italic_songs(italic_film(texts)) == set()
+    # Another speaker's label above italics says a voice is speaking.
+    texts = ["PILOT: <i>Nearing the coast</i>", "<i>holding at two thousand</i>", "<i>turning left now</i>", "<i>all clear</i>"]
+    assert srt.italic_songs(italic_film(texts)) == set()
+
+
 def test_a_file_that_marks_its_songs_has_no_italic_songs():
     texts = ["<i>Down by the water</i>", "<i>where the boats go</i>", "<i>under the light</i>", "<i>far away</i>", "♪ La la ♪"]
     assert srt.italic_songs(italic_film(texts)) == set()

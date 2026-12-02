@@ -1011,10 +1011,19 @@ def lyric_lines(lines: list[str]) -> list[bool]:
 # lyric line rarely ends a sentence, speech mostly does. So a song is a run
 # of at least ITALIC_SONG_MIN_RUN whole-italic cues none of which ends with
 # . ! ? or …, no two more than ITALIC_SONG_MAX_GAP_MS apart. A single cue
-# ending with ? between two such cues stays in the run (a sung question);
-# a spoken line inside a song ("Wait...", "for someone!") breaks it. On one
-# anime film this found the opening and closing songs and the two songs in
-# between, and left the narration in italics before and inside them alone.
+# ending with ? between two such cues stays in the run (a sung question),
+# and so does one ending with ... inside quotes (a sung line that quotes
+# someone); a spoken line in italics inside a song ("Wait...", "for
+# someone!") breaks it. On one anime film this found the opening and
+# closing songs and the two songs in between, and left the narration in
+# italics before and inside them alone.
+#
+# A cue is judged without a singing label or tag, so "SINGER: (SINGING)"
+# above a lyric hides it no longer. Speech that is not
+# in italics, shouted over a song, breaks a run unless the run shows it is
+# a song: a singing label or tag, or a line of a song already found. In
+# one test film a song ran under a fight, its lines between the shouts; in
+# a documentary, italic voice-overs between interviews stay speech.
 ITALIC_SONG_MIN_RUN = 4
 ITALIC_SONG_MAX_GAP_MS = 15_000
 SENTENCE_END_RE = re.compile(r"[.!?…]$")
@@ -1033,31 +1042,86 @@ def italic_songs(cues: list[Cue]) -> set[int]:
     "[♪ soft music]" marks no lyric."""
     if any(is_lyric([ln]) for c in cues for ln in strip_hi(c.lines)[0]):
         return set()
+    sings = [bool(SINGING_RE.search(c.plain)) for c in cues]
     kinds: list[str | None] = []
-    for c in cues:
-        if not whole_italic(c.lines) or not re.search(r"\w", c.plain):
+    for c, sung in zip(cues, sings):
+        # Only a singing label or tag comes off: another speaker's label
+        # says the italics are a voice speaking.
+        said = strip_hi(c.lines, True)[0] if sung else c.lines
+        italic = whole_italic(c.lines) or (sung and bool(said) and whole_italic(said))
+        if not said or not italic or not re.search(r"\w", strip_tags(" ".join(said))):
             kinds.append(None)
             continue
-        end = strip_tags(c.lines[-1]).strip().rstrip("\"'”’)»").strip()
-        kinds.append("open" if not SENTENCE_END_RE.search(end) else "question" if end.endswith("?") else "end")
-    for i in range(1, len(kinds) - 1):
-        if kinds[i] == "question" and kinds[i - 1] == "open" and kinds[i + 1] == "open":
+        end = strip_tags(said[-1]).strip()
+        bare = end.rstrip("\"'”’)»").strip()
+        quoted = bare != end or bool(re.search(r"[\"“]", end))
+        kinds.append(
+            "open"
+            if not SENTENCE_END_RE.search(bare)
+            else "question"
+            if bare.endswith("?")
+            else "between"
+            if quoted and bare.endswith(("...", "…"))
+            else "end"
+        )
+    out = {cues[i].n for run in _italic_runs(cues, kinds, False) for i in run}
+    # A loose run joins with a singing tag, or with a line of a song found
+    # elsewhere in the film, sung again; each song found can show another.
+    keys = [_words_key(strip_hi(c.lines, True)[0]) for c in cues]
+    todo = _italic_runs(cues, kinds, True)
+    while True:
+        found: dict[str, set[int]] = {}
+        for i, c in enumerate(cues):
+            if c.n in out:
+                found.setdefault(keys[i], set()).add(i)
+        new = [run for run in todo if any(sings[i] or found.get(keys[i], set()) - set(run) for i in run)]
+        if not new:
+            return out
+        for run in new:
+            out.update(cues[i].n for i in run)
+            todo.remove(run)
+
+
+# A sound tag or label that says the words are sung: "(SINGING)",
+# "MALE SINGER:", "[sings]".
+SINGING_RE = re.compile(r"[\[(][^\])]*\bsing(?:s|ing)?\b|\bsingers?\s*:", re.I)
+
+
+def _words_key(lines: list[str]) -> str:
+    return " ".join(re.findall(r"\w+", strip_tags(" ".join(lines)).casefold()))
+
+
+def _italic_runs(cues: list[Cue], kinds: list[str | None], loose: bool) -> list[list[int]]:
+    """Runs of ITALIC_SONG_MIN_RUN or more lyric-like italic cues, as
+    indexes. With `loose`, cues not in italics are passed over."""
+    kinds = list(kinds)
+    # A sung question or a quote left hanging stays in the song when the
+    # italic lines on both sides of it are lyrics.
+    near = [i for i, k in enumerate(kinds) if k is not None] if loose else list(range(len(kinds)))
+    for a, i, b in zip(near, near[1:], near[2:]):
+        if kinds[i] in ("question", "between") and kinds[a] == "open" and kinds[b] == "open":
             kinds[i] = "open"
-    out: set[int] = set()
-    run: list[Cue] = []
+    runs: list[list[int]] = []
+    run: list[int] = []
 
     def close() -> None:
+        # Past speech, a last line whose sentence the very next cue ends is
+        # someone talking ("I know it is my birthday," / "but here...").
+        if loose and run and run[-1] + 1 < len(kinds) and kinds[run[-1] + 1] == "end":
+            run.pop()
         if len(run) >= ITALIC_SONG_MIN_RUN:
-            out.update(c.n for c in run)
+            runs.append(list(run))
         run.clear()
 
-    for c, kind in zip(cues, kinds):
-        if kind != "open" or (run and c.start - run[-1].end > ITALIC_SONG_MAX_GAP_MS):
+    for i, (c, kind) in enumerate(zip(cues, kinds)):
+        if kind is None and loose:
+            continue
+        if kind != "open" or (run and c.start - cues[run[-1]].end > ITALIC_SONG_MAX_GAP_MS):
             close()
         if kind == "open":
-            run.append(c)
+            run.append(i)
     close()
-    return out
+    return runs
 
 
 # Sounds the audience understands from the audio, which the Netflix
