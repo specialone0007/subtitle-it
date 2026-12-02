@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.17.1 (2026-12-02)
+
+A subtitle file in the film's own language is no longer turned down for
+also subtitling song titles, signs and credits. On one 2023 film the
+run turned down the right Japanese file for those extra lines and used
+one machine-translated from English instead, which put three wrong
+meanings in the Turkish. When a file is turned down, the reason now gives
+the numbers of the attempt that came closest.
+
+- `srt.py fit` lets a file through with 80% of its lines on speech,
+  instead of 90%, when at most 7% sit only partly on speech: the rest
+  are extras on silence. A line half off speech is a line timed wrong.
+  `half_off` gives that share.
+- Over 714 files from 51 earlier runs, every file that fitted had at
+  most 4.5% half off. Three files held back by their extras had 3.3% to
+  6.3% and now fit: that film's Japanese file and other-language tracks
+  on two more films; a camera-recorded file, at 9.4%, is
+  still turned down. Nothing else changed.
+- When no frame-rate stretch fits, `fit` reports the attempt that covers
+  the most lines. On that film it said "covers 78%" from the file as it
+  was, while stretched it covered 94.8% and missed only the speech bar.
+
 ## 0.17.0 (2026-12-02)
 
 Fewer sounds on screen. When one of two speakers in a line only makes a

@@ -954,6 +954,14 @@ def hearing_impaired(cues: list[Cue]) -> dict:
 LYRIC_HASH_RE = re.compile(r"^\s*#|#\s*$", re.M)
 FIT_MIN_COVERED = 0.8  # share of the timing file's spoken cues the other file covers
 FIT_MIN_ON_SPEECH = 0.9  # share of the other file's spoken cues that land on timing cues
+# A file that also subtitles song titles, signs and credits puts those
+# lines on silence, where nobody speaks. It still fits when at least
+# FIT_MIN_ON_SPEECH_WITH_EXTRAS of its lines land on speech and at most
+# FIT_MAX_HALF_OFF sit only partly on it: a line half off speech is a line
+# timed wrong. The 7% sits between the files held back only by their
+# extras and a camera-recorded file; CHANGELOG 0.17.1 has the measurements.
+FIT_MIN_ON_SPEECH_WITH_EXTRAS = 0.8
+FIT_MAX_HALF_OFF = 0.07
 FIT_MIN_WINDOW = 0.7  # the worst 10-minute window; a lower one means a different cut or drift
 FIT_MAX_MEDIAN_MS = 500
 FIT_WINDOW_MS = 600_000
@@ -1329,14 +1337,16 @@ def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
     and so are differences in how lines are split into cues, which is why
     this measures time covered instead of one-to-one pairs. A file that does
     not fit as it is gets each of FIT_STRETCHES; the stretch that fits with
-    the most lines covered wins. `scale` is 1.0 when none was needed, and
+    the most lines covered wins. When none fits, the attempt that covers the
+    most gives the numbers and reasons. `scale` is 1.0 when none was needed, and
     `shift(other, offset_ms, scale)` puts the file on the timing file.
 
     `fits` needs: at least FIT_MIN_COVERED of the timing file's spoken cues
     covered by `other`, at least FIT_MIN_ON_SPEECH of `other`'s spoken cues
     landing on timing cues that are spoken or sung (a translation that
     subtitles the songs leaves the ♪ off them, so its song lines count as
-    speech), no 10-minute window below FIT_MIN_WINDOW (a different cut or a
+    speech), or FIT_MIN_ON_SPEECH_WITH_EXTRAS with at most FIT_MAX_HALF_OFF
+    only partly on speech (the rest are extras on silence), no 10-minute window below FIT_MIN_WINDOW (a different cut or a
     frame-rate drift), and a median start difference within
     FIT_MAX_MEDIAN_MS after the shift."""
     t = [c for c in timing if not is_sound(c)]
@@ -1346,9 +1356,12 @@ def fit(timing: list[Cue], other: list[Cue], search_ms: int = 60_000) -> dict:
     heard = [c for c in timing if not is_sound(c) or is_sung(c)]
     found = _fit_at(t, heard, o, 1.0, search_ms)
     if not found["fits"]:
-        stretched = [r for r in (_fit_at(t, heard, o, s, search_ms) for s in FIT_STRETCHES) if r["fits"]]
-        if stretched:
-            found = max(stretched, key=lambda r: r["covered"])
+        stretched = [r for r in (_fit_at(t, heard, o, s, search_ms) for s in FIT_STRETCHES) if "covered" in r]
+        # A stretch that fits wins. When none does, the reasons come from
+        # the attempt that covers most, the one that came closest.
+        best = max([r for r in stretched if r["fits"]] or stretched, key=lambda r: r["covered"], default=None)
+        if best and (best["fits"] or best["covered"] > found["covered"]):
+            found = best
     reason = found.pop("reason")
     return {**found, "spoken_cues": [len(t), len(o)], "sound_cues": [len(timing) - len(t), len(other) - len(o)], "reason": reason}
 
@@ -1385,7 +1398,9 @@ def _fit_at(t: list[Cue], heard: list[Cue], o: list[Cue], scale: float, search_m
 
     cov = _coverage(t, moved)
     covered = sum(x >= 0.5 for x in cov) / len(t)
-    on_speech = _covered_share(moved, heard)
+    heard_cov = _coverage(moved, heard)
+    on_speech = sum(x >= 0.5 for x in heard_cov) / max(len(heard_cov), 1)
+    half_off = sum(0 < x < 0.5 for x in heard_cov) / max(len(heard_cov), 1)
     windows = []
     for k in range(t[-1].start // FIT_WINDOW_MS + 1):
         idx = [i for i, c in enumerate(t) if k * FIT_WINDOW_MS <= c.start < (k + 1) * FIT_WINDOW_MS]
@@ -1396,8 +1411,11 @@ def _fit_at(t: list[Cue], heard: list[Cue], o: list[Cue], scale: float, search_m
     reasons = []
     if covered < FIT_MIN_COVERED:
         reasons.append(f"covers {covered:.1%} of the spoken cues, needs {FIT_MIN_COVERED:.1%}")
-    if on_speech < FIT_MIN_ON_SPEECH:
-        reasons.append(f"{on_speech:.1%} of its cues land on speech or songs, needs {FIT_MIN_ON_SPEECH:.1%}")
+    if on_speech < FIT_MIN_ON_SPEECH and (on_speech < FIT_MIN_ON_SPEECH_WITH_EXTRAS or half_off > FIT_MAX_HALF_OFF):
+        reasons.append(
+            f"{on_speech:.1%} of its cues land on speech or songs, needs {FIT_MIN_ON_SPEECH:.1%}, "
+            f"or {FIT_MIN_ON_SPEECH_WITH_EXTRAS:.1%} with at most {FIT_MAX_HALF_OFF:.1%} half off speech ({half_off:.1%})"
+        )
     if windows and min(windows) < FIT_MIN_WINDOW:
         reasons.append(f"a 10-minute window covers only {min(windows):.0%}: different cut or drift")
     if median is None:
@@ -1410,6 +1428,7 @@ def _fit_at(t: list[Cue], heard: list[Cue], o: list[Cue], scale: float, search_m
         "scale": scale,
         "covered": round(covered, 3),
         "on_speech": round(on_speech, 3),
+        "half_off": round(half_off, 3),
         "worst_window": min(windows) if windows else None,
         "median_start_diff_ms": median,
         "reason": "; ".join(reasons) or None,

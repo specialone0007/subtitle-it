@@ -186,8 +186,10 @@ def test_two_english_tracks_in_either_order_give_the_same_entries(tmp_path: Path
 
 def test_a_track_that_does_not_fit_is_left_out(tmp_path: Path):
     fr = _film(tmp_path, "fr.srt", "Ligne", [(*CARD, "Une carte")])
-    # Every line two seconds apart from the timing file's: another cut.
-    other = "".join(f"{k + 1}\n{srt.fmt_ms(k * 2_000)} --> {srt.fmt_ms(k * 2_000 + 900)}\nUna {k}\n\n" for k in range(200))
+    # Lines 2.1 s apart against the timing file's 4 s: another cut, drifting
+    # across its lines. (Lines exactly 2 s apart would each sit wholly on a
+    # line or wholly in a pause, as a file with extras on silence does.)
+    other = "".join(f"{k + 1}\n{srt.fmt_ms(k * 2_100)} --> {srt.fmt_ms(k * 2_100 + 900)}\nUna {k}\n\n" for k in range(200))
     (tmp_path / "es.srt").write_text(other, encoding="utf-8")
     entries, summary = prepare.on_screen(_cues(_timing(tmp_path)), [("fr", fr), ("es", tmp_path / "es.srt")], [])
     assert _added(entries) == [] and summary["reasons"] == {prepare.ONE_LANGUAGE: 1}

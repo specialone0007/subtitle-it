@@ -285,6 +285,43 @@ def test_fit_refuses_a_file_with_lines_in_the_silences():
     assert r["covered"] >= 0.99
 
 
+def _extras(timing, every):
+    """Lines on silence, as song titles and signs: one in every `every`
+    pauses long enough to hold one."""
+    gaps = [(a, b) for a, b in zip(timing, timing[1:]) if b.start - a.end >= 1200]
+    return [_cue(5000 + i, a.end + 100, b.start - 100, "SIGN") for i, (a, b) in enumerate(gaps[::every])]
+
+
+def test_fit_takes_a_file_whose_extra_lines_sit_on_silence():
+    # Its own lines are timed right; the extras land where nobody speaks.
+    timing = _film()
+    r = srt.fit(timing, sorted(timing + _extras(timing, 3), key=lambda c: c.start))
+    assert r["fits"], r["reason"]
+    assert 0.8 <= r["on_speech"] < 0.9 and r["half_off"] == 0
+
+
+def test_fit_refuses_extras_when_its_lines_sit_half_off_speech():
+    # The same extras, and one line in eight timed so that most of it falls
+    # in the pause after it: a file timed wrong, as a camera recording.
+    timing = _film()
+    late = {c.n for i, c in enumerate(timing[:-1]) if i % 8 == 0 and timing[i + 1].start - c.end >= c.duration}
+    moved = [_cue(c.n, c.start + c.duration * 6 // 10, c.end + c.duration * 6 // 10) if c.n in late else c for c in timing]
+    r = srt.fit(timing, sorted(moved + _extras(timing, 3), key=lambda c: c.start))
+    assert not r["fits"] and r["half_off"] > srt.FIT_MAX_HALF_OFF
+    assert "half off speech" in r["reason"] and 0.8 <= r["on_speech"] < 0.9
+
+
+def test_fit_gives_the_numbers_of_the_stretch_that_came_closest():
+    # A file made for a 24 fps release, with lines on silence everywhere:
+    # no stretch fits, and the reasons are the stretched attempt's, not
+    # those of the file as it is, which drifts off.
+    timing = _film(minutes=100)
+    other = srt.shift(sorted(timing + _extras(timing, 1), key=lambda c: c.start), 7_000, 1 / 1.001)
+    r = srt.fit(timing, other)
+    assert not r["fits"] and r["scale"] == 1.001 and r["covered"] >= 0.99
+    assert "land on speech" in r["reason"] and "different cut" not in r["reason"]
+
+
 def test_fit_refuses_a_file_with_no_spoken_cues():
     timing = _film(minutes=3)
     sounds = [_cue(c.n, c.start, c.end, "[music]") for c in timing]
