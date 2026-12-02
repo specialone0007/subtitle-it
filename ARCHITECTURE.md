@@ -266,6 +266,12 @@ allows it, after the check above found the file in sync or moved it. The
 timing file must be in the language the film is spoken in, and must not
 come from the audio.
 
+**A scene that drifts.** A timing file can fall many seconds behind the
+film in one scene and come back at the next cut, which no single offset
+fixes. `retime.py plan` first looks for each line's first words up to
+30 s before it in the saved words; three or more late lines in a row are
+such a scene, and it moves them back before any other step.
+
 **The soundtrack first.** `align.py read` takes each line's words from
 the timing file and asks a speech model where in the film's dialogue
 channel they are said. The words are known, so the model only has to

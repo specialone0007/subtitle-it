@@ -6,7 +6,7 @@ import pytest
 
 import retime
 import srt
-from retime import ALONE, BOTH, CARRIED, HEARD, Reading
+from retime import ALONE, BOTH, CARRIED, DRIFT, HEARD, Reading
 from transcribe import Word
 
 # Each word of the invented speech below takes 200 ms, with 50 ms to the next.
@@ -74,7 +74,7 @@ def test_a_line_moves_when_the_speech_and_the_tracks_agree():
     at = said[9].start
     # Its end is held 250 ms past its last word, which ends 1700 ms in.
     assert _changed(plan) == {10: (at, at + 1950, BOTH)}
-    assert plan["moved"] == {BOTH: 1, ALONE: 0, CARRIED: 0} and plan["moved_over_ms"] == {"600": 1}
+    assert plan["moved"] == {DRIFT: 0, BOTH: 1, ALONE: 0, CARRIED: 0} and plan["moved_over_ms"] == {"600": 1}
     assert plan["verdict"].startswith("1 lines get a new start")
 
 
@@ -92,7 +92,7 @@ def test_a_line_the_tracks_back_keeps_its_start():
     cues = _moved(said, 10, -900)
     # The other languages start this line where the timing file does.
     plan = retime.plan(cues, _speech(said), _tracks([c.start for c in cues]))
-    assert plan["moved"] == {BOTH: 0, ALONE: 0, CARRIED: 0}
+    assert plan["moved"] == {DRIFT: 0, BOTH: 0, ALONE: 0, CARRIED: 0}
     assert plan["kept"] == {"the tracks back the line": 1}
     assert plan["disputed"] == [{"n": 10, "start": cues[9].start, "speech_ms": said[9].start}]
     # It still stays until its last word is said.
@@ -188,7 +188,7 @@ def test_a_line_the_tracks_back_at_both_times_keeps_its_start():
     # The other languages share a start where the line is shown, and
     # another where it is said.
     plan = retime.plan(cues, _speech(said), _tracks([c.start for c in said] + [cues[9].start]))
-    assert plan["moved"] == {BOTH: 0, ALONE: 0, CARRIED: 0}
+    assert plan["moved"] == {DRIFT: 0, BOTH: 0, ALONE: 0, CARRIED: 0}
     assert plan["kept"] == {"the tracks back both times": 1} and plan["disputed"] == []
     assert _changed(plan) == {10: (cues[9].start, said[9].start + 1950, "held to its last word")}
 
@@ -400,7 +400,7 @@ def test_a_line_shown_after_it_is_said_goes_to_just_before_its_speech():
     cues = _moved(said, 10, 400)
     plan = retime.plan(cues, _speech(said), [], _sound(said))
     assert _changed(plan) == {10: (said[9].start - retime.LEAD_MS, cues[9].end, HEARD)}
-    assert plan["moved"] == {HEARD: 1, BOTH: 0, ALONE: 0, CARRIED: 0}
+    assert plan["moved"] == {HEARD: 1, DRIFT: 0, BOTH: 0, ALONE: 0, CARRIED: 0}
     assert plan["sound"] == {"lines": 40, "models_agree": 40, "one_model_and_whisper": 0, "whisper_ahead_ms": 0}
     assert plan["heard"][9] == {
         "n": 10,
@@ -586,3 +586,53 @@ def test_a_line_said_again_and_again_is_measured_where_it_is_shown():
         {"n": 2, "words": "hold on", "start": 11000, "end": 12000},
     ]
     assert len(retime.heard_in(work[1:3], swap)) == 1
+
+
+def _drifting_scene():
+    """Nine lines in sync, then ten said every 2 s but shown every 3.5 s, so
+    the track falls 1.5 s further behind with each, then a pause and lines
+    in sync again."""
+    said, cues = {}, []
+    for i in range(1, 10):
+        said[i] = 10_000 + i * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    for k, i in enumerate(range(10, 20)):
+        said[i] = 46_000 + k * 2000
+        shown = 46_000 + k * 3500
+        cues.append(_cue(i, shown, shown + 1900, f"Line number {i} goes to room {i}."))
+    for i in range(20, 41):
+        said[i] = 100_000 + (i - 20) * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    return cues, said
+
+
+def test_a_scene_the_track_drifts_in_moves_back_onto_its_speech():
+    cues, said = _drifting_scene()
+    words = _speech(cues, said)
+    lags, runs = retime.drift(cues, retime.flatten(words))
+    assert len(runs) == 1 and runs[0]["late_ms"] == [1500, 13500]
+    assert {n for n in lags} == set(range(11, 20))
+    plan = retime.plan(cues, words, [])
+    new = {c["n"]: c["new_start"] for c in plan["cues"]}
+    for n in range(11, 20):
+        assert abs(new[n] - said[n]) <= retime.FINE_MS, n
+    # The lines before the scene and after the pause keep their times.
+    assert all(n in range(10, 20) for n in new)
+    assert plan["moved"][DRIFT] >= 1 and plan["drift"] == runs
+
+
+def test_one_late_line_on_its_own_is_no_drift():
+    said = _film()
+    cues = _moved(said, 10, 6000)
+    lags, runs = retime.drift(cues, retime.flatten(_speech(said)))
+    assert lags == {} and runs == []
+
+
+def test_a_word_stretched_over_a_silence_gives_no_lag():
+    cues, said = _drifting_scene()
+    words = _speech(cues, said)
+    # Whisper stamps each "line" of the drifting scene 5 s before the rest
+    # of its words: the opening words are no longer said together.
+    stretched = [Word(w.start - 5, w.end, w.text) if w.text == " Line" and 46 <= w.start < 70 else w for w in words]
+    lags, runs = retime.drift(cues, retime.flatten(stretched))
+    assert lags == {} and runs == []

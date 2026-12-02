@@ -12,7 +12,12 @@ before or after their words. A track whose cues each start the moment the
 one before ends shows a line seconds before it is said, whenever the
 speaker pauses first. No single shift fixes that.
 
-`plan` first takes the lines `align.py read` found in the soundtrack
+A track can also fall behind the film in one scene, by many seconds, and
+snap back at the next cut. `plan` first finds such a scene by each line's
+first words said up to DRIFT_SEARCH_MS earlier, and moves it back (drift).
+Every later step starts from those times.
+
+`plan` then takes the lines `align.py read` found in the soundtrack
 (--aligned). A line counts as heard when two speech models put its words
 at the same moment, or one does and Whisper heard the line there too
 (hear). A heard line starts LEAD_MS before its first sound when the
@@ -166,7 +171,31 @@ HEARD_END_HOLD_MS = 200
 LATE_MS = 150
 ON_TIME_LATE_MS = 50
 
+# --- a track that drifts in one scene ---
+# A track can fit the film as a whole and still fall behind it in one
+# scene: radio chatter or shouting set one line every second or two while
+# the people talk faster, until the lines run many seconds late and snap
+# back at the next cut. That is further than SEARCH_MS, and align.py looks
+# even closer. So each line's first ANCHOR words are also looked for up to
+# DRIFT_SEARCH_MS before its start, and the matches that keep the film's
+# order are kept (_chain). Where DRIFT_MIN_RUN lines in a row that were
+# matched start more than DRIFT_MIN_MS after their words, the run and the
+# lines between them move back by that much, the lag eased in from the
+# line before the run and out to the line after it. One line late on its
+# own is no drift: a phrase said twice can match the wrong time. Only late
+# lines move this way; a line a little early is no harm.
+DRIFT_SEARCH_MS = 30_000
+DRIFT_MIN_MS = 1_000
+DRIFT_MIN_RUN = 3
+# A match counts only when its ANCHOR words are said within this time.
+DRIFT_ANCHOR_MS = 1_500
+# A matched line this near a run eases its lag in or out; a line starting
+# this soon after the one before belongs to the same stretch of talk.
+DRIFT_EASE_MS = 20_000
+DRIFT_SCENE_GAP_MS = 3_000
+
 HEARD = "heard in the soundtrack"
+DRIFT = "late with the lines around it"
 BOTH = "speech and tracks"
 ALONE = "speech alone"
 CARRIED = "said before the next line"
@@ -222,6 +251,124 @@ def _rising(pairs: list[tuple[int, int]]) -> set[int]:
         keep.add(pairs[i][0])
         i = back[i]
     return keep
+
+
+def _chain(pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The longest run of (key, index) pairs whose keys and indexes both
+    rise, as pairs. `pairs` comes sorted by key; a key with several pairs
+    gives them with the highest index first, so the run takes one at most."""
+    ends: list[int] = []
+    tails: list[int] = []
+    back = [-1] * len(pairs)
+    for i, (_, idx) in enumerate(pairs):
+        at = bisect.bisect_left(ends, idx)
+        if at == len(ends):
+            ends.append(idx)
+            tails.append(i)
+        else:
+            ends[at] = idx
+            tails[at] = i
+        back[i] = tails[at - 1] if at else -1
+    out = []
+    i = tails[-1] if tails else -1
+    while i >= 0:
+        out.append(pairs[i])
+        i = back[i]
+    return out[::-1]
+
+
+def drift(cues: list[srt.Cue], flat: list[tuple[int, int, str]]) -> tuple[dict[int, int], list[dict]]:
+    """How late each line of a drifting scene is, as cue number to ms, and
+    each run found (DRIFT_SEARCH_MS). A matched line's lag is its start
+    minus its first word's; a line between two matched lines of a run gets
+    the lag eased between theirs by time, and so does a line between a
+    run and a matched line near it (DRIFT_EASE_MS). With none near, the
+    edge lag holds for the lines that follow on closely, up to a pause."""
+    anchor = transcribe.ANCHOR_WORDS
+    times = list(itertools.accumulate((f[0] for f in flat), max))
+    order = sorted(cues, key=lambda c: (c.start, c.n))
+    pos = {c.n: k for k, c in enumerate(order)}
+    pairs: list[tuple[int, int]] = []
+    for k, c in enumerate(order):
+        w = transcribe.cue_words(c)
+        if len(w) < anchor:
+            continue
+        lo = bisect.bisect_left(times, c.start - DRIFT_SEARCH_MS)
+        hi = bisect.bisect_right(times, c.start + SEARCH_MS)
+        hits = _find(flat, times, tuple(w[:anchor]), lo, hi)
+        # Whisper can stretch a word back over a silence ("the" at one
+        # time, "noodle soup" 16 s later): such a match gives a false lag.
+        hits = [i for i in hits if flat[i + anchor - 1][1] - flat[i][0] <= DRIFT_ANCHOR_MS]
+        pairs.extend((k, i) for i in sorted(hits, reverse=True))
+    matched = [(order[k], flat[i][0]) for k, i in _chain(pairs)]
+    lags = [(c, c.start - said) for c, said in matched]
+    runs: list[tuple[int, int]] = []  # first and last index into lags
+    i = 0
+    while i < len(lags):
+        j = i
+        while j < len(lags) and lags[j][1] > DRIFT_MIN_MS:
+            j += 1
+        if j - i >= DRIFT_MIN_RUN:
+            runs.append((i, j - 1))
+        i = max(j, i + 1)
+    out: dict[int, int] = {}
+    found = []
+    for a, b in runs:
+        # The matched line on either side eases the lag in and out when it
+        # is near (DRIFT_EASE_MS). Else the run's edge lag holds for the
+        # lines that follow on closely (DRIFT_SCENE_GAP_MS), up to a pause.
+        left = lags[a - 1] if a and lags[a][0].start - lags[a - 1][0].start <= DRIFT_EASE_MS else None
+        right = lags[b + 1] if b + 1 < len(lags) and lags[b + 1][0].start - lags[b][0].start <= DRIFT_EASE_MS else None
+        points = ([left] if left else []) + lags[a : b + 1] + ([right] if right else [])
+        first = pos[points[0][0].n]
+        while not left and first and order[first].start - order[first - 1].start <= DRIFT_SCENE_GAP_MS:
+            first -= 1
+        last = pos[points[-1][0].n]
+        while not right and last + 1 < len(order) and order[last + 1].start - order[last].start <= DRIFT_SCENE_GAP_MS:
+            last += 1
+        known = [(c.start, max(lag, 0)) for c, lag in points]
+        for c in order[first : last + 1]:
+            k = bisect.bisect_right([t for t, _ in known], c.start)
+            if k == 0:
+                lag = known[0][1]
+            elif k == len(known) or known[k - 1][0] == c.start:
+                lag = known[k - 1][1]
+            else:
+                (t0, l0), (t1, l1) = known[k - 1], known[k]
+                lag = round(l0 + (l1 - l0) * (c.start - t0) / (t1 - t0))
+            if lag > 0:
+                out[c.n] = max(out.get(c.n, 0), lag)
+        found.append(
+            {
+                "from": srt.fmt_ms(lags[a][0].start),
+                "to": srt.fmt_ms(lags[b][0].start),
+                "lines_matched": b - a + 1,
+                "late_ms": [min(lag for _, lag in lags[a : b + 1]), max(lag for _, lag in lags[a : b + 1])],
+            }
+        )
+    return out, found
+
+
+def undrift(cues: list[srt.Cue], lags: dict[int, int]) -> list[srt.Cue]:
+    """The cues with each drifting line moved back by its lag. A moved line
+    keeps its length up to the next line's new start, and no line starts
+    before the one shown before it."""
+    order = sorted(cues, key=lambda c: (c.start, c.n))
+    starts = [c.start - lags.get(c.n, 0) for c in order]
+    for k in range(1, len(starts)):
+        starts[k] = max(starts[k], starts[k - 1] + ROOM_MS)
+    out = []
+    for k, c in enumerate(order):
+        nxt = order[k + 1] if k + 1 < len(order) else None
+        if c.n not in lags and (nxt is None or nxt.n not in lags):
+            out.append(c)
+            continue
+        start = starts[k] if c.n in lags else c.start
+        end = start + c.duration
+        if nxt is not None:
+            end = min(end, starts[k + 1] - ROOM_MS)
+        out.append(srt.Cue(c.n, start, max(end, start + 1), c.ts, c.lines))
+    return out
 
 
 def read_speech(cues: list[srt.Cue], flat: list[tuple[int, int, str]]) -> dict[int, Reading]:
@@ -658,12 +805,16 @@ def plan(
     `align.py read` found for each line; without it every line goes the
     older way."""
     flat = flatten(words)
-    readings = read_speech(timing, flat)
+    # A scene the track drifts in moves back first; every later step works
+    # from those times, and its lines are then placed as any other.
+    lags, runs = drift(timing, flat)
+    base = undrift(timing, lags) if lags else timing
+    readings = read_speech(base, flat)
     spoken = len(readings)
-    heard, sound = hear(timing, aligned, readings) if aligned else ({}, None)
-    placed = place(timing, heard)
+    heard, sound = hear(base, aligned, readings) if aligned else ({}, None)
+    placed = place(base, heard)
     said = {c.n: " ".join(transcribe.cue_words(c)) for c in timing}
-    reasons = (HEARD, BOTH, ALONE, CARRIED) if aligned else (BOTH, ALONE, CARRIED)
+    reasons = (HEARD, DRIFT, BOTH, ALONE, CARRIED) if aligned else (DRIFT, BOTH, ALONE, CARRIED)
     out: dict = {
         "cues": [],
         "disputed": [],
@@ -684,15 +835,16 @@ def plan(
         "given_up_for_room": 0,
         "ends_held": 0,
         "sound": sound,
+        "drift": runs,
         "heard": [{"n": c.n, "words": said[c.n], "start": heard[c.n][0], "end": heard[c.n][1]} for c in timing if c.n in heard],
     }
     # The lines not heard go the older way, on the times `place` left,
     # with the heard lines fixed. Whisper's lead is known once enough
     # lines were heard; without them the file's own habit stands in.
-    lead = sound["whisper_ahead_ms"] - LEAD_MS if len(heard) >= MIN_READINGS else habit(timing, readings)
+    lead = sound["whisper_ahead_ms"] - LEAD_MS if len(heard) >= MIN_READINGS else habit(base, readings)
     if lead is None and not heard:
         return {**out, "verdict": f"too little speech matched: fewer than {MIN_READINGS} lines read; nothing moves"}
-    after = [srt.Cue(c.n, *placed[c.n], c.ts, c.lines) for c in timing]
+    after = [srt.Cue(c.n, *placed[c.n], c.ts, c.lines) for c in base]
     rest = {n: (Reading(end=heard[n][1]) if n in heard else r) for n, r in readings.items()}
     moves, kept, disputed, shared, info = {}, {}, [], [], []
     if lead is not None:
@@ -705,7 +857,7 @@ def plan(
 
     def why(n: int, s: int, e: int) -> str:
         if s != by_n[n].start:
-            return HEARD if n in heard else moves[n][1]
+            return HEARD if n in heard else moves[n][1] if n in moves else DRIFT
         return "held to its last word" if e > by_n[n].end else "ends before the next line"
 
     final = {c.n: new.get(c.n, placed[c.n]) for c in timing}
