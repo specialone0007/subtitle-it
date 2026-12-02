@@ -212,7 +212,8 @@ has an English one, since the translation starts from the original and
 English stays the cross-check. Such a file was often made for a release
 at another frame rate, so it drifts steadily against this video;
 `srt.py fit` then tries the common frame-rate stretches before it turns
-the file down.
+the file down, and does not hold lines on silence, such as song titles
+and signs, against a file whose own lines sit on the speech.
 
 **A human-made Turkish subtitle.** Step 2 also looks for one, first on
 disk and then on OpenSubtitles, which leaves out machine translations.
