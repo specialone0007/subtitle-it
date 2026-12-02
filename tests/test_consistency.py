@@ -266,11 +266,18 @@ def test_check_holds_a_name_the_bible_keeps_to_it_wherever_the_source_says_it(tm
         "Whatever you say, Rook.",  # 1: a translated name
         "Rook, wait!",  # 2: called out at the start: the name
         "It's Rook's car.",  # 3: kept, with a suffix
-        "He took a rook in the arm.",  # 4: not the name
-        '"Rook A-1 entered the liver.',  # 5: a word that starts a sentence
+        "He moved a rook on the board.",  # 4: not the name
+        '"Rook takes the pawn, he said.',  # 5: a word that starts a sentence
         "Ask Jo.",  # 6: a name too short to check
     ]
-    tr = ["Sen ne dersen Kale.", "Kale, bekle!", "Rook'un arabası.", "Kolundan vuruldu.", "A-1 karaciğere girmiş.", "Joe'ya sor."]
+    tr = [
+        "Sen ne dersen Kale.",
+        "Kale, bekle!",
+        "Rook'un arabası.",
+        "Tahtada bir kale oynattı.",
+        "Kale piyonu alır, dedi.",
+        "Joe'ya sor.",
+    ]
     w = make_work(tmp_path, english, tr)
     data = term_decisions(
         term("name:rook", 'Is the nickname "Rook" kept in English?', "Rook", kind="name"),

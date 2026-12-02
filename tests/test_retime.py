@@ -621,6 +621,31 @@ def test_a_scene_the_track_drifts_in_moves_back_onto_its_speech():
     assert plan["moved"][DRIFT] >= 1 and plan["drift"] == runs
 
 
+def test_a_short_line_just_before_a_late_scene_moves_back_with_it():
+    # A two-word line too short to be found sits 4 s before a scene the
+    # track shows 16 s late. Moving the scene back must not pass it and
+    # squeeze it, or the scene's first lines, to nothing.
+    said, cues = {}, []
+    for i in range(1, 10):
+        said[i] = i * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    cues.append(_cue(10, 60_000, 61_500, "Move now!"))
+    for k, i in enumerate(range(11, 17)):
+        said[i] = 48_000 + k * 2000
+        cues.append(_cue(i, said[i] + 16_000, said[i] + 17_900, f"Line number {i} goes to room {i}."))
+    for i in range(17, 38):
+        said[i] = 120_000 + (i - 17) * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    lags, _ = retime.drift(cues, retime.flatten(_speech(cues, said)))
+    assert 10 not in lags and lags[11] == 16_000
+    moved = sorted(retime.undrift(cues, lags), key=lambda c: c.start)
+    old = {c.n: c for c in cues}
+    for c in moved:
+        assert c.duration >= min(old[c.n].duration, retime.MIN_SHOWN_MS), c.n
+    assert [c.n for c in moved] == [c.n for c in sorted(cues, key=lambda c: c.start)]
+    assert {c.n: c.start for c in moved}[10] == 60_000 - 16_000
+
+
 def test_one_late_line_on_its_own_is_no_drift():
     said = _film()
     cues = _moved(said, 10, 6000)

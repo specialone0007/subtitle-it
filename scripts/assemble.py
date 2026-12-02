@@ -564,8 +564,9 @@ def _says_term(said: str, term: str) -> bool:
 
 def _says_name(text: str, name: str) -> bool:
     """The source text says a name kept as it is, with its capital. At the
-    start of a sentence a capital proves nothing ("Bullet B-1 entered the
-    liver"), so there it counts only when called out: "Bullet, wait!"."""
+    start of a sentence a capital proves nothing ("Rook takes the pawn"
+    is the chess piece), so there it counts only when called out: "Rook,
+    wait!"."""
     for m in re.finditer(r"(?<!\w)" + re.escape(name) + r"(?:'s)?(?!\w)", text):
         before = text[: m.start()].rstrip(" \"“'-–—")
         if before and before[-1] not in ".!?…" or re.match(r"\s*(?:[,?!…]|\.\.\.|$)", text[m.end() :]):
@@ -997,7 +998,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     for i, n in enumerate(order):
         raw = " ".join(_source_lines(rows[n]))
         said = raw.casefold()
-        # A name kept as it is counts only with its capital: "a bullet".
+        # A name kept as it is counts only with its capital: "a rook".
         heard = [r for r in rules if (_says_name(raw, r["name"]) if "name" in r else _says_term(said, r["term"]))]
         if not heard:
             continue

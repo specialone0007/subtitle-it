@@ -1276,8 +1276,8 @@ def check_rules(work: Path) -> list[dict]:
     return out
 
 
-# A name kept as it is ("Bullet" stays "Bullet") is checked wherever the
-# source writes it with its capital, so "a bullet" is not the name. A name
+# A name kept as it is ("Rook" stays "Rook") is checked wherever the
+# source writes it with its capital, so "a rook" is not the name. A name
 # this short is left alone: "H" is also the H in "H-bomb".
 KEPT_NAME_MIN = 3
 
