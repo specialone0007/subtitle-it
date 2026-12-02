@@ -261,6 +261,25 @@ def test_check_follows_the_cues_each_sense_covers(tmp_path: Path):
     assert sorted(warned(w, "term rendering")) == [1, 3, 4]
 
 
+def test_check_holds_a_name_the_bible_keeps_to_it_wherever_the_source_says_it(tmp_path: Path):
+    english = [
+        "Whatever you say, Rook.",  # 1: a translated name
+        "Rook, wait!",  # 2: called out at the start: the name
+        "It's Rook's car.",  # 3: kept, with a suffix
+        "He took a rook in the arm.",  # 4: not the name
+        '"Rook A-1 entered the liver.',  # 5: a word that starts a sentence
+        "Ask Jo.",  # 6: a name too short to check
+    ]
+    tr = ["Sen ne dersen Kale.", "Kale, bekle!", "Rook'un arabası.", "Kolundan vuruldu.", "A-1 karaciğere girmiş.", "Joe'ya sor."]
+    w = make_work(tmp_path, english, tr)
+    data = term_decisions(
+        term("name:rook", 'Is the nickname "Rook" kept in English?', "Rook", kind="name"),
+        term("name:jo", 'How is "Jo" rendered?', "Jo", kind="name"),
+    )
+    (w / "decisions.json").write_text(json.dumps(data), encoding="utf-8")
+    assert sorted(warned(w, "term rendering")) == [1, 2]
+
+
 def test_check_finds_a_term_in_the_next_cue_of_a_sentence_that_runs_on(tmp_path: Path):
     # Turkish puts the verb last, so the term may move to the next cue.
     english = ["They will serve you a subpoena", "before the ferry leaves.", "Another subpoena."]
