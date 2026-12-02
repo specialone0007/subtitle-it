@@ -333,24 +333,25 @@ def drift(cues: list[srt.Cue], flat: list[tuple[int, int, str]]) -> tuple[dict[i
 
 
 def undrift(cues: list[srt.Cue], lags: dict[int, int]) -> list[srt.Cue]:
-    """The cues with each drifting line moved back by its lag. A line left
-    out of the scene that the moved line after it would pass, or leave
-    less than its own length up to MIN_SHOWN_MS, belongs to the scene and
-    moves back by that line's lag too. A moved line keeps its length up to
-    the next line's new start, and no line starts before the one shown
-    before it."""
+    """The cues with each drifting line moved back by its lag. A moved line
+    never starts before the end of a line left in place before it: the
+    scene then moves back as one by less, so a short line its search could
+    not find keeps its time and length, and the scene stays that much late
+    for the soundtrack to place. A moved
+    line keeps its length up to the next line's new start, and no line
+    starts before the one shown before it."""
     order = sorted(cues, key=lambda c: (c.start, c.n))
-    lags = dict(lags)
-    for k in range(len(order) - 2, -1, -1):
-        c, nxt = order[k], order[k + 1]
-        if c.n in lags or nxt.n not in lags:
-            continue
-        room = nxt.start - lags[nxt.n] - ROOM_MS - c.start
-        if room < min(c.duration, MIN_SHOWN_MS):
-            lags[c.n] = lags[nxt.n]
-    starts = [c.start - lags.get(c.n, 0) for c in order]
-    for k in range(1, len(starts)):
-        starts[k] = max(starts[k], starts[k - 1] + ROOM_MS)
+    starts = [c.start for c in order]
+    kept_end = 0  # the end of the last line left in place
+    over = 0  # how much less the scene under way moves back, so none passes it
+    for k, c in enumerate(order):
+        if c.n in lags:
+            over = max(over, lags[c.n] - (c.start - kept_end - ROOM_MS))
+            starts[k] = c.start - max(lags[c.n] - over, 0)
+        else:
+            kept_end, over = max(kept_end, c.end), 0
+        if k:
+            starts[k] = max(starts[k], starts[k - 1] + ROOM_MS)
     out = []
     for k, c in enumerate(order):
         nxt = order[k + 1] if k + 1 < len(order) else None

@@ -621,10 +621,11 @@ def test_a_scene_the_track_drifts_in_moves_back_onto_its_speech():
     assert plan["moved"][DRIFT] >= 1 and plan["drift"] == runs
 
 
-def test_a_short_line_just_before_a_late_scene_moves_back_with_it():
+def test_a_short_line_just_before_a_late_scene_keeps_its_time():
     # A two-word line too short to be found sits 4 s before a scene the
     # track shows 16 s late. Moving the scene back must not pass it and
-    # squeeze it, or the scene's first lines, to nothing.
+    # squeeze it, or the scene's first lines, to nothing: the scene stops
+    # just after it.
     said, cues = {}, []
     for i in range(1, 10):
         said[i] = i * 4000
@@ -643,7 +644,38 @@ def test_a_short_line_just_before_a_late_scene_moves_back_with_it():
     for c in moved:
         assert c.duration >= min(old[c.n].duration, retime.MIN_SHOWN_MS), c.n
     assert [c.n for c in moved] == [c.n for c in sorted(cues, key=lambda c: c.start)]
-    assert {c.n: c.start for c in moved}[10] == 60_000 - 16_000
+    new = {c.n: c for c in moved}
+    assert new[10].start == 60_000 and new[10].end == 61_500
+    assert new[11].start == 61_500 + retime.ROOM_MS
+
+
+def test_a_late_scene_never_moves_the_lines_before_it():
+    # Lines in sync every 4 s, three short lines that cannot be found, then
+    # a scene 16 s late with no line found in the 20 s before it. Every
+    # line before the scene keeps its time.
+    said, cues = {}, []
+    for i in range(1, 30):
+        said[i] = i * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    for i, at in zip(range(30, 33), (132_000, 136_000, 140_000)):
+        cues.append(_cue(i, at, at + 1500, "Move now!"))
+    for k, i in enumerate(range(33, 39)):
+        said[i] = 128_000 + k * 2000
+        cues.append(_cue(i, said[i] + 16_000, said[i] + 17_900, f"Line number {i} goes to room {i}."))
+    for i in range(39, 60):
+        said[i] = 200_000 + (i - 39) * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    lags, _ = retime.drift(cues, retime.flatten(_speech(cues, said)))
+    assert lags[33] == 16_000 and not any(n in lags for n in range(1, 33))
+    moved = {c.n: c for c in retime.undrift(cues, lags)}
+    old = {c.n: c for c in cues}
+    assert all(moved[n] == old[n] for n in range(1, 33))
+    assert moved[33].start == old[32].end + retime.ROOM_MS
+    assert min(c.start for c in moved.values()) >= 0
+    for c in moved.values():
+        assert c.duration >= min(old[c.n].duration, retime.MIN_SHOWN_MS), c.n
+    plan = retime.plan(cues, _speech(cues, said), [])
+    assert all(c["new_start"] >= 0 for c in plan["cues"])
 
 
 def test_one_late_line_on_its_own_is_no_drift():
