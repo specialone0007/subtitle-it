@@ -1260,7 +1260,7 @@ def check_rules(work: Path) -> list[dict]:
             data = {}
         for d in data.get("decisions", []):
             if d.get("kind") == "name" and isinstance(d.get("answer"), str):
-                names += _decision_rules(d, evidence_only=True)
+                names += _decision_rules(d, evidence_only=True) + kept_name_rules(d)
     known = {r["key"] for r in rules}
     names = [r for r in names if r["key"] not in known]
     known |= {r["key"] for r in names}
@@ -1274,6 +1274,35 @@ def check_rules(work: Path) -> list[dict]:
             if o is not r and o["id"] == r["id"] != "bible.md" and _word_forms(r["key"], o["key"]):
                 r["renderings"] = r["renderings"] | o["renderings"]
     return out
+
+
+# A name kept as it is ("Rook" stays "Rook") is checked wherever the
+# source writes it with its capital, so "a rook" is not the name. A name
+# this short is left alone: "H" is also the H in "H-bomb".
+KEPT_NAME_MIN = 3
+
+
+def kept_name_rules(d: dict) -> list[dict]:
+    """The rules a name decision gives for each name it keeps unchanged:
+    for the whole film, matched with its capital (`name`). One test film's
+    human file called a man by a translation of his nickname in 7 of 20
+    lines, against the bible."""
+    answer, exceptions = _rendering_and_exceptions(d["answer"])
+    evidence = {n for n in d.get("evidence", []) if isinstance(n, int)}
+    return [
+        {
+            "id": d["id"],
+            "term": t.casefold(),
+            "key": term_key(t),
+            "renderings": {t},
+            "cues": None,
+            "except": exceptions,
+            "evidence": evidence,
+            "name": t,
+        }
+        for t in _quoted_terms(d)
+        if t == answer and len(t) >= KEPT_NAME_MIN and t[:1].isupper()
+    ]
 
 
 def _word_forms(a: str, b: str) -> bool:

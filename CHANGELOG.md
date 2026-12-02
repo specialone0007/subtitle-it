@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.16.1 (2026-12-02)
+
+Five fixes found on one test film. A scene whose source timing falls many
+seconds behind the speech is moved back, so its lines no longer appear
+late. Time cards that speech follows at once are kept, and a song sung
+between shouted lines or behind a singing label is treated as a song.
+
+A name the film keeps as it is now stays that way in every line, and a
+human subtitle that switches between sen and siz inside one scene is put
+right. A hidden character left by a Windows file, which a TV shows as a
+box, is turned back into the character meant.
+
+- `retime.py` finds a scene where the timing track lags, by each line's
+  first words said up to 30 s earlier, eases the lag in and out, and
+  moves those lines back before the soundtrack placement. On that film
+  the opening was 16 s late; its lines now land within about a second of
+  the speech.
+- `prepare.py` places a card shown in a pause and followed within a
+  fraction of a second by other words, starting up to 1 s before its first
+  frame when it has no room. A card whose words the timing file says is
+  still left out.
+- `srt.py` keeps plain speech between lyrics from joining or breaking a
+  run that a singing tag or a repeated lyric shows is a song, and keeps a
+  quoted line ending in ... in it. Nothing found before is lost on ten
+  test films.
+- The consistency check holds a name the bible keeps to the whole film,
+  wherever the source writes it with its capital. In a polish run the
+  reviewer gives the bible's sen or siz where the human file switches
+  inside one scene for no reason.
+- Every subtitle file read has C1 control characters (a Windows-1252
+  apostrophe read as Latin-1 becomes U+0092) turned back into the
+  character meant, and the build lists the repair.
+
 ## 0.16.0 (2026-11-30)
 
 Lines that flash by too fast to read are now handled on purpose. When a

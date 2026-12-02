@@ -40,7 +40,8 @@ Every cue whose source says a term the bible decides and whose Turkish
 lacks a word of its rendering goes to the fixer too (`term rendering`), as
 the human file brings its own words for them.
 sen and siz are left out too: the human file's form is the evidence, and a
-reviewer changes it only where the English line itself shows the other.
+reviewer changes it only where the English line itself shows the other, or
+where the human file switches forms for one pair inside one scene.
 
 `soft` runs after the reviewer and lists the cues whose Turkish is still
 softer than the source's swearing, in W/polish_soft.txt, for one more
