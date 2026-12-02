@@ -621,11 +621,11 @@ def test_a_scene_the_track_drifts_in_moves_back_onto_its_speech():
     assert plan["moved"][DRIFT] >= 1 and plan["drift"] == runs
 
 
-def test_a_short_line_just_before_a_late_scene_keeps_its_time():
+def test_a_short_line_just_before_a_late_scene_moves_back_with_it():
     # A two-word line too short to be found sits 4 s before a scene the
-    # track shows 16 s late. Moving the scene back must not pass it and
-    # squeeze it, or the scene's first lines, to nothing: the scene stops
-    # just after it.
+    # track shows 16 s late. It is shown inside the time the scene moves
+    # back over, so it is part of the scene and moves back with it, keeping
+    # its length, and the scene lands on its speech.
     said, cues = {}, []
     for i in range(1, 10):
         said[i] = i * 4000
@@ -645,14 +645,20 @@ def test_a_short_line_just_before_a_late_scene_keeps_its_time():
         assert c.duration >= min(old[c.n].duration, retime.MIN_SHOWN_MS), c.n
     assert [c.n for c in moved] == [c.n for c in sorted(cues, key=lambda c: c.start)]
     new = {c.n: c for c in moved}
-    assert new[10].start == 60_000 and new[10].end == 61_500
-    assert new[11].start == 61_500 + retime.ROOM_MS
+    assert new[10].start == 44_000 and new[10].end == 45_500
+    assert all(new[n] == old[n] for n in range(1, 10))
+    plan = retime.plan(cues, _speech(cues, said), [])
+    starts = {c["n"]: c["new_start"] for c in plan["cues"]}
+    for n in range(11, 17):
+        assert abs(starts[n] - said[n]) <= retime.FINE_MS, n
 
 
 def test_a_late_scene_never_moves_the_lines_before_it():
     # Lines in sync every 4 s, three short lines that cannot be found, then
-    # a scene 16 s late with no line found in the 20 s before it. Every
-    # line before the scene keeps its time.
+    # a scene 16 s late with no line found in the 20 s before it. The short
+    # lines move back with the scene as one block, by less than 16 s so the
+    # block starts just after the last line left in place, and every line
+    # before them keeps its time.
     said, cues = {}, []
     for i in range(1, 30):
         said[i] = i * 4000
@@ -669,8 +675,11 @@ def test_a_late_scene_never_moves_the_lines_before_it():
     assert lags[33] == 16_000 and not any(n in lags for n in range(1, 33))
     moved = {c.n: c for c in retime.undrift(cues, lags)}
     old = {c.n: c for c in cues}
-    assert all(moved[n] == old[n] for n in range(1, 33))
-    assert moved[33].start == old[32].end + retime.ROOM_MS
+    assert all(moved[n] == old[n] for n in range(1, 30))
+    shift = old[30].start - (old[29].end + retime.ROOM_MS)
+    assert 0 < shift < 16_000
+    for n in range(30, 39):
+        assert moved[n].start == old[n].start - shift, n
     assert min(c.start for c in moved.values()) >= 0
     for c in moved.values():
         assert c.duration >= min(old[c.n].duration, retime.MIN_SHOWN_MS), c.n

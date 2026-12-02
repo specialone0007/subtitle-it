@@ -333,14 +333,23 @@ def drift(cues: list[srt.Cue], flat: list[tuple[int, int, str]]) -> tuple[dict[i
 
 
 def undrift(cues: list[srt.Cue], lags: dict[int, int]) -> list[srt.Cue]:
-    """The cues with each drifting line moved back by its lag. A moved line
-    never starts before the end of a line left in place before it: the
-    scene then moves back as one by less, so a short line its search could
-    not find keeps its time and length, and the scene stays that much late
-    for the soundtrack to place. A moved
-    line keeps its length up to the next line's new start, and no line
-    starts before the one shown before it."""
+    """The cues with each drifting line moved back by its lag. A line left
+    out of a scene but shown between the scene's new first start and its
+    old one, such as a line too short to be found, is part of the scene and
+    moves back with its first line. A scene moves back as one block by less
+    when it would otherwise start before the end of a line left in place,
+    so the lines before it keep their times. A moved line keeps its length
+    up to the next line's new start, and no line starts before the one shown
+    before it."""
     order = sorted(cues, key=lambda c: (c.start, c.n))
+    lags = dict(lags)
+    for k, c in enumerate(order):
+        if c.n not in lags or k and order[k - 1].n in lags:
+            continue
+        j = k - 1
+        while j >= 0 and order[j].n not in lags and order[j].start >= c.start - lags[c.n]:
+            lags[order[j].n] = lags[c.n]
+            j -= 1
     starts = [c.start for c in order]
     kept_end = 0  # the end of the last line left in place
     over = 0  # how much less the scene under way moves back, so none passes it
