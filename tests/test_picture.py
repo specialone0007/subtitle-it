@@ -1025,8 +1025,9 @@ def test_a_story_text_no_entry_holds_becomes_a_picture_entry(tmp_path: Path):
         _reading("THE END", *TAIL_TEXT, kind="closing text"),
         # Over speech: already in the timing file.
         _reading("LOUD SIGN", 20_000, 21_000, kind="sign"),
-        # One frame 0.6 s before a line: too short a slot, and too little
-        # of it under speech to count as in the timing file.
+        # One frame 0.6 s before a line, in a pause: too little of it
+        # under speech to count as in the timing file, so it starts up to
+        # PICTURE_EARLY_MS early to be readable.
         _reading("FAST", 13_400, 13_400, kind="caption"),
         # Never added: credits, a logo, and text the film does not want read.
         _reading("Director", 345_000, 346_000, kind="credits"),
@@ -1036,16 +1037,18 @@ def test_a_story_text_no_entry_holds_becomes_a_picture_entry(tmp_path: Path):
     summary = _build_screen(tmp_path, w, path)
     found = [e for e in _entries(w).values() if e.get("evidence") == prepare.PICTURE]
     assert [(e["id"], e["state"], e.get("reason"), e["lines"]) for e in found] == [
-        ("picture:13400", "left_out", prepare.NO_ROOM, ["FAST"]),
+        ("picture:13400", "cue", None, ["FAST"]),
         ("picture:20000", "left_out", prepare.UNDER_TIMING, ["LOUD SIGN"]),
         (f"picture:{TAIL_TEXT[0]}", "cue", None, ["THE END"]),
     ]
-    # Each has a number, so a sync rebuild can place it again; the two
-    # left out are rows left out, with their reading's own times kept.
+    # Each has a number, so a sync rebuild can place it again; the one
+    # left out is a row left out, with its reading's own times kept.
     assert [e["n"] for e in found] == [2, 5, LINES + 3]
+    # The line before ends at 12.5 s, the next starts at 14.0 s.
+    assert (found[0]["start"], found[0]["end"]) == (12_500, 14_000)
     assert [e["found"] for e in found] == [[13_400, 14_100], [20_000, 21_000], list(TAIL_TEXT)]
     rows = {r["n"]: r for r in _json(w / "cues.json")}
-    assert (rows[2]["left_out"], rows[5]["left_out"]) == (prepare.NO_ROOM, prepare.UNDER_TIMING)
+    assert ("left_out" not in rows[2], rows[5]["left_out"]) == (True, prepare.UNDER_TIMING)
     assert {prepare.NO_ROOM, prepare.UNDER_TIMING} <= set(assemble.LEFT_OUT_NOTES)
     assert [r["n"] for r in rows.values()] == list(range(1, LINES + 4))
     end = found[2]
@@ -1056,6 +1059,34 @@ def test_a_story_text_no_entry_holds_becomes_a_picture_entry(tmp_path: Path):
     chunk = (w / "chunks" / "chunk_01.txt").read_text(encoding="utf-8")
     assert f"#{LINES + 3} 00:05:40 [on-screen text]\nsrc: THE END\n\n" in chunk
     assert "or the picture" in chunk.splitlines()[3]
+
+
+@pytest.mark.parametrize(
+    ("next_line", "shown"),
+    [
+        # A news line starts 0.3 s after the card: its words are not the
+        # card's, so the card starts early, in the pause, and ends there.
+        ("They say the weather turns.", (8_000, 9_300)),
+        # The timing file's own copy of the card, a little late.
+        ("THREE YEARS LATER", None),
+    ],
+)
+def test_a_card_the_next_line_follows_at_once_starts_early(tmp_path: Path, next_line: str, shown):
+    w = tmp_path / "work"
+    lines = [(5_000, 7_000, "Line A."), (9_300, 11_000, next_line)]
+    lines += [(14_000 + k * 4_000, 16_500 + k * 4_000, f"Line {k + 3}.") for k in range(40)]
+    timing = tmp_path / "en.srt"
+    timing.write_text(
+        "".join(f"{i}\n{srt.fmt_ms(a)} --> {srt.fmt_ms(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(lines, 1)), encoding="utf-8"
+    )
+    (w / "screen").mkdir(parents=True)
+    path = _picture(w, [(9_000, [])], [], [_reading("THREE YEARS LATER", 9_000, 9_700, kind="caption")])
+    prepare.build(w, timing, None, None, timing_language="en", screen_path=path)
+    e = _entries(w)["picture:9000"]
+    if shown is None:
+        assert (e["state"], e["reason"]) == ("left_out", prepare.UNDER_TIMING)
+    else:
+        assert (e["state"], (e["start"], e["end"])) == ("cue", shown)
 
 
 def test_a_single_frame_reading_lasts_the_shortest_cue():
@@ -1375,11 +1406,13 @@ def test_a_sound_only_cue_the_shift_moves_onto_a_card_leaves_it_its_room(tmp_pat
 
 def test_an_early_timing_file_leaves_a_card_with_no_room_at_its_own_time_out_and_lists_it(tmp_path: Path):
     # The timing file is 2 s early. Before the shift, line A (10.65-12.65 s)
-    # covers a card shown at 12.0-12.8 s. After the +2 s shift A starts at
-    # 12.65 s: too little of the card under it to cover it, and 0.65 s of
-    # room at the card's own time, under the shortest a cue is shown.
+    # covers a card shown at 12.0-12.8 s. After the +2 s shift line Z ends
+    # at 11.96 s and A starts at 12.65 s: too little of the card under A to
+    # cover it, and 0.69 s of room even starting early, under the shortest
+    # a cue is shown.
     w = tmp_path / "work"
-    lines = [(10_650, 12_650, "Line A.")] + [(20_000 + k * 4_000, 22_500 + k * 4_000, f"Line {k + 2}.") for k in range(40)]
+    lines = [(7_000, 9_960, "Line Z."), (10_650, 12_650, "Line A.")]
+    lines += [(20_000 + k * 4_000, 22_500 + k * 4_000, f"Line {k + 3}.") for k in range(40)]
     timing = tmp_path / "en.srt"
     timing.write_text(
         "".join(f"{i}\n{srt.fmt_ms(a)} --> {srt.fmt_ms(b)}\n{t}\n\n" for i, (a, b, t) in enumerate(lines, 1)), encoding="utf-8"
@@ -1394,8 +1427,8 @@ def test_an_early_timing_file_leaves_a_card_with_no_room_at_its_own_time_out_and
     rows = _json(w / "cues.json")
     assert [(r["n"], r["source"]) for r in rows] == before
     e = _entries(w)[f"picture:{card[0]}"]
-    assert (e["state"], e["reason"], e["n"], e["found"]) == ("left_out", prepare.NO_ROOM_SHIFT, 2, list(card))
-    assert rows[1]["left_out"] == prepare.NO_ROOM_SHIFT
+    assert (e["state"], e["reason"], e["n"], e["found"]) == ("left_out", prepare.NO_ROOM_SHIFT, 3, list(card))
+    assert rows[2]["left_out"] == prepare.NO_ROOM_SHIFT
     (w / "out").mkdir(exist_ok=True)
     tr = "".join(f"{r['n']}\n{r['n']}. satır.\n\n" for r in rows if not prepare.left_out(r))
     (w / "out" / "tr_01.txt").write_text(tr, encoding="utf-8")

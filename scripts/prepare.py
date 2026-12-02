@@ -551,7 +551,7 @@ def on_screen(
     # out, so a sync rebuild can look at it again.
     for r in pic.get("readings", ()):
         a, b = picture_span(r)
-        if _under_timing(a, b, timing):
+        if _under_timing(a, b, timing, _picture_entry(r, "cue")["lines"]):
             entries.append(_picture_entry(r, "left_out", UNDER_TIMING))
             continue
         place.append((a, len(place), r))
@@ -571,8 +571,11 @@ def on_screen(
             lead_start, lead_end = lead.start, lead.end
             make = partial(_entry, item)
         i = bisect.bisect_left(starts, lead_start)
-        start = max(lead_start, timing[i - 1].end if i else 0, last_end)
-        end = min(lead_end, timing[i].start if i < len(timing) else lead_end)
+        lo, hi = max(timing[i - 1].end if i else 0, last_end), timing[i].start if i < len(timing) else lead_end
+        if isinstance(item, dict):
+            start, end = _card_slot(lead_start, lead_end, lo, hi)
+        else:
+            start, end = max(lead_start, lo), min(lead_end, hi)
         if end - start < ON_SCREEN_MIN_MS:
             entries.append(make("left_out", NO_ROOM))
             continue
@@ -601,10 +604,42 @@ def picture_counts(entries: list[dict]) -> dict:
     return {"readings_already_in_timing": under, "found": len(pictures) - under}
 
 
-def _under_timing(start: int, end: int, timing: list[srt.Cue]) -> bool:
-    """Timing cues cover at least GAP_MAX_COVERED of this time span."""
+def _under_timing(start: int, end: int, timing: list[srt.Cue], lines: list[str] | None = None) -> bool:
+    """Timing cues cover at least GAP_MAX_COVERED of this time span.
+
+    With the picture text's `lines`, a card that appears while no line is
+    up and is followed by speech of other words is not covered: the timing
+    file's own copy of a card starts with it or says its words."""
     span = srt.Cue(n=0, start=start, end=end, ts="", lines=[])
-    return bool(timing) and srt._coverage([span], timing)[0] >= GAP_MAX_COVERED
+    if not timing or srt._coverage([span], timing)[0] < GAP_MAX_COVERED:
+        return False
+    if lines is None:
+        return True
+    under = [c for c in timing if c.start < end and c.end > start]
+    words = set(_words(lines))
+    return any(c.start <= start for c in under) or any(words <= set(_words(c.lines)) for c in under)
+
+
+def _words(lines: list[str]) -> list[str]:
+    return re.findall(r"\w+", " ".join(lines).casefold())
+
+
+# A card with too little room at its own time, as when the next line
+# follows it at once, starts up to this long before its first frame, so it
+# is up PICTURE_HOLD_MS where the time before is free. One test film's
+# human file showed a card 0.9 s early for this reason.
+PICTURE_EARLY_MS = 1000
+
+
+def _card_slot(first: int, aim_end: int, lo: int, hi: int) -> tuple[int, int]:
+    """Where a picture entry is shown between `lo`, where the cue before it
+    ends, and `hi`, where the next starts: from its first frame to
+    `aim_end`, or from up to PICTURE_EARLY_MS earlier when that leaves it
+    under ON_SCREEN_MIN_MS."""
+    start, end = max(first, lo), min(aim_end, hi)
+    if end - start < ON_SCREEN_MIN_MS:
+        start = max(lo, min(start, end - PICTURE_HOLD_MS), first - PICTURE_EARLY_MS)
+    return start, end
 
 
 # The other tracks hint that the timing file itself is off the speech when
@@ -976,7 +1011,7 @@ def build(
                 # The timing cues moved, so each is judged again from its
                 # own times: speech covers it, or its room is looked at
                 # again (_fit_picture_entries).
-                if _under_timing(e["start"], e["end"], kept):
+                if _under_timing(e["start"], e["end"], kept, e["lines"]):
                     e["state"], e["reason"] = "left_out", UNDER_TIMING
                 else:
                     e["state"] = "cue"
@@ -1308,7 +1343,7 @@ def _fit_picture_entries(merged: list[tuple[srt.Cue | None, dict | None]], refit
             if later:
                 seen_end = (e.get("found") or (e["start"], e["end"]))[1]
                 hi = min(hi, max(seen_end, min(later)))
-            start, end = max(e["start"], lo), min(e["end"], hi)
+            start, end = _card_slot(e["start"], e["end"], lo, hi)
             if end - start >= ON_SCREEN_MIN_MS:
                 e["start"], e["end"] = start, end
                 shown.append((start, end))
