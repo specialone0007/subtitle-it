@@ -37,7 +37,9 @@ they disagree. Hearing-impaired speaker labels (`LENA:`, `[Lena]`) and
 sound descriptions (`[door slams]`) are already taken out of the text; a
 label you see in the hint was one of them. `[Lena · V3]` adds the voice heard in the audio. A cue
 with two dash lines gets one name per line, `?` where it is unknown:
-`[? / Theo]`.
+`[? / Theo]`. A `sound turn: 2` line under a cue says its second turn is
+only a sound; the pack says when to leave it out. The speaker hint still
+shows both names.
 
 `[on-screen text]` marks a line the timing file lacks: a title card, a
 sign or a dedication, found in tracks in other languages or read from
@@ -68,7 +70,7 @@ Artık bilmiyorum.
 ```
 
 - Every line passes the pack's "How Turkish people say it" test: said out loud by this character in this scene, it sounds like Turkish, not like a translation. Pick the word people use in the film's world (the bible's "World and register"), drop the English "a", "my" and "you" that Turkish endings already carry, and check what a word means in daily speech, not only in the dictionary. Write it as the bible's `speaks` note and the pair's tone say this person talks to this listener; the attitude of the English line is part of what is said.
-- Keep the same number of `- ` dash lines as the source cue. A `- ` that opens a cue right after one ending with ` -`, and goes on in lower case, only carries the sentence on: it is not a dash, so leave it out.
+- Keep the same number of `- ` dash lines as the source cue, except a `sound turn` you leave out (the pack says when): the one speaker left has no dash. A `- ` that opens a cue right after one ending with ` -`, and goes on in lower case, only carries the sentence on: it is not a dash, so leave it out.
 - Keep `<i>` tags where the source has them, and put a song in italics even where the source has none (the pack's Songs rule says which lines are songs). One exception: italics on a single word of a line that is otherwise plain (`<i>To</i> all the harbour crews`) are mostly a slip in the source file. Leave them out unless that word is really stressed; never move them onto another Turkish word.
 - At most 2 lines and 42 characters per line. Every line should read at a glance: follow the pack's "Readable in one glance". Shorten only by rephrasing or by dropping filler; never drop a clause, a question, a name or a second sentence to save characters or reading speed. A line that keeps the meaning and still reads fast is fine. Break a two-line cue where the sentence breaks, as the pack's "Form of each cue" says: never start the second line with "gibi", "diye", "de" or "mi", never leave one word alone on a line.
 - Family words ("amca" or "dayı", "teyze" or "hala", "abi" or "kardeş") as the bible gives them, and circumflexes where they change the meaning ("hâlâ", "âşık"): the pack's "Family words" and "Turkish writing".
@@ -102,7 +104,8 @@ check per cue, not to translate again.
 
 If you are unsure about a cue (who speaks, sen/siz, a pun, a term not in
 the glossary), still translate it, then add a line to the flags file
-(path in your task): `501: unsure who speaks; used sen`.
+(path in your task): `501: unsure who speaks; used sen`. A sound turn
+you keep gets a flag too: `501: sound kept: the next line reacts to it`.
 
 ## Reply
 

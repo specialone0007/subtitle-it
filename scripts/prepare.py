@@ -217,6 +217,8 @@ FRAMES_FILE = Path("screen") / "frames.json"
 # The speaker hint of a cue that is text on screen, in the chunks and in the
 # review and listen part files.
 ON_SCREEN_MARK = "on-screen text"
+# The chunk line under a cue whose one speaker's turn is only a sound.
+SOUND_TURN_MARK = "sound turn"
 
 
 def track_arg(text: str) -> tuple[str, Path]:
@@ -1147,8 +1149,9 @@ def build(
         return out, found
 
     speakers: dict[str, dict] = {}
-    rows, unpaired, cleaned, dropped, songs, sounds = [], 0, 0, 0, 0, 0
+    rows, unpaired, cleaned, dropped, songs, sounds, sound_turns = [], 0, 0, 0, 0, 0, 0
     asked = False  # the last cue with words ended with a question
+    prev_said: list[str] | None = None  # the cue before's text
     shown: dict[int, list[str]] = {}
     for c in timing:
         src_raw = c.lines if src_pairs is None else [ln for o in src_pairs[c.n] for ln in o.lines]
@@ -1247,6 +1250,13 @@ def build(
             # stays. "Uh-huh" right after a question is an answer and stays.
             row["left_out"] = "sound"
             sounds += 1
+        elif not card and (turn := srt.sound_turn(said, timing_lines, en_lines, asked, prev_said)):
+            # One speaker's turn is only a sound ("- Hartley! / - Ah."): the
+            # translation leaves it out unless the line before or after
+            # needs it. `srt.sound_turn` says when a sound is never marked.
+            row["sound_turn"] = turn
+            sound_turns += 1
+        prev_said = said
         if not sound_only and "left_out" not in row:
             asked = bool(said) and srt.strip_tags(said[-1]).strip().endswith("?")
         if not sound_only:
@@ -1294,6 +1304,7 @@ def build(
         "song_cues": songs,
         "lyrics_unmarked": lyrics_unmarked,
         "bare_sound_cues_dropped": sounds,
+        "sound_turn_cues": sound_turns,
         "on_screen": screen_summary,
         "repairs": {name: len(found) for name, found in repairs.items()},
         "warnings": [
@@ -1571,7 +1582,9 @@ def chunks(work: Path, target: int) -> list[dict]:
             f.write("# src = text to translate; en = English cross-check; [..] = speaker hint\n")
             f.write("# ' / ' separates the source's own lines\n")
             f.write("# [on-screen text] = text on screen the timing file lacks, from other tracks or the picture;")
-            f.write(" 'also' = the same line in other tracks\n\n")
+            f.write(" 'also' = the same line in other tracks\n")
+            f.write(f"# '{SOUND_TURN_MARK}: N' = turn N is only a sound, still heard in the film:")
+            f.write(" the translation leaves it out unless the line before or after needs it\n\n")
             for r in rows[first - 1 : last]:
                 if left_out(r):
                     continue
@@ -1584,6 +1597,8 @@ def chunks(work: Path, target: int) -> list[dict]:
                 for lang, lines in (r.get("on_screen") or {}).items():
                     if lines != r["source"]:
                         f.write(f"also: {lang}: " + _one_line(lines) + "\n")
+                if r.get("sound_turn"):
+                    f.write(f"{SOUND_TURN_MARK}: {r['sound_turn']}\n")
                 f.write("\n")
         _swap(tmp, path)
         cue_numbers = [r["n"] for r in rows[first - 1 : last] if not left_out(r)]

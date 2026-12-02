@@ -82,7 +82,8 @@ REVIEWER_ONLY = {"reading speed", "ve opening", "repeat drift", "bible echo"}
 # The human file's sen and siz are the evidence in a polish run: a seeded
 # line keeps its form unless the English itself shows the other one, which
 # only a reader of the line can tell, so the fixer gets no address flags.
-NOT_FOR_FIXER = REVIEWER_ONLY | {"sound-only cue", "carried cue", "address form"}
+# A sound turn is kept or dropped by the reviewer's "Sound turns" item.
+NOT_FOR_FIXER = REVIEWER_ONLY | {"sound-only cue", "carried cue", "address form", "sound turn"}
 # A cue with no Turkish at all. Its flag and its tr: line say so in words a
 # fixer cannot read past: a skipped one is a hard fail and a fix round.
 # An empty cue joins the cue next to it when that cue's Turkish covers at
@@ -124,7 +125,9 @@ def _all_italic(lines: list[str]) -> bool:
     return bool(lines) and all(re.fullmatch(r"\s*<i>.*</i>\s*", ln, re.I) and ln.lower().count("<i>") == 1 for ln in lines)
 
 
-def match_form(src: list[str], tr: list[str], song: bool = False, prev: list[str] | None = None) -> tuple[list[str], bool]:
+def match_form(
+    src: list[str], tr: list[str], song: bool = False, prev: list[str] | None = None, sound_turn: bool = False
+) -> tuple[list[str], bool]:
     """Give the Turkish lines the source cue's italics and dialogue dashes
     when that is a mechanical change: italics on the same whole lines,
     dashes on two lines where the source has two speakers, or no dashes
@@ -134,7 +137,9 @@ def match_form(src: list[str], tr: list[str], song: bool = False, prev: list[str
     only carries on the sentence of the cue before (`prev`, ending with
     " -"), with words that go on in lower case, is no speaker's dash.
     Anything mixed is left for the checks to flag. Returns the lines and
-    whether they changed."""
+    whether they changed. On a cue whose one turn is only a sound
+    (`sound_turn`), two lines with no dash may be one speaker's line with
+    the sound left out: they get no dashes."""
     out = list(tr)
     src_italic = bool(assemble.ITALIC_RE.search("".join(src)))
     tr_italic = bool(assemble.ITALIC_RE.search("".join(out)))
@@ -146,7 +151,7 @@ def match_form(src: list[str], tr: list[str], song: bool = False, prev: list[str
     elif tr_italic and not src_italic and not song:
         out = [assemble.ITALIC_RE.sub("", ln).strip() for ln in out]
     src_dashes = srt.dialogue_dashes(src, prev)
-    if src_dashes == 2 and len(out) == 2 and srt.dash_lines(out) == 0:
+    if src_dashes == 2 and len(out) == 2 and srt.dash_lines(out) == 0 and not sound_turn:
         out = [re.sub(r"^(<i>)?", lambda m: (m.group(1) or "") + "- ", ln, count=1) for ln in out]
     elif src_dashes == 0 and srt.dash_lines(out):
         out = [re.sub(r"^(<i>)?\s*-\s*", lambda m: m.group(1) or "", ln, count=1) for ln in out]
@@ -268,7 +273,8 @@ def seed(work: Path, tr_path: Path) -> dict:
                 # A group's line keeps the human file's dashes and italics:
                 # its source is two cues' lines, with marks of their own.
                 prev = timing[i - 1].lines if i else None
-                lines, changed = match_form(c.lines, lines, assemble.song_cue(rows.get(c.n, {})), prev)
+                row = rows.get(c.n, {})
+                lines, changed = match_form(c.lines, lines, assemble.song_cue(row), prev, bool(row.get("sound_turn")))
                 reformed += changed
             seeded += 1
             f.write(f"{home.get(c.n, c.n)}\n" + "\n".join(lines) + "\n\n")
