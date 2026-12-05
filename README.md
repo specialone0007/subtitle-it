@@ -37,7 +37,7 @@ When the run ends, `Harbour Lights.srt` sits next to
 On a Claude subscription a run uses your plan's usage, not dollars.
 [Numbers](#numbers) has every figure and how it was measured.
 
-![Box office: 2,748 downloads of subtitles made with the plugin, across 23 films on 6 subtitle sites, counted on 27 November 2026](docs/assets/box-office.svg)
+![Box office: 6,536 downloads of subtitles made with the plugin, across 35 films on 6 subtitle sites, counted on 5 December 2026](docs/assets/box-office.svg)
 
 **On this page:** [Install](#install) ·
 [Translate a film](#translate-a-film) · [Settings](#settings) ·
@@ -461,7 +461,7 @@ at the top of this page.
 | Cost at API list prices | About $12 | 9 of those runs, on Claude Opus 5.5 |
 | Cues in a film | About 1,600 | The 28 films |
 | Questions asked during a run | 0 | By design. The one exception is a name that matches several films |
-| Downloads of subtitles made with the plugin | 2,748 | 23 films on 6 sites |
+| Downloads of subtitles made with the plugin | 6,536 | 35 films on 6 sites |
 
 "About" always means the median: half the runs were below it and half
 above. "Middle half" is the range that holds the middle 50% of the runs.
@@ -622,10 +622,11 @@ typical figure.
 
 Subtitles made with the plugin are shared on public subtitle sites. The
 download figure in the table above adds up the sites' own counters, read
-on 27 November 2026.
+on 5 December 2026.
 
 The totals name no film, no site and no uploader, to protect the
-subtitles. Subtitles a site has removed are not counted.
+subtitles. A subtitle a site later removed still counts with its last
+count there.
 
 </details>
 

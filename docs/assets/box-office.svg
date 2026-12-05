@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img" aria-labelledby="t d">
-<title id="t">Box office</title><desc id="d">A cinema ticket with three totals for the Turkish subtitles made with the plugin and shared online: 2,748 downloads, 23 films, 6 subtitle sites. Counted on 27 November 2026.</desc>
+<title id="t">Box office</title><desc id="d">A cinema ticket with three totals for the Turkish subtitles made with the plugin and shared online: 6,536 downloads, 35 films, 6 subtitle sites. Counted on 5 December 2026.</desc>
 <rect width="1280" height="300" fill="#0b0b0d"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -60,11 +60,11 @@
 <rect x="1240" y="132" width="17" height="36" fill="#0b0b0d"/>
 <line x1="968" y1="64" x2="968" y2="236" stroke="#c9a227" stroke-width="1.5" stroke-dasharray="3 7" opacity="0.8"/>
 <text x="213" y="98" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">DOWNLOADS</text>
-<text x="213" y="160" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" fill="#f4efe1">2,748</text>
+<text x="213" y="160" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" fill="#f4efe1">6,536</text>
 <text x="213" y="194" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">of subtitles made</text>
 <text x="213" y="216" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">with the plugin</text>
 <text x="509" y="98" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">FILMS</text>
-<text x="509" y="160" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" fill="#f4efe1">23</text>
+<text x="509" y="160" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" fill="#f4efe1">35</text>
 <text x="509" y="194" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">subtitled and</text>
 <text x="509" y="216" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">shared so far</text>
 <line x1="361" y1="84" x2="361" y2="222" stroke="#2a2a31"/>
@@ -75,6 +75,6 @@
 <line x1="657" y1="84" x2="657" y2="222" stroke="#2a2a31"/>
 <text x="1104" y="104" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="20" letter-spacing="6" fill="#c9a227">BOX OFFICE</text>
 <text x="1104" y="146" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#cfc8b4">totals only, no titles</text>
-<text x="1104" y="174" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">counted on 27 November 2026</text>
+<text x="1104" y="174" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">counted on 5 December 2026</text>
 <text x="1104" y="216" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="2" fill="#8a8578">still playing</text>
 </svg>
