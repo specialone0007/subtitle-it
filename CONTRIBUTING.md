@@ -71,6 +71,8 @@ fails on a title followed by its year in brackets.
   sentence.
 - A heading is for something a reader would jump to. A smaller part gets
   a bold lead, not a heading.
+- Under a step, the gist and the picture stay open. The exact rules and
+  the reasons fold, under a label that says what is inside.
 - Headings are unique on a page, so every link lands in one place.
 
 ## Releases
