@@ -679,7 +679,8 @@ Two examples of each kind, with invented cues:
 
 ![Four pairs of frames with invented cues. Hard fails: a cue with square brackets fails and passes without them, and a slash copied into one line fails and passes as two lines. Warnings: "Sağol" gets a spelling warning and "Sağ ol" does not, and "Sen bilirsin, Kaptan." gets a warning where the bible gives siz](docs/assets/checks-pairs.svg)
 
-Every check is in one of the four lists below, by kind.
+Every check is in one of the four lists below, by kind, except four
+warnings that the paragraph under the hard fails names.
 
 <details>
 <summary><b>Every hard fail</b></summary>
@@ -785,7 +786,7 @@ checked draft that `assemble.py` cuts for one reviewer.
 A reviewer reads its part file, the language pack and the bible, and
 nothing else. In a polish run it also reads your preferences. Each row
 of the part file has a `fits` number: how many characters its cue can
-hold at the ceiling, the reading speed no viewer can follow.
+hold at the ceiling, the fastest reading speed a viewer can follow.
 
 What a reviewer asks of each line:
 
