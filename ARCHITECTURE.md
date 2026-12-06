@@ -431,7 +431,8 @@ Reading the picture runs for a video input, in six steps:
    frame: the text, its kind, and whether the film wants it read.
 5. **Join the readings.** Neighbouring frames with the same text become
    one reading.
-6. **Decide.** A reading joins a row only when it names that row.
+6. **Decide.** A reading counts for a row only when its reader says the
+   frame shows that row's text. A frame close in time is never enough.
 
 <details>
 <summary><b>Why on-screen text is built this way</b></summary>
