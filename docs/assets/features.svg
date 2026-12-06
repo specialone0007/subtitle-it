@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 716" width="1280" height="716" role="img" aria-labelledby="t d">
 <title id="t">What you get</title><desc id="d">Eight film frames, one for each thing the plugin gives you. Natural Turkish, by meaning and never word for word. One voice: a film bible fixes names, terms and who says sen or siz. Cue for cue with the source, in two short lines, with nothing merged. Signs and title cards on screen are subtitled too. No questions and no spoilers. An honest report of what it could not settle, with timestamps. It learns from the lines you fix, when you run the learn command. The video and the audio never leave your machine.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}2.61%{opacity:0}6.52%{opacity:0}7.04%,100%{opacity:1}}.m0{animation:m0 23s ease-out 0.8s infinite both;}@keyframes m1{0%{opacity:1}2.61%{opacity:0.35}4.35%{opacity:0.35}5.87%,100%{opacity:1}}.m1{animation:m1 23s ease-out 0.8s infinite both;}@keyframes m2{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(.7)}13.04%{opacity:0;transform:scale(.7)}14.57%,100%{opacity:1;transform:scale(1)}}.m2{animation:m2 23s ease-out 0.8s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m3{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(.7)}11.52%{opacity:0;transform:scale(.7)}13.04%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 23s ease-out 0.8s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m4{0%{opacity:1}2.61%{opacity:0.35}9.57%{opacity:0.35}11.09%,100%{opacity:1}}.m4{animation:m4 23s ease-out 0.8s infinite both;}@keyframes m5{0%{stroke-dashoffset:0}2.61%{stroke-dashoffset:14}16.74%{stroke-dashoffset:14}18.04%,100%{stroke-dashoffset:0}}.m5{animation:m5 23s ease-out 0.8s infinite both;stroke-dasharray:14}@keyframes m6{0%{opacity:1}2.61%{opacity:0}18.48%{opacity:0}19%,100%{opacity:1}}.m6{animation:m6 23s ease-out 0.8s infinite both;}@keyframes m7{0%{opacity:1}2.61%{opacity:0.35}14.78%{opacity:0.35}16.3%,100%{opacity:1}}.m7{animation:m7 23s ease-out 0.8s infinite both;}@keyframes m8{0%{opacity:1}2.61%{opacity:0}24.7%{opacity:0}25.22%,100%{opacity:1}}.m8{animation:m8 23s ease-out 0.8s infinite both;}@keyframes swing{0%,21.52%{transform:rotate(0deg)}22.59%{transform:rotate(-4deg)}23.8%{transform:rotate(1.5deg)}24.57%,100%{transform:rotate(0deg)}}.swing{animation:swing 23s ease-in-out 0.8s infinite both;transform-box:fill-box;transform-origin:center bottom}@keyframes m9{0%{opacity:1}2.61%{opacity:0.35}20%{opacity:0.35}21.52%,100%{opacity:1}}.m9{animation:m9 23s ease-out 0.8s infinite both;}@keyframes m10{0%{opacity:1}2.61%{opacity:0}28.91%{opacity:0}29.43%,100%{opacity:1}}.m10{animation:m10 23s ease-out 0.8s infinite both;}@keyframes m11{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(.7)}26.96%{opacity:0;transform:scale(.7)}28.48%,100%{opacity:1;transform:scale(1)}}.m11{animation:m11 23s ease-out 0.8s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m12{0%{opacity:1}2.61%{opacity:0.35}25.22%{opacity:0.35}26.74%,100%{opacity:1}}.m12{animation:m12 23s ease-out 0.8s infinite both;}@keyframes m13{0%{opacity:1}2.61%{opacity:0}32.39%{opacity:0}32.91%,100%{opacity:1}}.m13{animation:m13 23s ease-out 0.8s infinite both;}@keyframes m14{0%{opacity:1}2.61%{opacity:0}33.48%{opacity:0}34%,100%{opacity:1}}.m14{animation:m14 23s ease-out 0.8s infinite both;}@keyframes m15{0%{opacity:1}2.61%{opacity:0}34.57%{opacity:0}35.09%,100%{opacity:1}}.m15{animation:m15 23s ease-out 0.8s infinite both;}@keyframes m16{0%{opacity:1}2.61%{opacity:0.35}30.43%{opacity:0.35}31.96%,100%{opacity:1}}.m16{animation:m16 23s ease-out 0.8s infinite both;}@keyframes m17{0%{stroke-dashoffset:0}2.61%{stroke-dashoffset:52}37.39%{stroke-dashoffset:52}38.48%,100%{stroke-dashoffset:0}}.m17{animation:m17 23s ease-out 0.8s infinite both;stroke-dasharray:52}@keyframes m18{0%{opacity:1}2.61%{opacity:0}38.7%{opacity:0}39.22%,100%{opacity:1}}.m18{animation:m18 23s ease-out 0.8s infinite both;}@keyframes m19{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(.7)}39.35%{opacity:0;transform:scale(.7)}40.65%,100%{opacity:1;transform:scale(1)}}.m19{animation:m19 23s ease-out 0.8s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m20{0%{opacity:1}2.61%{opacity:0.35}35.65%{opacity:0.35}37.17%,100%{opacity:1}}.m20{animation:m20 23s ease-out 0.8s infinite both;}@keyframes m21{0%{transform:translateY(0)}2.61%{transform:translateY(-8px)}42.83%{transform:translateY(-8px)}44.13%,100%{transform:translateY(0)}}.m21{animation:m21 23s ease-in 0.8s infinite both;}@keyframes m22{0%{opacity:1}2.61%{opacity:0}44.57%{opacity:0}45.09%,100%{opacity:1}}.m22{animation:m22 23s ease-out 0.8s infinite both;}@keyframes m23{0%{opacity:1}2.61%{opacity:0.35}40.87%{opacity:0.35}42.39%,100%{opacity:1}}.m23{animation:m23 23s ease-out 0.8s infinite both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="716" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -55,6 +56,7 @@
 <rect x="1176" y="682" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1224" y="682" width="22" height="20" rx="4" fill="#1d1d22"/>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="6" fill="#c9a227">NOW SHOWING</text>
+<g class="m1">
 <rect x="40" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <rect x="236" y="126" width="60" height="72" rx="2" fill="#23232d"/>
 <line x1="266" y1="126" x2="266" y2="198" stroke="#15151b" stroke-width="3"/>
@@ -62,93 +64,118 @@
 <circle cx="124" cy="162" r="20" fill="#22222b"/>
 <path d="M82 224 q42 -68 84 0 z" fill="#22222b"/>
 <rect x="41" y="224" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
-<text x="182.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Dalga mı geçiyorsun?</text>
+<text class="m0" x="182.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Dalga mı geçiyorsun?</text>
 <rect x="40" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="42" y="306" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Natural Turkish</text>
 <text x="42" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">By meaning, never word for word.</text>
+<g class="m4">
 <rect x="345" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="427" cy="162" r="20" fill="#22222b"/>
 <path d="M385 224 q42 -68 84 0 z" fill="#22222b"/>
 <circle cx="549" cy="162" r="20" fill="#22222b"/>
 <path d="M507 224 q42 -68 84 0 z" fill="#22222b"/>
+<g class="m3">
 <rect x="403.0" y="115" width="48" height="26" rx="13" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="427" y="134" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#c9a227">siz</text>
+</g>
+<g class="m2">
 <rect x="525.0" y="115" width="48" height="26" rx="13" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="549" y="134" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#c9a227">sen</text>
+</g>
 <rect x="346" y="224" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="487.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Siz bilirsiniz, Kaptan.</text>
 <rect x="345" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="347" y="306" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">One voice</text>
 <text x="347" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A film bible fixes names, terms</text>
 <text x="347" y="355" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">and who says sen or siz.</text>
+<g class="m7">
 <rect x="650" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <text x="676" y="146" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="17" fill="#cfc8b4">00:41:07</text>
-<line x1="684" y1="156" x2="684" y2="170" stroke="#c9a227" stroke-width="2"/>
+<line class="m5" x1="684" y1="156" x2="684" y2="170" stroke="#c9a227" stroke-width="2"/>
 <text x="676" y="190" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="17" fill="#cfc8b4">00:41:09</text>
-<text x="772" y="168" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="2" fill="#c9a227">kept</text>
+<text class="m6" x="772" y="168" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="2" fill="#c9a227">kept</text>
 <circle cx="864" cy="142" r="17" fill="#22222b"/>
 <path d="M822 204 q42 -68 84 0 z" fill="#22222b"/>
 <rect x="651" y="204" width="283" height="65" fill="#0c0c10" opacity="0.85"/>
 <text x="792.5" y="231" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Bunu sana daha önce</text>
 <text x="792.5" y="255" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">söylemeliydim.</text>
 <rect x="650" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="652" y="306" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Cue for cue</text>
 <text x="652" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Two short lines, timed like the</text>
 <text x="652" y="355" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">source. Nothing is merged.</text>
+<g class="m9">
 <rect x="955" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <line x1="1097" y1="174" x2="1097" y2="224" stroke="#8a8578" stroke-width="4"/>
+<g class="swing">
 <rect x="1037" y="128" width="120" height="48" rx="4" fill="#1f1f27" stroke="#cfc8b4" stroke-width="1.5"/>
 <text x="1097" y="159" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" letter-spacing="4" fill="#cfc8b4">CLOSED</text>
+</g>
 <rect x="956" y="224" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
-<text x="1097.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">KAPALI</text>
+<text class="m8" x="1097.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">KAPALI</text>
 <rect x="955" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="957" y="306" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Signs and title cards</text>
 <text x="957" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Text on screen is found</text>
 <text x="957" y="355" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">and subtitled too.</text>
+<g class="m12">
 <rect x="40" y="400" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<g class="m11">
 <rect x="74" y="430" width="217" height="52" rx="14" fill="#1f1f27" stroke="#2a2a31"/>
 <path d="M102 481 l-10 16 l26 -16 z" fill="#1f1f27"/>
 <text x="182" y="462" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#cfc8b4">Done. No plot in the chat.</text>
+</g>
 <rect x="41" y="524" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
-<text x="182.5" y="554" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">İyi seyirler.</text>
+<text class="m10" x="182.5" y="554" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">İyi seyirler.</text>
 <rect x="40" y="400" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="42" y="606" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">No questions, no spoilers</text>
 <text x="42" y="632" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">It runs to the end and never</text>
 <text x="42" y="655" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">talks about the plot.</text>
+<g class="m16">
 <rect x="345" y="400" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <text x="371" y="444" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="2.5" fill="#c9a227">CHECK AFTER WATCHING</text>
-<text x="371" y="478" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">01:12:04</text>
-<text x="469" y="478" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">sen or siz?</text>
-<text x="371" y="508" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">01:47:30</text>
-<text x="469" y="508" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">a term</text>
-<text x="371" y="538" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">02:03:11</text>
-<text x="469" y="538" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">a soft line</text>
+<text class="m13" x="371" y="478" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">01:12:04</text>
+<text class="m13" x="469" y="478" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">sen or siz?</text>
+<text class="m14" x="371" y="508" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">01:47:30</text>
+<text class="m14" x="469" y="508" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">a term</text>
+<text class="m15" x="371" y="538" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">02:03:11</text>
+<text class="m15" x="469" y="538" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">a soft line</text>
 <rect x="345" y="400" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="347" y="606" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">An honest report</text>
 <text x="347" y="632" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">What it could not settle,</text>
 <text x="347" y="655" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">with timestamps.</text>
+<g class="m20">
 <rect x="650" y="400" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="734" cy="462" r="20" fill="#22222b"/>
 <path d="M692 524 q42 -68 84 0 z" fill="#22222b"/>
+<g class="m19">
 <rect x="804.0" y="425" width="108" height="26" rx="13" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="858" y="444" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#c9a227">your rule</text>
+</g>
 <rect x="651" y="524" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="754" y="554" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#e7b3b0">Peki.</text>
-<line x1="728" y1="547" x2="780" y2="547" stroke="#d9534f" stroke-width="2"/>
-<text x="830" y="554" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Tamam.</text>
+<line class="m17" x1="728" y1="547" x2="780" y2="547" stroke="#d9534f" stroke-width="2"/>
+<text class="m18" x="830" y="554" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Tamam.</text>
 <rect x="650" y="400" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="652" y="606" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">It learns from you</text>
 <text x="652" y="632" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Fix lines, then run learn.</text>
 <text x="652" y="655" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Repeated fixes become rules.</text>
+<g class="m23">
 <rect x="955" y="400" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<path d="M1080.5 462 v-14 a17 17 0 0 1 34 0 v14" fill="none" stroke="#c9a227" stroke-width="4"/>
+<path class="m21" d="M1080.5 462 v-14 a17 17 0 0 1 34 0 v14" fill="none" stroke="#c9a227" stroke-width="4"/>
 <rect x="1067.5" y="462" width="60" height="46" rx="7" fill="#23232d" stroke="#c9a227" stroke-width="1.5"/>
 <circle cx="1097.5" cy="482" r="5" fill="#c9a227"/>
 <rect x="1095.5" y="482" width="4" height="13" fill="#c9a227"/>
 <text x="1017" y="492" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">VIDEO</text>
 <text x="1178" y="492" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">AUDIO</text>
-<text x="1097.5" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#cfc8b4">never uploaded</text>
+<text class="m22" x="1097.5" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#cfc8b4">never uploaded</text>
 <rect x="955" y="400" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
 <text x="957" y="606" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Your film stays home</text>
 <text x="957" y="632" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Video and audio never leave</text>
 <text x="957" y="655" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">your machine.</text>

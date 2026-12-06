@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1522 322" width="1522" height="322" role="img" aria-labelledby="t d">
 <title id="t">Act 4 of 4: finish</title><desc id="d">The run as a strip of nine film frames, with act 4 lit and the rest dimmed: review, listen and deliver (steps 10 to 12). Blue frames are scripts, green runs a local model, red is Claude.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}2%{opacity:0.28}3%{opacity:0.28}4.67%,100%{opacity:1}}.m0{animation:m0 30s ease-out 0.8s infinite both;}@keyframes m1{0%{opacity:1}2%{opacity:0.28}5.33%{opacity:0.28}7%,100%{opacity:1}}.m1{animation:m1 30s ease-out 0.8s infinite both;}@keyframes m2{0%{opacity:1}2%{opacity:0.28}7.67%{opacity:0.28}9.33%,100%{opacity:1}}.m2{animation:m2 30s ease-out 0.8s infinite both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1522" height="322" fill="#0b0b0d"/>
 <rect x="18" y="12" width="14" height="12" rx="3" fill="#1d1d22"/>
 <rect x="48" y="12" width="14" height="12" rx="3" fill="#1d1d22"/>
@@ -146,21 +147,21 @@
 <text x="925" y="171" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="1" fill="#f4efe1">CHECK</text>
 <text x="925" y="224" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#4a90d9">script</text>
 </g>
-<g opacity="1">
+<g class="m0" opacity="1">
 <rect x="1014" y="38" width="150" height="206" rx="6" fill="#141418" stroke="#c9a227" stroke-width="2"/>
 <rect x="1014" y="38" width="150" height="6" rx="3" fill="#d9534f"/>
 <text x="1089" y="118" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" opacity="0.9" fill="#f4efe1">10</text>
 <text x="1089" y="171" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="1" fill="#f4efe1">REVIEW</text>
 <text x="1089" y="224" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#d9534f">Claude</text>
 </g>
-<g opacity="1">
+<g class="m1" opacity="1">
 <rect x="1178" y="38" width="150" height="206" rx="6" fill="#141418" stroke="#c9a227" stroke-width="2"/>
 <rect x="1178" y="38" width="150" height="6" rx="3" fill="#d9534f"/>
 <text x="1253" y="118" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" opacity="0.9" fill="#f4efe1">11</text>
 <text x="1253" y="171" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="1" fill="#f4efe1">LISTEN</text>
 <text x="1253" y="224" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#d9534f">Claude</text>
 </g>
-<g opacity="1">
+<g class="m2" opacity="1">
 <rect x="1342" y="38" width="150" height="206" rx="6" fill="#141418" stroke="#c9a227" stroke-width="2"/>
 <rect x="1342" y="38" width="150" height="6" rx="3" fill="#4a90d9"/>
 <text x="1417" y="118" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" opacity="0.9" fill="#f4efe1">12</text>

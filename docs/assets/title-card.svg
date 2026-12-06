@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-labelledby="t d">
 <title id="t">Subtitle It</title><desc id="d">Title card: Subtitle It, a Claude Code plugin that turns a film's subtitles into natural Turkish.</desc>
+<style id="motion">@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.125s linear 0.8s 24}@keyframes m0{0%{transform:scaleX(1)}6.67%{transform:scaleX(0)}7.78%{transform:scaleX(0)}14.44%,100%{transform:scaleX(1)}}.m0{animation:m0 9s ease-out 0.8s 3 both;transform-box:fill-box;transform-origin:center}@keyframes m1{0%{opacity:1;letter-spacing:10px}6.67%{opacity:0;letter-spacing:22px}10%{opacity:0;letter-spacing:22px}26.67%,100%{opacity:1;letter-spacing:10px}}.m1{animation:m1 9s ease-out 0.8s 3 both;}@keyframes m2{0%{opacity:1}6.67%{opacity:0}33.33%{opacity:0}34.67%,100%{opacity:1}}.m2{animation:m2 9s ease-out 0.8s 3 both;}@keyframes m3{0%{opacity:1}6.67%{opacity:0}41.11%{opacity:0}47.78%,100%{opacity:1}}.m3{animation:m3 9s ease-out 0.8s 3 both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="400" fill="#0b0b0d"/>
+<defs><clipPath id="gate"><rect x="24" y="0" width="1232" height="400"/></clipPath></defs>
+<g clip-path="url(#gate)">
+<g class="roll">
+<rect x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,6 +32,11 @@
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+</g>
+<g clip-path="url(#gate)">
+<g class="roll">
+<rect x="-24" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -53,11 +63,13 @@
 <rect x="1128" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1224" y="366" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+</g>
 <rect x="40" y="56" width="1200" height="288" fill="none" stroke="#c9a227" stroke-width="2"/>
 <rect x="50" y="66" width="1180" height="268" fill="none" stroke="#c9a227" stroke-width="0.75" opacity="0.6"/>
 <text x="640.0" y="128" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" letter-spacing="6" fill="#c9a227">A CLAUDE CODE PLUGIN</text>
-<line x1="500.0" y1="148" x2="780.0" y2="148" stroke="#c9a227" stroke-width="1" opacity="0.7"/>
-<text x="640.0" y="222" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="72" letter-spacing="10" fill="#f4efe1">SUBTITLE IT</text>
-<text x="640.0" y="274" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-style="italic" font-size="24" fill="#cfc8b4">Any film's subtitles, carried into natural Turkish</text>
-<text x="640.0" y="318" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#8a8578">FROM ANY LANGUAGE · INTO TURKISH</text>
+<line class="m0" x1="500.0" y1="148" x2="780.0" y2="148" stroke="#c9a227" stroke-width="1" opacity="0.7"/>
+<text class="m1" x="640.0" y="222" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="72" letter-spacing="10" fill="#f4efe1">SUBTITLE IT</text>
+<text class="m2" x="640.0" y="274" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-style="italic" font-size="24" fill="#cfc8b4">Any film's subtitles, carried into natural Turkish</text>
+<text class="m3" x="640.0" y="318" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#8a8578">FROM ANY LANGUAGE · INTO TURKISH</text>
 </svg>
