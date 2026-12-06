@@ -65,14 +65,20 @@ fails on a title followed by its year in brackets.
 - A doc says what a step does and why. The full list of rules and
   thresholds lives in the scripts and in `skills/translate/SKILL.md`.
 - A measurement that explains a choice stays beside that choice. The
-  measured run figures live in [Numbers](README.md#numbers).
+  measured run figures live in [Numbers](README.md#numbers) and on the
+  two tickets at the top of the README.
 - Each fact has one home. Other sections link to it.
+- A picture and the text under it never say the same thing. The text
+  adds only what the picture cannot hold: a command to copy, a link, an
+  exact value or a reason.
+- A page grows only when the plugin does more. Before you add a
+  sentence, look for one it can replace.
 - No paragraph over three sentences. Options go in a table, not in a
   sentence.
 - A heading is for something a reader would jump to. A smaller part gets
   a bold lead, not a heading.
-- Under a step, the gist and the picture stay open. The exact rules and
-  the reasons fold, under a label that says what is inside.
+- A fold is for a list someone looks up, such as every script or every
+  check. Nothing a reader needs to follow the page is folded.
 - Headings are unique on a page, so every link lands in one place.
 
 ## Releases
