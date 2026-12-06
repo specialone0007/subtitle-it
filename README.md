@@ -30,12 +30,17 @@ When the run ends, `Harbour Lights.srt` sits next to
 
 ![Same line, two translations. The English line "Well... you're coming, right?" becomes "Kuyu... geliyorsun, sağ?" word for word, and "Şey... geliyorsun, değil mi?" with the plugin](docs/assets/scene.svg)
 
+The line is "Well... you're coming, right?". Word for word that is
+"Kuyu... geliyorsun, sağ?": a water well, and the right-hand side.
+Subtitle It writes "Şey... geliyorsun, değil mi?".
+
 ![Eight film frames: natural Turkish, one voice for the whole film, two short lines cue for cue with the source, signs and title cards, no questions and no spoilers, an honest report with timestamps, it learns from the lines you fix, and your film stays on your machine](docs/assets/features.svg)
 
 ![A run, by the numbers: about 32 minutes, about 12 dollars at API list prices on Opus (from 9 of the runs), about 1,600 cues, 0 questions asked. Measured over 38 runs of 28 films in November 2026, on Windows](docs/assets/ticket.svg)
 
 On a Claude subscription a run uses your plan's usage, not dollars.
 [Numbers](#numbers) has every figure and how it was measured.
+[How a run works](#how-a-run-works) shows the whole run in one picture.
 
 ![Box office: 6,536 downloads of subtitles made with the plugin, across 35 films on 6 subtitle sites, counted on 5 December 2026](docs/assets/box-office.svg)
 
@@ -46,7 +51,7 @@ On a Claude subscription a run uses your plan's usage, not dollars.
 [Words used on this page](#words-used-on-this-page)
 
 The first two sections are all most people need. Longer details are
-folded: click a ▸ line to open one.
+folded: click or tap a ▸ line to open one.
 
 ## Install
 
@@ -71,7 +76,7 @@ folded: click a ▸ line to open one.
    [translate a film](#translate-a-film).
 
 The plugin runs inside [Claude Code](https://code.claude.com/docs), on a
-plan with room for a run. It reads subtitles in a text format: SRT, ASS,
+Claude plan with enough usage left for one run. It reads subtitles in a text format: SRT, ASS,
 WebVTT, or a text track inside the video. With no subtitle file
 anywhere, the run writes one from the audio.
 
@@ -94,11 +99,12 @@ What the plugin does not try to do:
 All three are optional. When a film needs one and its setup is not done,
 the plugin prints the setup command for you to run in your own terminal.
 
-**OpenSubtitles.** For films without subtitles on disk, to find a
-film's own language when only English subtitles are there, and to look
-for a human-made Turkish subtitle to polish. Get a free API key, then run
-the setup command the plugin prints. From a clone of this repo, the same
-command is:
+**OpenSubtitles.** It finds subtitles for a film that has none on disk.
+It also finds the film's own language when only English subtitles are
+there, and a human-made Turkish subtitle to polish.
+
+Get a free API key, then run the setup command the plugin prints. From a
+clone of this repo, the same command is:
 
 ```
 uv run scripts/opensubtitles.py setup --config ~/.config/subtitle-it
@@ -273,9 +279,10 @@ language pack already sets.
 You do not have to remember to do this. Each new translate run checks
 for delivered files you have edited, and reminds you in one line.
 
-**5. Change how runs behave.** A rule you want without editing a film
-first goes straight into `preferences.md`. So do the settings for songs,
-sound descriptions and the credit. [Settings](#settings) lists them all.
+**5. Change how runs behave.** You can write a rule yourself, without
+fixing a film first: add it to `preferences.md`. The settings for songs,
+sound descriptions and the credit live there too.
+[Settings](#settings) lists them all.
 
 ## Settings
 
@@ -660,9 +667,9 @@ one right answer, and Claude does only the language.
 
 - **Find.** The run finds the video and gets subtitles to translate
   from: your disk first, then OpenSubtitles, then the film's own speech.
-  It makes sure their timing fits this exact video, moves a line that
-  starts off its speech, and looks for title cards and signs in the
-  picture.
+  It checks that their timing fits this exact video and moves a line
+  that starts too early or too late. It also looks for title cards and
+  signs in the picture.
 - **Understand.** One agent reads the film once and writes the film
   bible: the characters, the terms, and who says *sen* or *siz* to whom.
   A second reader answers the same questions without seeing the bible,
@@ -671,10 +678,11 @@ one right answer, and Claude does only the language.
   one translator per chunk. A script then checks every cue, and a cue
   that fails goes back to its translator.
 - **Finish.** Reviewers compare every Turkish line with its source.
-  Listeners then read it as a native viewer does, Turkish first with the
-  source beside it. They rewrite lines that sound translated and swap a
-  word few viewers would know for a plain one. The file is written next
-  to the video.
+  Listeners then read the Turkish first, as a native viewer does, with
+  the source beside it. They rewrite lines that sound translated and
+  swap a word few viewers would know for a plain one.
+
+  The file is written next to the video.
 
 When a human-made Turkish subtitle already exists and fits the video,
 the run polishes that file instead of translating from scratch. That is

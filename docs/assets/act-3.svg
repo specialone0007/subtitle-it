@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1522 322" width="1522" height="322" role="img" aria-labelledby="t d">
 <title id="t">Act 3 of 4: translate</title><desc id="d">The run as a strip of nine film frames, with act 3 lit and the rest dimmed: translate and check (steps 6 to 9). Blue frames are scripts, green runs a local model, red is Claude.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}2%{opacity:0.28}3%{opacity:0.28}4.67%,100%{opacity:1}}.m0{animation:m0 30s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2%{opacity:0.28}5.33%{opacity:0.28}7%,100%{opacity:1}}.m1{animation:m1 30s ease-out -0.6s infinite both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1522" height="322" fill="#0b0b0d"/>
 <rect x="18" y="12" width="14" height="12" rx="3" fill="#1d1d22"/>
 <rect x="48" y="12" width="14" height="12" rx="3" fill="#1d1d22"/>
@@ -132,14 +133,14 @@
 <text x="597" y="182" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="1" fill="#f4efe1">BIBLE</text>
 <text x="597" y="224" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#d9534f">Claude</text>
 </g>
-<g opacity="1">
+<g class="m0" opacity="1">
 <rect x="686" y="38" width="150" height="206" rx="6" fill="#141418" stroke="#c9a227" stroke-width="2"/>
 <rect x="686" y="38" width="150" height="6" rx="3" fill="#d9534f"/>
 <text x="761" y="118" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" opacity="0.9" fill="#f4efe1">6–7</text>
 <text x="761" y="171" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" letter-spacing="1" fill="#f4efe1">TRANSLATE</text>
 <text x="761" y="224" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#d9534f">Claude</text>
 </g>
-<g opacity="1">
+<g class="m1" opacity="1">
 <rect x="850" y="38" width="150" height="206" rx="6" fill="#141418" stroke="#c9a227" stroke-width="2"/>
 <rect x="850" y="38" width="150" height="6" rx="3" fill="#4a90d9"/>
 <text x="925" y="118" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="52" opacity="0.9" fill="#f4efe1">8–9</text>

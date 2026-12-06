@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1090" width="1280" height="1090" role="img" aria-labelledby="t d">
 <title id="t">The whole run in one picture</title><desc id="d">A map of a run in four acts. Act one, find: start, find the film, get subtitles. Act two, understand: audio hints run beside the bible writer and the second reader; when the audio is done the voice mapper and a second reader for voices run side by side; a script compares the answers and a judge settles any difference. Act three, translate: one translator per chunk at the same time, then a script checks every cue and broken cues go back for up to three fix rounds. Act four, finish: one reviewer per part of about 250 cues reads every line, one listener per part of about 250 cues reads the Turkish first, as a viewer would, then the source for the lines it stops on, then the file is delivered next to the video. Blue is a script, green a local model, red is Claude.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}1.5%{opacity:0.6}1.75%{opacity:0.6}2.62%,100%{opacity:1}}.m0{animation:m0 40s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}1.5%{opacity:0.6}2.5%{opacity:0.6}3.38%,100%{opacity:1}}.m1{animation:m1 40s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:18}3.38%{opacity:0;stroke-dashoffset:18}4.12%,100%{opacity:1;stroke-dashoffset:0}}.m2{animation:m2 40s ease-out -0.6s infinite both;stroke-dasharray:18}@keyframes m3{0%{opacity:1}1.5%{opacity:0.6}4.12%{opacity:0.6}5%,100%{opacity:1}}.m3{animation:m3 40s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:18}5%{opacity:0;stroke-dashoffset:18}5.75%,100%{opacity:1;stroke-dashoffset:0}}.m4{animation:m4 40s ease-out -0.6s infinite both;stroke-dasharray:18}@keyframes m5{0%{opacity:1}1.5%{opacity:0.6}5.75%{opacity:0.6}6.62%,100%{opacity:1}}.m5{animation:m5 40s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}1.5%{opacity:0.6}6.62%{opacity:0.6}7.5%,100%{opacity:1}}.m6{animation:m6 40s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1}1.5%{opacity:0.6}7.38%{opacity:0.6}8.25%,100%{opacity:1}}.m7{animation:m7 40s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:28}7.38%{opacity:0;stroke-dashoffset:28}8.12%,100%{opacity:1;stroke-dashoffset:0}}.m8{animation:m8 40s ease-out -0.6s infinite both;stroke-dasharray:28}@keyframes m9{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:29}8.25%{opacity:0;stroke-dashoffset:29}9%,100%{opacity:1;stroke-dashoffset:0}}.m9{animation:m9 40s ease-out -0.6s infinite both;stroke-dasharray:29}@keyframes m10{0%{opacity:1}1.5%{opacity:0}8.7%{opacity:0}9%,100%{opacity:1}}.m10{animation:m10 40s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1}1.5%{opacity:0.6}9%{opacity:0.6}9.87%,100%{opacity:1}}.m11{animation:m11 40s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:29}9.87%{opacity:0;stroke-dashoffset:29}10.62%,100%{opacity:1;stroke-dashoffset:0}}.m12{animation:m12 40s ease-out -0.6s infinite both;stroke-dasharray:29}@keyframes m13{0%{opacity:1}1.5%{opacity:0}10.32%{opacity:0}10.62%,100%{opacity:1}}.m13{animation:m13 40s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1}1.5%{opacity:0.6}10.62%{opacity:0.6}11.5%,100%{opacity:1}}.m14{animation:m14 40s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:48}11.5%{opacity:0;stroke-dashoffset:48}12.25%,100%{opacity:1;stroke-dashoffset:0}}.m15{animation:m15 40s ease-out -0.6s infinite both;stroke-dasharray:48}@keyframes m16{0%{opacity:1}1.5%{opacity:0.6}12.25%{opacity:0.6}13.12%,100%{opacity:1}}.m16{animation:m16 40s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}1.5%{opacity:0.6}13.12%{opacity:0.6}14%,100%{opacity:1}}.m17{animation:m17 40s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}1.5%{opacity:0.6}13.87%{opacity:0.6}14.75%,100%{opacity:1}}.m18{animation:m18 40s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:29}14.75%{opacity:0;stroke-dashoffset:29}15.5%,100%{opacity:1;stroke-dashoffset:0}}.m19{animation:m19 40s ease-out -0.6s infinite both;stroke-dasharray:29}@keyframes m20{0%{opacity:1}1.5%{opacity:0}15.2%{opacity:0}15.5%,100%{opacity:1}}.m20{animation:m20 40s ease-out -0.6s infinite both;}@keyframes m21{0%{opacity:1}1.5%{opacity:0.6}15.5%{opacity:0.6}16.37%,100%{opacity:1}}.m21{animation:m21 40s ease-out -0.6s infinite both;}@keyframes m22{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:48}16.37%{opacity:0;stroke-dashoffset:48}17.12%,100%{opacity:1;stroke-dashoffset:0}}.m22{animation:m22 40s ease-out -0.6s infinite both;stroke-dasharray:48}@keyframes m23{0%{opacity:1}1.5%{opacity:0.6}17.12%{opacity:0.6}18%,100%{opacity:1}}.m23{animation:m23 40s ease-out -0.6s infinite both;}@keyframes m24{0%{opacity:1}1.5%{opacity:0.6}18%{opacity:0.6}18.87%,100%{opacity:1}}.m24{animation:m24 40s ease-out -0.6s infinite both;}@keyframes m25{0%{opacity:1}1.5%{opacity:0.6}18.75%{opacity:0.6}19.62%,100%{opacity:1}}.m25{animation:m25 40s ease-out -0.6s infinite both;}@keyframes m26{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:48}19.62%{opacity:0;stroke-dashoffset:48}20.37%,100%{opacity:1;stroke-dashoffset:0}}.m26{animation:m26 40s ease-out -0.6s infinite both;stroke-dasharray:48}@keyframes m27{0%{opacity:1}1.5%{opacity:0.6}20.37%{opacity:0.6}21.25%,100%{opacity:1}}.m27{animation:m27 40s ease-out -0.6s infinite both;}@keyframes m28{0%{opacity:1;stroke-dashoffset:0}1.5%{opacity:0;stroke-dashoffset:0}1.62%{opacity:0;stroke-dashoffset:48}21.25%{opacity:0;stroke-dashoffset:48}22%,100%{opacity:1;stroke-dashoffset:0}}.m28{animation:m28 40s ease-out -0.6s infinite both;stroke-dasharray:48}@keyframes m29{0%{opacity:1}1.5%{opacity:0.6}22%{opacity:0.6}22.87%,100%{opacity:1}}.m29{animation:m29 40s ease-out -0.6s infinite both;}@keyframes ph{0%{opacity:0;transform:none}1.75%{opacity:0}2.5%{opacity:1}6.62%{transform:none}7.38%{transform:translateY(156px)}8.25%{transform:translateY(156px)}9%{transform:translateY(312px)}9.87%{transform:translateY(312px)}10.62%{transform:translateY(438px)}13.12%{transform:translateY(438px)}13.87%{transform:translateY(594px)}14.75%{transform:translateY(594px)}15.5%{transform:translateY(720px)}18%{transform:translateY(720px)}18.75%{transform:translateY(840px)}22.87%{opacity:1}23.62%{opacity:0}100%{opacity:0;transform:translateY(840px)}}.ph{animation:ph 40s ease-in-out -0.6s infinite both;transform-box:fill-box}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="1090" fill="#0b0b0d"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -54,28 +55,35 @@
 <rect x="1176" y="1056" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1224" y="1056" width="22" height="20" rx="4" fill="#1d1d22"/>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#c9a227"/></marker></defs>
-<text x="40" y="92" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT ONE</text>
-<text x="40" y="124" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Find</text>
+<text class="m0" x="40" y="92" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT ONE</text>
+<text class="m0" x="40" y="124" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Find</text>
+<g class="m1">
 <rect x="220" y="70" width="320" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="220" y="70" width="5" height="70" rx="2" fill="#4a90d9"/>
 <text x="242" y="99" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">0</text>
 <text x="262" y="100" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Start</text>
 <text x="242" y="123" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Checks the tools, reads your preferences</text>
+</g>
+<g class="m3">
 <rect x="570" y="70" width="320" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="570" y="70" width="5" height="70" rx="2" fill="#4a90d9"/>
 <text x="592" y="99" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">1</text>
 <text x="612" y="100" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Find the film</text>
 <text x="592" y="123" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Searches your media folders</text>
+</g>
+<g class="m5">
 <rect x="920" y="70" width="320" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="920" y="70" width="5" height="70" rx="2" fill="#4a90d9"/>
 <text x="942" y="99" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">2</text>
 <text x="962" y="100" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Get subtitles</text>
 <text x="942" y="123" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Your disk, then OpenSubtitles, then speech</text>
-<line x1="546" y1="105.0" x2="564" y2="105.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="896" y1="105.0" x2="914" y2="105.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+</g>
+<line class="m2" x1="546" y1="105.0" x2="564" y2="105.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line class="m4" x1="896" y1="105.0" x2="914" y2="105.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
 <line x1="40" y1="166" x2="1240" y2="166" stroke="#2a2a31"/>
-<text x="40" y="218" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT TWO</text>
-<text x="40" y="250" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Understand</text>
+<text class="m6" x="40" y="218" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT TWO</text>
+<text class="m6" x="40" y="250" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Understand</text>
+<g class="m7">
 <rect x="220" y="196" width="1020" height="118" rx="8" fill="none" stroke="#c9a227" stroke-width="1" stroke-dasharray="5 5" opacity="0.8"/>
 <rect x="240" y="186" width="161.6" height="20" fill="#0b0b0d"/>
 <text x="252" y="200" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3" fill="#c9a227">AT THE SAME TIME</text>
@@ -94,9 +102,11 @@
 <text x="952" y="255" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">5</text>
 <text x="972" y="256" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Second reader</text>
 <text x="952" y="279" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Answers the same questions blind</text>
-<line x1="896" y1="261.0" x2="924" y2="261.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="730" y1="318" x2="730" y2="347" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="744" y="338.0" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#cfc8b4">when the audio is done</text>
+<line class="m8" x1="896" y1="261.0" x2="924" y2="261.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+</g>
+<line class="m9" x1="730" y1="318" x2="730" y2="347" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text class="m10" x="744" y="338.0" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#cfc8b4">when the audio is done</text>
+<g class="m11">
 <rect x="220" y="352" width="1020" height="118" rx="8" fill="none" stroke="#c9a227" stroke-width="1" stroke-dasharray="5 5" opacity="0.8"/>
 <rect x="240" y="342" width="161.6" height="20" fill="#0b0b0d"/>
 <text x="252" y="356" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3" fill="#c9a227">AT THE SAME TIME</text>
@@ -110,22 +120,28 @@
 <text x="772" y="411" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">5</text>
 <text x="792" y="412" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Second reader, voice round</text>
 <text x="772" y="435" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Answers the same voice questions blind</text>
-<line x1="730" y1="474" x2="730" y2="503" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="744" y="494.0" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#cfc8b4">when every reader is done</text>
+</g>
+<line class="m12" x1="730" y1="474" x2="730" y2="503" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text class="m13" x="744" y="494.0" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#cfc8b4">when every reader is done</text>
+<g class="m14">
 <rect x="220" y="508" width="480" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="220" y="508" width="5" height="70" rx="2" fill="#4a90d9"/>
 <text x="242" y="537" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">5</text>
 <text x="262" y="538" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Compare</text>
 <text x="242" y="561" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Answers that agree are locked</text>
+</g>
+<g class="m16">
 <rect x="760" y="508" width="480" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="760" y="508" width="5" height="70" rx="2" fill="#d9534f"/>
 <text x="782" y="537" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">5</text>
 <text x="802" y="538" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Judge</text>
 <text x="782" y="561" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Only if they differ: settles it from the cited lines</text>
-<line x1="706" y1="543.0" x2="754" y2="543.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+</g>
+<line class="m15" x1="706" y1="543.0" x2="754" y2="543.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
 <line x1="40" y1="604" x2="1240" y2="604" stroke="#2a2a31"/>
-<text x="40" y="656" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT THREE</text>
-<text x="40" y="688" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Translate</text>
+<text class="m17" x="40" y="656" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT THREE</text>
+<text class="m17" x="40" y="688" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Translate</text>
+<g class="m18">
 <rect x="220" y="634" width="1020" height="118" rx="8" fill="none" stroke="#c9a227" stroke-width="1" stroke-dasharray="5 5" opacity="0.8"/>
 <rect x="240" y="624" width="161.6" height="20" fill="#0b0b0d"/>
 <text x="252" y="638" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3" fill="#c9a227">AT THE SAME TIME</text>
@@ -146,39 +162,50 @@
 <rect x="981" y="664" width="5" height="70" rx="2" fill="#d9534f"/>
 <text x="1003" y="694" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Translator</text>
 <text x="1003" y="717" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">… every chunk</text>
-<line x1="730" y1="756" x2="730" y2="785" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
-<text x="744" y="776.0" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#cfc8b4">when all chunks are back</text>
+</g>
+<line class="m19" x1="730" y1="756" x2="730" y2="785" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text class="m20" x="744" y="776.0" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#cfc8b4">when all chunks are back</text>
+<g class="m21">
 <rect x="220" y="790" width="480" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="220" y="790" width="5" height="70" rx="2" fill="#4a90d9"/>
 <text x="242" y="819" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">8–9</text>
 <text x="278" y="820" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Check</text>
 <text x="242" y="843" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">A script checks every single cue</text>
+</g>
+<g class="m23">
 <rect x="760" y="790" width="480" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="760" y="790" width="5" height="70" rx="2" fill="#d9534f"/>
 <text x="782" y="819" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">9</text>
 <text x="802" y="820" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Fix rounds</text>
 <text x="782" y="843" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Only if needed: broken cues go back, up to 3 rounds</text>
-<line x1="706" y1="825.0" x2="754" y2="825.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+</g>
+<line class="m22" x1="706" y1="825.0" x2="754" y2="825.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
 <line x1="40" y1="886" x2="1240" y2="886" stroke="#2a2a31"/>
-<text x="40" y="932" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT FOUR</text>
-<text x="40" y="964" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Finish</text>
+<text class="m24" x="40" y="932" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#c9a227">ACT FOUR</text>
+<text class="m24" x="40" y="964" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="26" fill="#f4efe1">Finish</text>
+<g class="m25">
 <rect x="220" y="910" width="300" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="220" y="910" width="5" height="70" rx="2" fill="#d9534f"/>
 <text x="242" y="939" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">10</text>
 <text x="270" y="940" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Reviewer</text>
 <text x="242" y="963" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Reads every line next to the source</text>
+</g>
+<g class="m27">
 <rect x="580" y="910" width="300" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="580" y="910" width="5" height="70" rx="2" fill="#d9534f"/>
 <text x="602" y="939" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">11</text>
 <text x="630" y="940" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Listener</text>
 <text x="602" y="963" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Reads the Turkish first, as a viewer</text>
+</g>
+<g class="m29">
 <rect x="940" y="910" width="300" height="70" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="940" y="910" width="5" height="70" rx="2" fill="#4a90d9"/>
 <text x="962" y="939" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#c9a227">12</text>
 <text x="990" y="940" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#f4efe1">Deliver</text>
 <text x="962" y="963" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#8a8578">Saves the .srt, writes the report</text>
-<line x1="526" y1="945.0" x2="574" y2="945.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
-<line x1="886" y1="945.0" x2="934" y2="945.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+</g>
+<line class="m26" x1="526" y1="945.0" x2="574" y2="945.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line class="m28" x1="886" y1="945.0" x2="934" y2="945.0" stroke="#c9a227" stroke-width="1.5" marker-end="url(#arrow)"/>
 <rect x="220" y="1011" width="14" height="14" rx="3" fill="#4a90d9"/>
 <text x="242" y="1023" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#cfc8b4">A script, no model</text>
 <rect x="420" y="1011" width="14" height="14" rx="3" fill="#3fb27f"/>
@@ -186,4 +213,5 @@
 <rect x="700" y="1011" width="14" height="14" rx="3" fill="#d9534f"/>
 <text x="722" y="1023" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#cfc8b4">Claude</text>
 <text x="1240" y="1023" text-anchor="end" font-family="Georgia, 'Times New Roman', Times, serif" font-size="15" font-style="italic" fill="#8a8578">The numbers are the steps in ARCHITECTURE.md</text>
+<path class="ph" d="M196 96 L210 105 L196 114 z" fill="#c9a227" opacity="0"/>
 </svg>
