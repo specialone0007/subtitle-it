@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1522 322" width="1522" height="322" role="img" aria-labelledby="t d">
 <title id="t">Act 1 of 4: find</title><desc id="d">The run as a strip of nine film frames, with act 1 lit and the rest dimmed: find the film and get its subtitles (steps 0 to 2). Blue frames are scripts, green runs a local model, red is Claude.</desc>
-<style id="motion">@keyframes m0{0%{opacity:1}2%{opacity:0.28}3%{opacity:0.28}4.67%,100%{opacity:1}}.m0{animation:m0 30s ease-out 0.8s infinite both;}@keyframes m1{0%{opacity:1}2%{opacity:0.28}5.33%{opacity:0.28}7%,100%{opacity:1}}.m1{animation:m1 30s ease-out 0.8s infinite both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<style id="motion">@keyframes m0{0%{opacity:1}2%{opacity:0.28}3%{opacity:0.28}4.67%,100%{opacity:1}}.m0{animation:m0 30s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2%{opacity:0.28}5.33%{opacity:0.28}7%,100%{opacity:1}}.m1{animation:m1 30s ease-out -0.6s infinite both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1522" height="322" fill="#0b0b0d"/>
 <rect x="18" y="12" width="14" height="12" rx="3" fill="#1d1d22"/>
 <rect x="48" y="12" width="14" height="12" rx="3" fill="#1d1d22"/>
