@@ -213,6 +213,7 @@ to report a security problem.
 | Still frames from the video | Claude, in your session | A video input: 300 frames at most, each 960x540 at most, and as many again when the timing check changes the times |
 | Your OpenSubtitles username and password | OpenSubtitles | When the plugin logs in |
 | The video's hash (a fingerprint of the file, not the film itself), the title or IMDb id, the year, the languages wanted | OpenSubtitles | Each search |
+| A request for the subtitle file, with no key or token | The https address OpenSubtitles links to, which can be another host | Each subtitle download |
 | The film's title and year | Web search | Once when they are unknown, and when two agents look up the cast and plot |
 | Your Hugging Face token | Hugging Face | When audio hints download the pyannote models |
 | Download requests, with no key or token | Hugging Face, PyPI, download.pytorch.org, dl.fbaipublicfiles.com | The first time a script or a model is needed. uv may also download a Python build |

@@ -70,7 +70,9 @@ fails on a title followed by its year in brackets.
 - Each fact has one home. Other sections link to it.
 - A picture and the text under it never say the same thing. The text
   adds only what the picture cannot hold: a command to copy, a link, an
-  exact value or a reason.
+  exact value or a reason. The one exception is the caption under
+  `scene.svg` at the top of the README, because a phone draws a picture
+  too small to read.
 - A page grows only when the plugin does more. Before you add a
   sentence, look for one it can replace.
 - No paragraph over three sentences. Options go in a table, not in a
