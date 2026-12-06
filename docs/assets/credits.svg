@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 520" width="1280" height="520" role="img" aria-labelledby="t d">
 <title id="t">Credits</title><desc id="d">End credits. Written and directed by Furkan Reha. Starring Claude, pyannote, Whisper, ffmpeg and uv. Subtitles from your own disk, or OpenSubtitles under your own account. No films were spoiled in the making of these subtitles.</desc>
+<style id="motion">@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.125s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.125s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.125s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="520" fill="#0b0b0d"/>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -26,7 +29,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -52,7 +58,8 @@
 <rect x="1080" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="486" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <rect x="40" y="56" width="1200" height="408" fill="none" stroke="#c9a227" stroke-width="2"/>
 <rect x="50" y="66" width="1180" height="388" fill="none" stroke="#c9a227" stroke-width="0.75" opacity="0.6"/>
 <text x="640.0" y="122" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#cfc8b4">written and directed by</text>
