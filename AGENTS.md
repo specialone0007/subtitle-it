@@ -28,8 +28,9 @@
 - Docs: `README.md` is for someone using the plugin, and
   `ARCHITECTURE.md` says how it works inside. No paragraph over three
   sentences, and each number in one place only. Text under a picture
-  never repeats the picture. The full list of rules and thresholds stays
-  in the scripts and `skills/translate/SKILL.md`.
+  never repeats the picture, except the caption under `scene.svg` in the
+  README. The full list of rules and thresholds stays in the scripts and
+  `skills/translate/SKILL.md`.
 
 ## Gotchas
 
