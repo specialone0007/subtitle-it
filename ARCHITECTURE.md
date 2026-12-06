@@ -13,11 +13,14 @@ send a change.
 [Words used on this page](#words-used-on-this-page)
 
 Each step opens with what it does. The exact rules and the reasons are
-folded: click a ▸ line to open one.
+folded: click or tap a ▸ line to open one. Words such as cue, chunk, film bible
+and timing file are explained in
+[Words used on this page](#words-used-on-this-page).
 
 ## How the plugin is built
 
-Read this before you change a script or an agent.
+Read this before you change a script or an agent. To see only what a
+run does, skip to [How a run works](#how-a-run-works).
 
 ### The one rule
 
@@ -219,8 +222,13 @@ disk and then on OpenSubtitles, which leaves out machine translations.
 The first file that lines up with the video and covers most of the
 spoken lines makes the run a polish run.
 
+**The work folder.** `prepare.py build` and `prepare.py chunks` write
+`cues.json` and `chunks.json`, which every later step uses. Sound
+descriptions and speaker names come out of the text first, and each name
+is kept as the cue's speaker hint.
+
 <details>
-<summary><b>The film's own language, the work folder, sounds and joined sentences</b></summary>
+<summary><b>A film not in English, sounds left out and sentences joined</b></summary>
 
 **The film's own language.** For a film not in English, the run looks
 on OpenSubtitles for a file in the film's language, even when the video
@@ -232,11 +240,6 @@ drifts steadily against this video. `srt.py fit` tries the common
 frame-rate stretches before it turns the file down. Lines that sit on
 silence, such as song titles and signs, do not count against a file
 whose other lines sit on the speech.
-
-**The work folder.** `prepare.py build` and `prepare.py chunks` write
-`cues.json` and `chunks.json`, which every later step uses. Sound
-descriptions and speaker names come out of the text first, and each name
-is kept as the cue's speaker hint.
 
 **Sounds the viewer hears.** A cue that is only a sound ("Oh.", "Hmm?",
 "Ouch!", a laugh) is left out. `srt.BARE_SOUNDS` lists those sounds, and
@@ -261,7 +264,8 @@ seconds.
 
 **The timing file against the speech.** A subtitle built into the video
 can still sit a fraction of a second off the speech. For a video, step 2
-checks this before anything cites a cue number.
+checks this first, before the film bible or any later step refers to a
+cue by its number.
 
 ![Three lines of an invented film on a timeline. Before, every subtitle cue starts a little late after its words. After, one shift has moved every cue under its words. A local model transcribes 6 stretches of the film, 3 minutes each. A script looks for each cue's first 3 words near where the cue starts. When the cues are off by more than 300 ms, and by a steady amount through the film, every cue moves](docs/assets/act1-sync.svg)
 
@@ -278,8 +282,9 @@ checks this before anything cites a cue number.
 
 </details>
 
-With [line timing](#step-2-line-timing) the check reads the whole film's
-saved words, in place of the six stretches.
+With [line timing](#step-2-line-timing) the whole film is transcribed
+and its words are saved, so the check reads those in place of the six
+stretches.
 
 #### Step 2: Line timing
 
@@ -289,12 +294,21 @@ the one before ends, so a line shows while its speaker is still silent.
 Line timing gives such a line its own time, and never changes its text
 or its number.
 
+It first asks a speech model where each line's words are said in the
+soundtrack. A line that reading does not settle goes to two witnesses:
+the speech and the other tracks.
+
 It runs for a video when the [Line timing](README.md#settings) setting
 allows it, after the check above found the file in sync or moved it. The
 timing file must be in the language the film is spoken in, and must not
 come from the audio.
 
 ![Three lines of an invented film on a timeline, under the speech as it is heard. Line 2 starts late, after its words have begun. Two witnesses, the speech and the other tracks, give the same start for it. Line 2 moves back under its words, and line 1 ends a little sooner to make room. The text and the number never change, only the time.](docs/assets/act1-line-timing.svg)
+
+On one 2026 film the soundtrack reading took under 5 minutes on a laptop
+GPU and placed 1,778 of 2,047 spoken lines. Lines that start on time
+went from 41% to 98% of those, late lines from 347 to 11 and early lines
+from 446 to 1.
 
 <details>
 <summary><b>How a line gets its time</b></summary>
@@ -361,10 +375,6 @@ moment the one before ends. The report warns when that share is high.
 - One speech model alone is sometimes wrong and sure of itself. Two that
   were trained apart rarely make the same mistake, so a line counts as
   heard only when they agree, or when Whisper backs one of them.
-- On one 2026 film the soundtrack reading took under 5 minutes on a
-  laptop GPU and placed 1,778 of 2,047 spoken lines. Lines that start on
-  time went from 41% to 98% of those, late lines from 347 to 11 and
-  early lines from 446 to 1.
 - A subtitler may show a line early on purpose, on a picture cut. So a
   start that other languages share is never overruled, unless the line
   and its words do not meet at all.
@@ -394,8 +404,8 @@ missing.
 
 Every text found becomes one row of `on_screen.json` in the work folder.
 A row is either added as a cue of its own, marked `on_screen`, or left
-out with a reason. The list is written afresh on every build, so with no
-other track it is empty and no earlier run's rows survive.
+out with a reason. The list is written from nothing on every build, so
+with no other track it is empty and no earlier run's rows survive.
 
 ![Four frames. Story text is added when there is room: title cards and captions, and signs, messages and letters the film wants read. Credits, logos, background text and text the film does not want read are never added](docs/assets/screen-kinds.svg)
 
@@ -407,7 +417,7 @@ is never added either: the reader marks it, and every opening reading up
 to its last promo frame is left out.
 
 A line that enough other tracks show is still added, whatever the
-picture's reader said.
+screen reader said.
 
 Reading the picture runs for a video input, in six steps:
 
@@ -477,8 +487,8 @@ into one voice. Such a voice gives no hint, because a hint that is wrong
 in one cue out of three is worse than none.
 
 **After a shift.** When the subtitles are off, they are shifted and the
-voices are matched again. `build` then runs again and moves the
-on-screen cues with it.
+voices are matched again. `prepare.py build` then runs again and moves
+the on-screen cues with it.
 
 #### Step 4: Film bible
 
@@ -554,15 +564,6 @@ One translator agent per chunk, all started at once. Each one gets:
 - your preferences
 - its neighbours' chunks, for context
 
-**Songs first.** `prepare.py songs` applies the `Songs` setting from
-your preferences. A song that is not translated gets no line in any
-chunk and is not delivered.
-
-When the source file marks no lyric, with no ♪ and no italics, the
-timing file's ♪ says which cues are sung. When neither marks one, the
-bible writer finds the songs in the script and lists them in
-`songs.json`, and `songs` marks them before choosing.
-
 <details>
 <summary><b>Why the translators run at medium effort</b></summary>
 
@@ -584,15 +585,25 @@ second review did, so the translators went back to medium.
 
 </details>
 
-**A polish run.** A polish run starts from a human-made Turkish subtitle. There are no
+**Songs first.** `prepare.py songs` applies the `Songs` setting from
+your preferences. A song that is not translated gets no line in any
+chunk and is not delivered.
+
+When the source file marks no lyric, with no ♪ and no italics, the
+timing file's ♪ says which cues are sung. When neither marks one, the
+bible writer finds the songs in the film's lines and lists them in
+`songs.json`. `prepare.py songs` marks those cues first, then applies
+the setting.
+
+**A polish run.** It starts from a human-made Turkish subtitle and has no
 translators.
 
 | Order | Step | What it does |
 | --- | --- | --- |
 | 1 | `polish.py seed` | Puts the human file's text on the timing file's cues, without its subtitler's credit |
 | 2 | `polish.py flags` | Lists the cues to fix |
-| 3 | Polish fixer | One agent changes only those cues |
-| 3 | Reviewers | Start in the same message and read the film while the fixer works |
+| 3, at the same time | Polish fixer | One agent changes only those cues |
+| 3, at the same time | Reviewers | Start in the same message and read the film while the fixer works |
 
 Where the fixer and a reviewer change the same cue, the reviewer's
 version wins. The human file is the evidence for *sen* and *siz*: a
@@ -646,10 +657,10 @@ longer.
 ![Two cues before and after the layout script. A cue whose second line starts with "diye" is rewrapped so the break reads well. A cue with two speakers, where the first line is over 42 characters, is split at the speaker change into one cue per speaker](docs/assets/act3-layout.svg)
 
 **Cue numbers.** The draft is numbered from 1, and `cue_map.json` leads
-each draft cue back to the timing file's cue. A credit cue at the top
-moves every delivered number up by one, so `delivered_map.json` does the
-same for the delivered file. The rest of the work folder keeps the
-timing file's numbers.
+each draft cue back to the timing file's cue. The greeting that
+[step 12](#step-12-deliver) adds at the top moves every delivered number
+up by one, so `delivered_map.json` does the same for the delivered file.
+The rest of the work folder keeps the timing file's numbers.
 
 #### Steps 8–9: The checks
 
@@ -685,15 +696,16 @@ Every check is in one of the four lists below, by kind.
 | `on-screen text` | On-screen text the build added as a cue has no cue that is delivered |
 | `file format` | An output file is malformed, so its cues cannot be read |
 
-Three warnings sit beside these: `left-out cue`, `sound-only cue` and,
-in a polish run, `carried cue`. Each means the Turkish has text for a
-cue the build left out, for one that holds only sounds, or for one its
-neighbour carries. That text is rejected and never delivered.
-
-A fourth, `sound turn`, means a sound turn's dash went but the sound still stands
-as a sentence of its own ("Kapı açık. Haa.").
-
 </details>
+
+Four warnings sit beside the hard fails. Three of them, `left-out cue`,
+`sound-only cue` and, in a polish run, `carried cue`, mean the Turkish
+has text for a cue that should have none: one the build left out, one
+that holds only sounds, or one its neighbour carries. That text is
+rejected and never delivered.
+
+The fourth, `sound turn`, means a sound turn's dash was removed but the
+sound still stands as a sentence of its own ("Kapı açık. Haa.").
 
 <details>
 <summary><b>Every warning about reading</b></summary>
@@ -766,10 +778,13 @@ where the opening and closing credit lines are placed.
 
 The reviewers compare every Turkish line with its source.
 
-One reviewer per part, all at the same time. A reviewer reads its part
-file, the language pack, the bible and, in a polish run, your
-preferences, and nothing else. Each row of the part file shows how many
-characters its cue `fits` at the ceiling.
+One reviewer per part, all at the same time. A part is a stretch of the
+checked draft that `assemble.py` cuts for one reviewer.
+
+A reviewer reads its part file, the language pack and the bible, and
+nothing else. In a polish run it also reads your preferences. Each row
+of the part file has a `fits` number: how many characters its cue can
+hold at the ceiling, the reading speed no viewer can follow.
 
 What a reviewer asks of each line:
 
@@ -785,7 +800,7 @@ What a reviewer asks of each line:
 A line that passes stays word for word.
 
 <details>
-<summary><b>Three rules for hard calls</b></summary>
+<summary><b>Three rules when a line is hard to judge</b></summary>
 
 - **The scene decides sen and siz.** The bible is the default. A reviewer
   never turns a natural *sen* into *siz* only to match the bible, and
@@ -813,13 +828,15 @@ sounds translated. So the listeners read the other way round.
 
 How a listener reads:
 
-1. Its part file has the source beside every Turkish line, and it has
-   the bible's notes on how each character talks, and each pair's tone.
+1. Its part file has the source beside every Turkish line. It also has
+   the bible's notes on how each character talks and on each pair's
+   tone.
 2. It reads the Turkish first, in order, as a native viewer reads it.
 3. It reads the source for each line it stops on, to keep everything
    said.
 4. A line that reads like a translation gets a rewrite. Each rewrite is
-   one JSON line in `W/listen/found_NN.jsonl`, with the line it replaces,
+   one JSON line in `W/listen/found_NN.jsonl` (`W` is the work folder),
+   with the line it replaces,
    a kind (bookish, rare, word-for-word, sentence-shape, register,
    address, flow, meaning), whether it is sure, and a reason.
 
@@ -829,7 +846,7 @@ the plain word in its place.
 
 An earlier listener read the Turkish alone and opened the source only
 for lines it had marked. On one 2026 film it made half as many good
-changes as a native read with the source beside every line.
+changes as the listener does now, with the source beside every line.
 
 <details>
 <summary><b>The gate, the second opinion and polish runs</b></summary>
@@ -967,4 +984,4 @@ Three things were tried and turned down:
 | Work folder | The folder a run keeps for one film, outside your film folders. [Where files go](README.md#where-files-go) says where it is |
 | Language pack | The Turkish rules that every translator and reviewer reads, `skills/translate/pack-tr.md` |
 | Hard fail, warning | A hard fail is a cue a script can show is broken. A warning is a cue a reviewer should look at. [The checks](#steps-89-the-checks) lists both |
-| Goodbye | The closing line, "Görüşmek üzere.", added after the last translated line, save on-screen text well into the credits. [Step 12](#step-12-deliver) says where it is placed |
+| Goodbye | The closing line, "Görüşmek üzere.", added after the last translated line, except on-screen text well into the credits. [Step 12](#step-12-deliver) says where it is placed |
