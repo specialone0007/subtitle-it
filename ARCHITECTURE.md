@@ -31,7 +31,7 @@ tried and turned down:
 Reasoning effort is how long a model thinks before it writes. Behind
 the first piece: low effort cost about 17% less per film, the blind
 test was 100 cues, and the second review, on one 2026 film, found one
-such line in five. The translators stay at medium whatever effort your
+line in five that a Turkish speaker would not say. The translators stay at medium whatever effort your
 session uses.
 
 ## How the plugin is built

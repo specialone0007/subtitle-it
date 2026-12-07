@@ -27,8 +27,7 @@ Using it takes one command.
 ![One command, one file. In Claude Code you type /subtitle-it:translate Harbour Lights, for a film whose subtitles can be in any language. When the run ends, Harbour Lights.srt sits next to Harbour Lights.mkv, under exactly the video's name](docs/assets/one-command.svg)
 
 There is nothing else to do. The plugin finds the film's subtitles
-itself, listens to the audio to tell who is speaking, and checks its own
-work before it hands the file over.
+itself and checks its own work before it hands the file over.
 
 This is what the finished subtitle is like.
 
