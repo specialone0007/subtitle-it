@@ -640,21 +640,21 @@ def test_italic_songs_finds_a_run_of_italic_lines_that_end_no_sentence():
 
 
 def test_italic_songs_needs_a_long_enough_run():
-    cues = italic_film(["<i>Down by the water</i>", "<i>where the boats go</i>", "<i>and the gulls</i>", "Stop."])
+    cues = italic_film(["<i>Down by the water</i>", "<i>Where the boats go</i>", "<i>And the gulls</i>", "Stop."])
     assert srt.italic_songs(cues) == set()
 
 
 def test_a_spoken_line_or_a_long_pause_breaks_an_italic_song():
     texts = [
         "<i>Down by the water</i>",
-        "<i>where the boats go</i>",
+        "<i>Where the boats go</i>",
         "<i>Wait...</i>",
-        "<i>under the light</i>",
-        "<i>far away</i>",
+        "<i>Under the light</i>",
+        "<i>Far away</i>",
     ]
     assert srt.italic_songs(italic_film(texts)) == set()
     # Four open lines, but the last comes 20 s after the third.
-    cues = italic_film(["<i>one line</i>", "<i>two lines</i>", "<i>three lines</i>", "<i>four lines</i>"])
+    cues = italic_film(["<i>One line</i>", "<i>Two lines</i>", "<i>Three lines</i>", "<i>Four lines</i>"])
     cues[3].start, cues[3].end = cues[2].end + 20_000, cues[2].end + 22_000
     assert srt.italic_songs(cues) == set()
 
@@ -727,6 +727,15 @@ def test_one_sentence_carried_over_italic_cues_is_speech_not_a_song():
         "<i>until a fish comes near.</i>",
     ]
     assert srt.italic_songs(italic_film(voice)) == set()
+    # Exactly half: two of the four cues after the first start small.
+    half = [
+        "<i>Down by the water</i>",
+        "<i>where the boats go</i>",
+        "<i>Under the light</i>",
+        "<i>over the nets</i>",
+        "<i>Far away</i>",
+    ]
+    assert srt.italic_songs(italic_film([*half, "Stop."])) == set()
     # A song that starts each line with a capital is still a song.
     song = ["<i>Down by the water</i>", "<i>Where the boats go</i>", "<i>Under the light</i>", "<i>Over the nets</i>", "Stop."]
     assert srt.italic_songs(italic_film(song)) == {1, 2, 3, 4}
@@ -736,6 +745,12 @@ def test_one_sentence_carried_over_italic_cues_is_speech_not_a_song():
     for c in cues:
         c.lines[:] = c.lines[0].split("\n")
     assert srt.italic_songs(cues) == {1, 2, 3, 4}
+    # The same small-letter song sung again later with no tag is found by its lines.
+    again = [*sung, "Stop.", *("Fine." for _ in range(6)), *(t.split("\n")[-1] for t in sung), "Stop."]
+    cues = italic_film(again)
+    for c in cues:
+        c.lines[:] = c.lines[0].split("\n")
+    assert srt.italic_songs(cues) == {1, 2, 3, 4, 12, 13, 14, 15}
 
 
 @pytest.mark.parametrize(
@@ -753,7 +768,7 @@ def test_starts_small(lines, small):
 
 
 def test_a_file_that_marks_its_songs_has_no_italic_songs():
-    texts = ["<i>Down by the water</i>", "<i>where the boats go</i>", "<i>under the light</i>", "<i>far away</i>", "♪ La la ♪"]
+    texts = ["<i>Down by the water</i>", "<i>Where the boats go</i>", "<i>Under the light</i>", "<i>Far away</i>", "♪ La la ♪"]
     assert srt.italic_songs(italic_film(texts)) == set()
 
 
@@ -776,7 +791,7 @@ def test_build_marks_italic_songs_and_leaves_italic_speech_alone(tmp_path: Path)
 
 
 def test_a_separate_source_without_italics_keeps_italic_timing_lines_as_speech(tmp_path: Path):
-    texts = ["<i>Down by the water</i>", "<i>where the boats go</i>", "<i>under the morning light</i>", "<i>far away</i>"]
+    texts = ["<i>Down by the water</i>", "<i>Where the boats go</i>", "<i>Under the morning light</i>", "<i>Far away</i>"]
     timing = tmp_path / "film.en.srt"
     srt.write(timing, italic_film(texts))
     source = tmp_path / "film.de.srt"

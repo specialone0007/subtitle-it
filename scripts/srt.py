@@ -1151,8 +1151,10 @@ def _italic_runs(cues: list[Cue], kinds: list[str | None], sings: list[bool], lo
         # someone talking ("I know it is my birthday," / "but here...").
         if loose and run and run[-1] + 1 < len(kinds) and kinds[run[-1] + 1] == "end":
             run.pop()
+        # The small-letter rule judges only a run of italics alone: a loose
+        # run is kept only by a singing tag or a line of a song found.
         if len(run) >= ITALIC_SONG_MIN_RUN and (
-            any(sings[i] for i in run) or 2 * sum(_starts_small(cues[i]) for i in run[1:]) < len(run) - 1
+            loose or any(sings[i] for i in run) or 2 * sum(_starts_small(cues[i]) for i in run[1:]) < len(run) - 1
         ):
             runs.append(list(run))
         run.clear()
