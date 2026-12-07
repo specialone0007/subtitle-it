@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
 <title id="t">What a reader finds in the picture, and what becomes a subtitle</title><desc id="d">Four frames. Story text the film wants read is added when there is room: title cards and captions, such as THREE YEARS LATER subtitled ÜÇ YIL SONRA, with dedications and closing text; and signs, messages and letters, such as a text message Where are you? subtitled Neredesin?. What is not story text is never added: credits and logos, background text, and text the film does not want read.</desc>
-<style id="motion">@keyframes m0{0%{opacity:1}2.86%{opacity:0.3}3.81%{opacity:0.3}6.19%,100%{opacity:1}}.m0{animation:m0 21s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2.86%{opacity:0.5}3.81%{opacity:0.5}6.19%,100%{opacity:1}}.m1{animation:m1 21s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1}2.86%{opacity:0}7.14%{opacity:0}7.71%,100%{opacity:1}}.m2{animation:m2 21s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1}2.86%{opacity:0}11.43%{opacity:0}12%,100%{opacity:1}}.m3{animation:m3 21s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1}2.86%{opacity:0.3}21.52%{opacity:0.3}23.9%,100%{opacity:1}}.m4{animation:m4 21s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}2.86%{opacity:0.5}21.52%{opacity:0.5}23.9%,100%{opacity:1}}.m5{animation:m5 21s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1;transform:scale(1)}2.86%{opacity:0;transform:scale(1)}3.1%{opacity:0;transform:scale(.7)}24.86%{opacity:0;transform:scale(.7)}26.52%,100%{opacity:1;transform:scale(1)}}.m6{animation:m6 21s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m7{0%{opacity:1}2.86%{opacity:0}29.14%{opacity:0}29.71%,100%{opacity:1}}.m7{animation:m7 21s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1}2.86%{opacity:0.5}39.24%{opacity:0.5}41.62%,100%{opacity:1}}.m8{animation:m8 21s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1}2.86%{opacity:0.3}39.24%{opacity:0.3}41.62%,100%{opacity:1}}.m9{animation:m9 21s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1}2.86%{opacity:0}42.57%{opacity:0}43.14%,100%{opacity:1}}.m10{animation:m10 21s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1}2.86%{opacity:0}44.71%{opacity:0}45.29%,100%{opacity:1}}.m11{animation:m11 21s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1}2.86%{opacity:0.3}54.81%{opacity:0.3}57.19%,100%{opacity:1}}.m12{animation:m12 21s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1}2.86%{opacity:0.5}54.81%{opacity:0.5}57.19%,100%{opacity:1}}.m13{animation:m13 21s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1;transform:scale(1)}2.86%{opacity:0;transform:scale(1)}3.1%{opacity:0;transform:scale(.7)}58.14%{opacity:0;transform:scale(.7)}59.81%,100%{opacity:1;transform:scale(1)}}.m14{animation:m14 21s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m15{0%{opacity:1;transform:scale(1)}2.86%{opacity:0;transform:scale(1)}3.1%{opacity:0;transform:scale(.7)}60.29%{opacity:0;transform:scale(.7)}61.95%,100%{opacity:1;transform:scale(1)}}.m15{animation:m15 21s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<style id="motion">@keyframes m0{0%{opacity:1}4%{opacity:0.4}5.33%{opacity:0.4}8.67%,100%{opacity:1}}.m0{animation:m0 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m1{0%{opacity:1}4%{opacity:0.7}5.33%{opacity:0.7}8.67%,100%{opacity:1}}.m1{animation:m1 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m2{0%{opacity:1}4%{opacity:0.45}8.44%{opacity:0.45}10.44%,100%{opacity:1}}.m2{animation:m2 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m3{0%{opacity:1}4%{opacity:0}12.44%{opacity:0}14.31%,100%{opacity:1}}.m3{animation:m3 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m4{0%{opacity:1}4%{opacity:0.4}14.53%{opacity:0.4}17.87%,100%{opacity:1}}.m4{animation:m4 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m5{0%{opacity:1}4%{opacity:0.7}14.53%{opacity:0.7}17.87%,100%{opacity:1}}.m5{animation:m5 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m6{0%{opacity:1}4%{opacity:0.45}17.64%{opacity:0.45}19.64%,100%{opacity:1}}.m6{animation:m6 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m7{0%{opacity:1}4%{opacity:0}21.64%{opacity:0}23.51%,100%{opacity:1}}.m7{animation:m7 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m8{0%{opacity:1}4%{opacity:0.7}23.73%{opacity:0.7}27.07%,100%{opacity:1}}.m8{animation:m8 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m9{0%{opacity:1}4%{opacity:0.4}23.73%{opacity:0.4}27.07%,100%{opacity:1}}.m9{animation:m9 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m10{0%{opacity:1}4%{opacity:0.45}26.84%{opacity:0.45}28.84%,100%{opacity:1}}.m10{animation:m10 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m11{0%{opacity:1}4%{opacity:0.45}28.84%{opacity:0.45}30.84%,100%{opacity:1}}.m11{animation:m11 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m12{0%{opacity:1}4%{opacity:0.4}31.73%{opacity:0.4}35.07%,100%{opacity:1}}.m12{animation:m12 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m13{0%{opacity:1}4%{opacity:0.7}31.73%{opacity:0.7}35.07%,100%{opacity:1}}.m13{animation:m13 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m14{0%{opacity:1}4%{opacity:0.45}34.84%{opacity:0.45}36.84%,100%{opacity:1}}.m14{animation:m14 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m15{0%{opacity:1}4%{opacity:0.45}36.84%{opacity:0.45}38.84%,100%{opacity:1}}.m15{animation:m15 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="420" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <g class="roll">
@@ -62,7 +62,7 @@
 <rect class="go" x="1224" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
 </g>
 <text x="40" y="78" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#c9a227">STORY TEXT · ADDED WHEN THERE IS ROOM</text>
-<text class="m8" x="650" y="78" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#8a8578">NOT STORY TEXT · NEVER ADDED</text>
+<text class="m8" x="658" y="78" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#8a8578">NOT STORY TEXT · NEVER ADDED</text>
 <g class="m0">
 <rect x="40" y="98" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <text class="m2" x="182.5" y="174" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="19" letter-spacing="3" fill="#cfc8b4">THREE YEARS LATER</text>
@@ -77,31 +77,31 @@
 <text x="42" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Dedications and closing text too.</text>
 </g>
 <g class="m4">
-<rect x="345" y="98" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<rect x="337" y="98" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <g class="m6">
-<rect x="385" y="130" width="205" height="52" rx="14" fill="#1f1f27" stroke="#2a2a31"/>
-<path d="M413 181 l-10 16 l26 -16 z" fill="#1f1f27"/>
-<text x="487" y="163" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#cfc8b4">Where are you?</text>
+<rect x="377" y="130" width="205" height="52" rx="14" fill="#1f1f27" stroke="#2a2a31"/>
+<path d="M405 181 l-10 16 l26 -16 z" fill="#1f1f27"/>
+<text x="479" y="163" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#cfc8b4">Where are you?</text>
 </g>
 <g class="m7">
-<rect x="346" y="222" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
-<text x="487.5" y="252" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Neredesin?</text>
+<rect x="338" y="222" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
+<text x="479.5" y="252" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Neredesin?</text>
 </g>
-<rect x="345" y="98" width="285" height="6" rx="3" fill="#c9a227"/>
+<rect x="337" y="98" width="285" height="6" rx="3" fill="#c9a227"/>
 </g>
 <g class="m5">
-<text x="347" y="304" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Signs, messages, letters</text>
-<text x="347" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A phone screen, a note, a newspaper.</text>
+<text x="339" y="304" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Signs, messages, letters</text>
+<text x="339" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A phone screen, a note, a newspaper.</text>
 </g>
 <g class="m9">
-<rect x="650" y="98" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<text class="m10" x="792.5" y="174" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="4" fill="#8a8578">DIRECTED BY</text>
-<text class="m11" x="792.5" y="212" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="30" fill="#cfc8b4">Mira Lund</text>
-<rect x="650" y="98" width="285" height="6" rx="3" fill="#8a8578"/>
+<rect x="658" y="98" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<text class="m10" x="800.5" y="174" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="4" fill="#8a8578">DIRECTED BY</text>
+<text class="m11" x="800.5" y="212" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="30" fill="#cfc8b4">Mira Lund</text>
+<rect x="658" y="98" width="285" height="6" rx="3" fill="#8a8578"/>
 </g>
 <g class="m8">
-<text x="652" y="304" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Credits and logos</text>
-<text x="652" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">They stay in the picture.</text>
+<text x="660" y="304" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Credits and logos</text>
+<text x="660" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">They stay in the picture.</text>
 </g>
 <g class="m12">
 <rect x="955" y="98" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>

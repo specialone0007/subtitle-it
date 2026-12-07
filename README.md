@@ -238,7 +238,7 @@ explains.
 
 ### Where files go
 
-![Three sets of shelves. Next to the video: Harbour Lights.srt and nothing else, never deleted by the plugin. Your settings folder: preferences.md, credentials.json and backups/, kept when the plugin is uninstalled. The plugin's data folder: one work folder per film, the download cache and each script's last result, deleted when you uninstall the plugin](docs/assets/privacy-shelves.svg)
+![Three sets of shelves. Next to the video: Harbour Lights.srt, never deleted by the plugin. Your settings folder: preferences.md, credentials.json and backups/, kept when the plugin is uninstalled. The plugin's data folder: one work folder per film, the download cache and each script's last result, deleted when you uninstall the plugin](docs/assets/privacy-shelves.svg)
 
 A film's work folder holds the delivered copy, the saved frames, the
 words heard in the film and the report.

@@ -69,7 +69,7 @@
 <text x="80" y="94" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="6" font-weight="600" fill="#c9a227">BOX OFFICE</text>
 <text x="1200" y="94" text-anchor="end" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">totals only, no titles<tspan dx="14" fill="#c9a227">•</tspan><tspan dx="14">counted on 7 December 2026</tspan><tspan dx="14" fill="#c9a227">•</tspan><tspan dx="14">still playing</tspan></text>
 <line x1="66" y1="114" x2="1214" y2="114" stroke="#c9a227" stroke-width="1.5" stroke-dasharray="3 7" opacity="0.8"/>
-<text x="80" y="154" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">DOWNLOADS</text>
+<text x="80" y="146" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">DOWNLOADS</text>
 <text class="fin" x="99.00" y="228" text-anchor="middle" xml:space="preserve" font-family="'Times New Roman', Times, Georgia, serif" font-size="88" fill="#f4efe1">7</text>
 <text class="fin" x="132.00" y="228" text-anchor="middle" xml:space="preserve" font-family="'Times New Roman', Times, Georgia, serif" font-size="88" fill="#f4efe1">,</text>
 <text class="fin" x="165.00" y="228" text-anchor="middle" xml:space="preserve" font-family="'Times New Roman', Times, Georgia, serif" font-size="88" fill="#f4efe1">0</text>
