@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 470" width="1280" height="470" role="img" aria-labelledby="t d">
-<title id="t">Same line, two translations</title><desc id="d">Three film frames. The English line: Well... you're coming, right? Translated word for word: Kuyu... geliyorsun, sağ? Translated by the plugin: Şey... geliyorsun, değil mi?</desc>
-<style id="motion">@keyframes m0{0%{opacity:1}2.86%{opacity:0}5.71%{opacity:0}6.29%,100%{opacity:1}}.m0{animation:m0 21s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2.86%{opacity:0}11.43%{opacity:0}12%,100%{opacity:1}}.m1{animation:m1 21s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1}2.86%{opacity:0}17.14%{opacity:0}17.71%,100%{opacity:1}}.m2{animation:m2 21s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1;stroke-dashoffset:0}2.86%{opacity:0;stroke-dashoffset:0}3.1%{opacity:0;stroke-dashoffset:236}3.33%{opacity:1;stroke-dashoffset:236}23.81%{opacity:1;stroke-dashoffset:236}27.14%,100%{opacity:1;stroke-dashoffset:0}}.m3{animation:m3 21s ease-out -0.6s infinite both;stroke-dasharray:236}@keyframes m4{0%{opacity:0.6}2.86%{opacity:1}28.57%{opacity:1}32.38%,100%{opacity:0.6}}.m4{animation:m4 21s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}2.86%{opacity:0}35.24%{opacity:0}39.05%,100%{opacity:1}}.m5{animation:m5 21s ease-out -0.6s infinite both;}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
-<rect width="1280" height="470" fill="#0b0b0d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 530" width="1280" height="530" role="img" aria-labelledby="t d">
+<title id="t">Same line, two translations</title><desc id="d">The English line: Well... you're coming, right? Translated word for word: Kuyu... geliyorsun, sağ? Kuyu is a water well and sağ is the right-hand side. Translated by the plugin: Şey... geliyorsun, değil mi?</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}4.29%{opacity:0}9.29%{opacity:0}10.14%,100%{opacity:1}}.m0{animation:m0 14s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}4.29%{opacity:0}15.71%{opacity:0}16.57%,100%{opacity:1}}.m1{animation:m1 14s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1;stroke-dashoffset:0}4.29%{opacity:0;stroke-dashoffset:0}4.64%{opacity:0;stroke-dashoffset:322}5%{opacity:1;stroke-dashoffset:322}22.14%{opacity:1;stroke-dashoffset:322}25.71%,100%{opacity:1;stroke-dashoffset:0}}.m2{animation:m2 14s ease-out -0.6s infinite both;stroke-dasharray:322}@keyframes m3{0%{opacity:1}4.29%{opacity:0}40.29%{opacity:0}41.14%,100%{opacity:1}}.m3{animation:m3 14s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1}4.29%{opacity:0.3}5.71%{opacity:0.3}9.29%,100%{opacity:1}}.m4{animation:m4 14s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:0.6}4.29%{opacity:1}36.71%{opacity:1}40.29%,100%{opacity:0.6}}.m5{animation:m5 14s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}4.29%{opacity:0.3}36.71%{opacity:0.3}40.29%,100%{opacity:1}}.m6{animation:m6 14s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1}4.29%{opacity:0}43.5%{opacity:0}47.07%,100%{opacity:1}}.m7{animation:m7 14s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="1280" height="530" fill="#0b0b0d"/>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,74 +30,69 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="24" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="72" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="120" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="168" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="216" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="264" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="312" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="360" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="408" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="456" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="504" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="552" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="600" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="648" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="696" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="744" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="792" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="840" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="888" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="936" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="984" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1032" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1080" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1128" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1176" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="436" width="22" height="20" rx="4" fill="#1d1d22"/>
-<text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="6" fill="#c9a227">SAME LINE, TWO TRANSLATIONS</text>
-<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
-<rect x="40" y="96" width="376" height="252" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<rect x="40" y="96" width="376" height="6" rx="3" fill="#8a8578"/>
-<text x="58" y="130" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">THE LINE</text>
-<text x="398" y="130" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#55535c">00:41:07</text>
-<rect x="276" y="152" width="92" height="104" rx="2" fill="#23232d"/>
-<line x1="322" y1="152" x2="322" y2="256" stroke="#15151b" stroke-width="3"/>
-<line x1="276" y1="204" x2="368" y2="204" stroke="#15151b" stroke-width="3"/>
-<circle cx="144" cy="196" r="24" fill="#22222b"/>
-<path d="M96 290 q48 -76 96 0 z" fill="#22222b"/>
-<rect x="41" y="290" width="374" height="57" fill="#0c0c10" opacity="0.85"/>
-<text class="m0" x="228" y="326" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Well... you're coming, right?</text>
-<text x="228" y="380" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#8a8578">The English source.</text>
-<g class="m4" opacity="0.6">
-<rect x="452" y="96" width="376" height="252" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<rect x="452" y="96" width="376" height="6" rx="3" fill="#d9534f"/>
-<text x="470" y="130" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#d9534f">WORD FOR WORD</text>
-<text x="810" y="130" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#55535c">00:41:07</text>
-<rect x="688" y="152" width="92" height="104" rx="2" fill="#23232d"/>
-<line x1="734" y1="152" x2="734" y2="256" stroke="#15151b" stroke-width="3"/>
-<line x1="688" y1="204" x2="780" y2="204" stroke="#15151b" stroke-width="3"/>
-<circle cx="556" cy="196" r="24" fill="#22222b"/>
-<path d="M508 290 q48 -76 96 0 z" fill="#22222b"/>
-<rect x="453" y="290" width="374" height="57" fill="#0c0c10" opacity="0.85"/>
-<text class="m1" x="640" y="326" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#e7b3b0">Kuyu... geliyorsun, sağ?</text>
-<line class="m3" x1="522" y1="319" x2="758" y2="319" stroke="#d9534f" stroke-width="2"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 </g>
-<text x="640" y="380" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#8a8578">“Kuyu” is a water well.</text>
-<text x="640" y="400" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#8a8578">“Sağ” is the right-hand side.</text>
-<rect x="864" y="96" width="376" height="252" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<rect x="864" y="96" width="376" height="6" rx="3" fill="#c9a227"/>
-<text x="882" y="130" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">SUBTITLE IT</text>
-<text x="1222" y="130" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#55535c">00:41:07</text>
-<rect x="1100" y="152" width="92" height="104" rx="2" fill="#23232d"/>
-<line x1="1146" y1="152" x2="1146" y2="256" stroke="#15151b" stroke-width="3"/>
-<line x1="1100" y1="204" x2="1192" y2="204" stroke="#15151b" stroke-width="3"/>
-<circle cx="968" cy="196" r="24" fill="#22222b"/>
-<path d="M920 290 q48 -76 96 0 z" fill="#22222b"/>
-<rect x="865" y="290" width="374" height="57" fill="#0c0c10" opacity="0.85"/>
-<text class="m2" x="1052" y="326" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Şey... geliyorsun, değil mi?</text>
-<rect class="m5" x="864" y="96" width="376" height="252" rx="6" fill="none" stroke="#c9a227" stroke-width="2"/>
-<text x="1052" y="380" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#8a8578">What a Turkish speaker would say.</text>
+<g class="roll">
+<rect class="come" x="-24" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="24" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="72" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="120" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="168" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="216" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="264" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="312" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="360" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="408" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="456" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="504" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="552" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="600" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="648" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="696" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="744" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="792" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="840" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="888" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="936" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="984" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1032" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1080" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1128" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1176" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<text x="640" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">SAME LINE, TWO TRANSLATIONS</text>
+<text x="640" y="128" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="36" font-style="italic" fill="#f4efe1">“Well... you're coming, right?”</text>
+<g class="m5" opacity="0.6">
+<g class="m4">
+<rect x="40" y="164" width="580" height="250" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<rect x="40" y="164" width="580" height="6" rx="3" fill="#d9534f"/>
+<text x="62" y="202" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#d9534f">WORD FOR WORD</text>
+<text x="598" y="202" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#8a8578">00:41:07</text>
+<rect x="430" y="220" width="96" height="104" rx="2" fill="#23232d"/>
+<line x1="478.0" y1="220" x2="478.0" y2="324" stroke="#15151b" stroke-width="3"/>
+<line x1="430" y1="272.0" x2="526" y2="272.0" stroke="#15151b" stroke-width="3"/>
+<circle cx="230" cy="274" r="28" fill="#22222b"/>
+<path d="M188 336 q42 -68 84 0 z" fill="#22222b"/>
+<rect x="41" y="336" width="578" height="77" fill="#0c0c10" opacity="0.88"/>
+<text class="m0" x="330" y="386" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#e7b3b0">Kuyu... geliyorsun, sağ?</text>
+<line class="m2" x1="169" y1="376" x2="491" y2="376" stroke="#d9534f" stroke-width="2.5"/>
+</g>
+</g>
+<text class="m1" x="330" y="452" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#8a8578">“Kuyu” is a water well. “Sağ” is the right-hand side.</text>
+<g class="m6">
+<rect x="660" y="164" width="580" height="250" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<rect x="660" y="164" width="580" height="6" rx="3" fill="#c9a227"/>
+<text x="682" y="202" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">SUBTITLE IT</text>
+<text x="1218" y="202" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="15" fill="#8a8578">00:41:07</text>
+<rect x="1050" y="220" width="96" height="104" rx="2" fill="#23232d"/>
+<line x1="1098.0" y1="220" x2="1098.0" y2="324" stroke="#15151b" stroke-width="3"/>
+<line x1="1050" y1="272.0" x2="1146" y2="272.0" stroke="#15151b" stroke-width="3"/>
+<circle cx="850" cy="274" r="28" fill="#22222b"/>
+<path d="M808 336 q42 -68 84 0 z" fill="#22222b"/>
+<rect x="661" y="336" width="578" height="77" fill="#0c0c10" opacity="0.88"/>
+<text class="m3" x="950" y="386" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" fill="#f4efe1">Şey... geliyorsun, değil mi?</text>
+</g>
+<rect class="m7" x="660" y="164" width="580" height="250" rx="6" fill="none" stroke="#c9a227" stroke-width="2"/>
+<text class="m3" x="950" y="452" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#cfc8b4">What a Turkish speaker would say.</text>
 </svg>
