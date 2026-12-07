@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 460" width="1280" height="460" role="img" aria-labelledby="t d">
-<title id="t">From nothing to your first subtitle</title><desc id="d">A storyboard of four film frames. Install the plugin with two commands in your shell. Install uv, which runs the scripts, and ffmpeg, which reads the tracks inside videos. Type one command in a new Claude Code session, with a film's name or its path. When the run ends the subtitle, Harbour Lights.srt, sits next to the video under exactly the video's name. The first time you give a name, the plugin asks for the folder that holds your films.</desc>
-<rect width="1280" height="460" fill="#0b0b0d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 444" width="1280" height="444" role="img" aria-labelledby="t d">
+<title id="t">Set up once, in three steps</title><desc id="d">Three rows, numbered like the steps under the picture, with the step on the left and the real thing on the right. One: install the plugin with two commands in your shell, claude plugin marketplace add specialone0007/subtitle-it and claude plugin install subtitle-it@subtitle-it. Two: install uv, which runs the scripts, and ffmpeg, which reads the tracks inside videos, with one command each for your system. Three: start a new Claude Code session, where the plugin's command, /subtitle-it:translate, is there to type, followed by a film's name.</desc>
+<style id="motion">@keyframes ta{0%{opacity:1}2.61%,3.04%{opacity:0}3.26%,100%{opacity:1}}.ta{animation:ta 23s linear -0.6s infinite both}@keyframes ca{0%,2.61%{opacity:0;transform:scaleX(1)}2.83%{opacity:1;transform:scaleX(1)}4.35%{opacity:1;transform:scaleX(1);animation-timing-function:steps(56,end)}19.13%{opacity:1;transform:scaleX(0)}19.35%,100%{opacity:0;transform:scaleX(0)}}.ca{animation:ca 23s linear -0.6s infinite both;transform-box:fill-box;transform-origin:right center}@keyframes ka{0%,3.04%{opacity:0;transform:translateX(-511px)}3.48%{opacity:1;transform:translateX(-511px)}4.35%{opacity:1;transform:translateX(-511px);animation-timing-function:steps(56,end)}19.13%,20%{opacity:1;transform:translateX(0)}20.43%,100%{opacity:0;transform:translateX(0)}}.ka{animation:ka 23s linear -0.6s infinite both}@keyframes m0{0%{opacity:1}2.61%{opacity:0}20%{opacity:0}20.52%,100%{opacity:1}}.m0{animation:m0 23s ease-out -0.6s infinite both;}@keyframes tb{0%{opacity:1}2.61%,3.04%{opacity:0}3.26%,100%{opacity:1}}.tb{animation:tb 23s linear -0.6s infinite both}@keyframes cb{0%,2.61%{opacity:0;transform:scaleX(1)}2.83%{opacity:1;transform:scaleX(1)}21.3%{opacity:1;transform:scaleX(1);animation-timing-function:steps(45,end)}33.48%{opacity:1;transform:scaleX(0)}33.7%,100%{opacity:0;transform:scaleX(0)}}.cb{animation:cb 23s linear -0.6s infinite both;transform-box:fill-box;transform-origin:right center}@keyframes kb{0%,20%{opacity:0;transform:translateX(-410px)}20.43%{opacity:1;transform:translateX(-410px)}21.3%{opacity:1;transform:translateX(-410px);animation-timing-function:steps(45,end)}33.48%,37.83%{opacity:1;transform:translateX(0)}38.26%,100%{opacity:0;transform:translateX(0)}}.kb{animation:kb 23s linear -0.6s infinite both}@keyframes m1{0%{opacity:1}2.61%{opacity:0.5}37.83%{opacity:0.5}40%,100%{opacity:1}}.m1{animation:m1 23s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1}2.61%{opacity:0.3}39.78%{opacity:0.3}41.96%,100%{opacity:1}}.m2{animation:m2 23s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1}2.61%{opacity:0.5}39.78%{opacity:0.5}41.96%,100%{opacity:1}}.m3{animation:m3 23s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1}2.61%{opacity:0.3}41.74%{opacity:0.3}43.91%,100%{opacity:1}}.m4{animation:m4 23s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}2.61%{opacity:0.5}41.74%{opacity:0.5}43.91%,100%{opacity:1}}.m5{animation:m5 23s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}2.61%{opacity:0.5}52.61%{opacity:0.5}54.78%,100%{opacity:1}}.m6{animation:m6 23s ease-out -0.6s infinite both;}@keyframes tc{0%{opacity:1}2.61%,3.04%{opacity:0}3.26%,100%{opacity:1}}.tc{animation:tc 23s linear -0.6s infinite both}@keyframes cc{0%,2.61%{opacity:0;transform:scaleX(1)}2.83%{opacity:1;transform:scaleX(1)}56.09%{opacity:1;transform:scaleX(1);animation-timing-function:steps(22,end)}62.17%{opacity:1;transform:scaleX(0)}62.39%,100%{opacity:0;transform:scaleX(0)}}.cc{animation:cc 23s linear -0.6s infinite both;transform-box:fill-box;transform-origin:right center}@keyframes kc{0%{opacity:1;transform:translateX(0)}2.61%{opacity:0;transform:translateX(0)}2.83%,54.78%{opacity:0;transform:translateX(-226px)}55.22%{opacity:1;transform:translateX(-226px)}56.09%{opacity:1;transform:translateX(-226px);animation-timing-function:steps(22,end)}62.17%,100%{opacity:1;transform:translateX(0)}}.kc{animation:kc 23s linear -0.6s infinite both}@keyframes m7{0%{opacity:1}2.61%{opacity:0.3}52.61%{opacity:0.3}54.78%,100%{opacity:1}}.m7{animation:m7 23s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1}2.61%{opacity:0}64.13%{opacity:0}66.3%,100%{opacity:1}}.m8{animation:m8 23s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="1280" height="444" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,86 +30,82 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="24" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="72" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="120" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="168" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="216" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="264" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="312" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="360" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="408" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="456" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="504" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="552" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="600" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="648" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="696" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="744" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="792" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="840" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="888" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="936" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="984" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1032" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1080" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1128" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1176" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="426" width="22" height="20" rx="4" fill="#1d1d22"/>
-<text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">FROM NOTHING TO YOUR FIRST SUBTITLE</text>
-<rect x="40" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<rect x="54" y="134" width="242" height="100" rx="8" fill="#0c0c10" stroke="#2a2a31" stroke-width="1"/>
-<circle cx="72" cy="150" r="4.5" fill="#3a3a44"/>
-<circle cx="87" cy="150" r="4.5" fill="#3a3a44"/>
-<circle cx="102" cy="150" r="4.5" fill="#3a3a44"/>
-<text x="68" y="188" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#f4efe1">$ claude plugin install</text>
-<rect x="68" y="202" width="9" height="17" fill="#c9a227"/>
-<rect x="40" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
-<line x1="319" y1="185.0" x2="331" y2="185.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M329 176.0 l14 9 l-14 9 z" fill="#8a8578"/>
-<text x="42" y="308" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Install the plugin</text>
-<text x="42" y="334" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">Two commands, in your shell.</text>
-<rect x="350" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<rect x="370" y="150" width="104" height="76" rx="8" fill="#1f1f27" stroke="#4a90d9" stroke-width="1.5"/>
-<text x="422" y="197" text-anchor="middle" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="24" fill="#f4efe1">uv</text>
-<rect x="496" y="150" width="104" height="76" rx="8" fill="#1f1f27" stroke="#cfc8b4" stroke-width="1.5"/>
-<text x="548" y="197" text-anchor="middle" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="24" fill="#f4efe1">ffmpeg</text>
-<text x="485" y="197" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" fill="#8a8578">+</text>
-<rect x="350" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
-<line x1="629" y1="185.0" x2="641" y2="185.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M639 176.0 l14 9 l-14 9 z" fill="#8a8578"/>
-<text x="352" y="308" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Install uv and ffmpeg</text>
-<text x="352" y="334" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">uv runs the scripts. ffmpeg reads</text>
-<text x="352" y="357" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">the tracks inside videos.</text>
-<rect x="660" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<text x="676" y="138" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">A NEW SESSION</text>
-<rect x="674" y="152" width="242" height="86" rx="12" fill="#1f1f27" stroke="#2a2a31" stroke-width="1"/>
-<text x="688" y="188" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#c9a227">/subtitle-it:translate</text>
-<text x="688" y="216" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#f4efe1">Harbour Lights</text>
-<rect x="660" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
-<line x1="939" y1="185.0" x2="951" y2="185.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M949 176.0 l14 9 l-14 9 z" fill="#8a8578"/>
-<text x="662" y="308" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Type one command</text>
-<text x="662" y="334" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">In a new Claude Code session:</text>
-<text x="662" y="357" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">a film's name, or its path.</text>
-<rect x="970" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<circle cx="1007" cy="150" r="13" fill="#23232d" stroke="#c9a227" stroke-width="1.5"/>
-<circle cx="1007" cy="150" r="2.08" fill="#c9a227"/>
-<circle cx="1007" cy="142.85" r="2.73" fill="#0b0b0d"/>
-<circle cx="1013.76" cy="147.92" r="2.73" fill="#0b0b0d"/>
-<circle cx="1011.16" cy="155.85" r="2.73" fill="#0b0b0d"/>
-<circle cx="1002.84" cy="155.85" r="2.73" fill="#0b0b0d"/>
-<circle cx="1000.24" cy="147.92" r="2.73" fill="#0b0b0d"/>
-<text x="1032" y="156" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="17" fill="#cfc8b4">Harbour Lights.mkv</text>
-<rect x="984" y="178" width="242" height="42" rx="6" fill="#1f1f27" stroke="#c9a227" stroke-width="1.5"/>
-<path d="M996 184 h6 l16 16 v14 h-22 z" fill="#23232d" stroke="#c9a227" stroke-width="1.5"/>
-<path d="M1002 184 v16 h16" fill="none" stroke="#c9a227" stroke-width="1.5"/>
-<text x="1032" y="205" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="17" fill="#f4efe1">Harbour Lights.srt</text>
-<text x="1105.0" y="250" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#8a8578">when the run ends</text>
-<rect x="970" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
-<text x="972" y="308" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">The subtitle appears</text>
-<text x="972" y="334" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">Next to the video, under exactly</text>
-<text x="972" y="357" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">the video's name.</text>
-<text x="640.0" y="402" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#8a8578">The first time you give a name, it asks for the folder that holds your films.</text>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="24" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="72" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="120" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="168" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="216" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="264" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="312" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="360" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="408" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="456" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="504" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="552" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="600" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="648" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="696" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="744" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="792" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="840" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="888" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="936" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="984" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1032" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1080" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1128" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1176" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="410" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">SET UP ONCE, IN THREE STEPS</text>
+<text x="52" y="162" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="46" fill="#c9a227">1</text>
+<text x="104" y="142" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Install the plugin</text>
+<text x="104" y="169" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">Two commands, in your shell.</text>
+<rect x="500" y="108" width="740" height="76" rx="8" fill="#0c0c10" stroke="#2a2a31" stroke-width="1"/>
+<text x="522" y="140" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">$</text>
+<text class="ta" x="540" y="140" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" textLength="511" fill="#f4efe1">claude plugin marketplace add specialone0007/subtitle-it</text>
+<rect class="ca" x="539" y="124" width="514" height="22" fill="#0c0c10" opacity="0"/>
+<rect class="ka" x="1053" y="126" width="9" height="17" fill="#c9a227" opacity="0"/>
+<text class="m0" x="522" y="168" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">$</text>
+<text class="tb" x="540" y="168" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" textLength="410" fill="#f4efe1">claude plugin install subtitle-it@subtitle-it</text>
+<rect class="cb" x="539" y="152" width="413" height="22" fill="#0c0c10" opacity="0"/>
+<rect class="kb" x="952" y="154" width="9" height="17" fill="#c9a227" opacity="0"/>
+<line x1="40" y1="196" x2="1240" y2="196" stroke="#2a2a31" stroke-width="1"/>
+<g class="m1">
+<text x="52" y="262" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="46" fill="#c9a227">2</text>
+<text x="104" y="242" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Install uv and ffmpeg</text>
+<text x="104" y="269" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">One command each, for your system.</text>
+</g>
+<g class="m2">
+<rect x="500" y="208" width="290" height="76" rx="8" fill="#1f1f27" stroke="#2a2a31" stroke-width="1"/>
+</g>
+<g class="m3">
+<text x="522" y="254" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#f4efe1">uv</text>
+<text x="566" y="253" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">runs the scripts</text>
+</g>
+<g class="m4">
+<rect x="806" y="208" width="434" height="76" rx="8" fill="#1f1f27" stroke="#2a2a31" stroke-width="1"/>
+</g>
+<g class="m5">
+<text x="828" y="254" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#f4efe1">ffmpeg</text>
+<text x="925" y="253" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">reads the tracks inside videos</text>
+</g>
+<line x1="40" y1="296" x2="1240" y2="296" stroke="#2a2a31" stroke-width="1"/>
+<g class="m6">
+<text x="52" y="362" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="46" fill="#c9a227">3</text>
+<text x="104" y="342" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Start a new session</text>
+<text x="104" y="369" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">The plugin's command is there.</text>
+</g>
+<g class="m7">
+<rect x="500" y="308" width="740" height="76" rx="8" fill="#0c0c10" stroke="#2a2a31" stroke-width="1"/>
+<text x="522" y="353" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" font-weight="600" fill="#c9a227">&gt;</text>
+<text class="tc" x="546" y="353" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" textLength="226" fill="#c9a227">/subtitle-it:translate</text>
+<rect class="cc" x="545" y="335" width="229" height="24" fill="#0c0c10" opacity="0"/>
+<rect class="kc" x="774" y="337" width="10" height="19" fill="#c9a227"/>
+</g>
+<text class="m8" x="1218" y="353" text-anchor="end" font-family="Georgia, 'Times New Roman', Times, serif" font-size="17" font-style="italic" fill="#8a8578">then a film's name</text>
 </svg>

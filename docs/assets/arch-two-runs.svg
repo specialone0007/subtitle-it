@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 530" width="1280" height="530" role="img" aria-labelledby="t d">
 <title id="t">Two kinds of run</title><desc id="d">Two panels side by side. A translate run happens when no usable Turkish subtitle exists: it starts from the source subtitles, and the language work is translators, then reviewers, then listeners. A polish run happens when a human-made Turkish subtitle fits the video: it starts from the human file, placed on the timing file's cues, and the language work is one polish fixer with reviewers at the same time, then listeners.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1;transform:scaleX(1)}4%{opacity:0;transform:scaleX(1)}4.33%{opacity:0;transform:scaleX(0)}4.67%{opacity:1;transform:scaleX(0)}5.33%{opacity:1;transform:scaleX(0)}8.67%,100%{opacity:1;transform:scaleX(1)}}.m0{animation:m0 15s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:left center}@keyframes m1{0%{opacity:1;stroke-dashoffset:0}4%{opacity:0;stroke-dashoffset:0}4.33%{opacity:0;stroke-dashoffset:526}4.67%{opacity:1;stroke-dashoffset:526}7.33%{opacity:1;stroke-dashoffset:526}10%,100%{opacity:1;stroke-dashoffset:0}}.m1{animation:m1 15s ease-out -0.6s infinite both;stroke-dasharray:526}@keyframes m2{0%{opacity:1}4%{opacity:0}10%{opacity:0}10.8%,100%{opacity:1}}.m2{animation:m2 15s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1;stroke-dashoffset:0}4%{opacity:0;stroke-dashoffset:0}4.33%{opacity:0;stroke-dashoffset:18}4.67%{opacity:1;stroke-dashoffset:18}13%{opacity:1;stroke-dashoffset:18}15%,100%{opacity:1;stroke-dashoffset:0}}.m3{animation:m3 15s ease-out -0.6s infinite both;stroke-dasharray:18}@keyframes m4{0%{opacity:1}4%{opacity:0}14.67%{opacity:0}15.47%,100%{opacity:1}}.m4{animation:m4 15s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1;stroke-dashoffset:0}4%{opacity:0;stroke-dashoffset:0}4.33%{opacity:0;stroke-dashoffset:18}4.67%{opacity:1;stroke-dashoffset:18}16%{opacity:1;stroke-dashoffset:18}18%,100%{opacity:1;stroke-dashoffset:0}}.m5{animation:m5 15s ease-out -0.6s infinite both;stroke-dasharray:18}@keyframes m6{0%{opacity:1}4%{opacity:0}17.67%{opacity:0}18.47%,100%{opacity:1}}.m6{animation:m6 15s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1;transform:scaleX(1)}4%{opacity:0;transform:scaleX(1)}4.33%{opacity:0;transform:scaleX(0)}4.67%{opacity:1;transform:scaleX(0)}31.8%{opacity:1;transform:scaleX(0)}35.13%,100%{opacity:1;transform:scaleX(1)}}.m7{animation:m7 15s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:left center}@keyframes m8{0%{opacity:1;stroke-dashoffset:0}4%{opacity:0;stroke-dashoffset:0}4.33%{opacity:0;stroke-dashoffset:526}4.67%{opacity:1;stroke-dashoffset:526}33.8%{opacity:1;stroke-dashoffset:526}36.47%,100%{opacity:1;stroke-dashoffset:0}}.m8{animation:m8 15s ease-out -0.6s infinite both;stroke-dasharray:526}@keyframes m9{0%{opacity:1}4%{opacity:0}36.47%{opacity:0}37.27%,100%{opacity:1}}.m9{animation:m9 15s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1;transform:scale(1)}4%{opacity:0;transform:scale(1)}4.33%{opacity:0;transform:scale(.7)}39.47%{opacity:0;transform:scale(.7)}41.8%,100%{opacity:1;transform:scale(1)}}.m10{animation:m10 15s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m11{0%{opacity:1}4%{opacity:0}42.47%{opacity:0}43.27%,100%{opacity:1}}.m11{animation:m11 15s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1}4%{opacity:0}45.47%{opacity:0}46.27%,100%{opacity:1}}.m12{animation:m12 15s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1;stroke-dashoffset:0}4%{opacity:0;stroke-dashoffset:0}4.33%{opacity:0;stroke-dashoffset:22}4.67%{opacity:1;stroke-dashoffset:22}48.47%{opacity:1;stroke-dashoffset:22}50.47%,100%{opacity:1;stroke-dashoffset:0}}.m13{animation:m13 15s ease-out -0.6s infinite both;stroke-dasharray:22}@keyframes m14{0%{opacity:1}4%{opacity:0}50.13%{opacity:0}50.93%,100%{opacity:1}}.m14{animation:m14 15s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1}4%{opacity:0.3}5.33%{opacity:0.3}8.67%,100%{opacity:1}}.m15{animation:m15 15s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}4%{opacity:0.5}5.33%{opacity:0.5}8.67%,100%{opacity:1}}.m16{animation:m16 15s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}4%{opacity:0.3}31.8%{opacity:0.3}35.13%,100%{opacity:1}}.m17{animation:m17 15s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}4%{opacity:0.5}31.8%{opacity:0.5}35.13%,100%{opacity:1}}.m18{animation:m18 15s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="530" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,7 +30,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -53,62 +59,127 @@
 <rect x="1080" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="496" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">TWO KINDS OF RUN</text>
+<g class="m15">
 <rect x="40" y="92" width="590" height="388" rx="10" fill="#141418" stroke="#2a2a31"/>
-<rect x="40" y="92" width="590" height="6" rx="3" fill="#c9a227"/>
+<rect class="m0" x="40" y="92" width="590" height="6" rx="3" fill="#c9a227"/>
+</g>
+<g class="m16">
 <text x="72" y="146" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="32" fill="#f4efe1">Translate run</text>
 <text x="72" y="176" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#c9a227">when no usable Turkish subtitle exists</text>
-<line x1="72" y1="196" x2="598" y2="196" stroke="#2a2a31" stroke-width="1"/>
+</g>
+<g class="m15">
+<line class="m1" x1="72" y1="196" x2="598" y2="196" stroke="#2a2a31" stroke-width="1"/>
+</g>
+<g class="m16">
 <text x="72" y="228" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">STARTS FROM</text>
+</g>
+<g class="m15">
 <rect x="72" y="242" width="250" height="104" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+</g>
+<g class="m16">
 <text x="88" y="274" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">00:41:07</text>
+</g>
+<g class="m15">
+<g class="m2">
 <rect x="73" y="300" width="248" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="197.0" y="330" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">You're coming, right?</text>
+</g>
 <rect x="72" y="242" width="250" height="6" rx="3" fill="#c9a227"/>
+</g>
+<g class="m16">
 <text x="346" y="284" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#f4efe1">The source subtitles</text>
 <text x="72" y="380" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">LANGUAGE WORK</text>
+</g>
+<g class="m15">
 <rect x="72" y="394" width="150" height="46" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="72" y="394" width="5" height="46" rx="2" fill="#d9534f"/>
+</g>
+<g class="m16">
 <text x="149.0" y="423.46" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Translators</text>
+</g>
+<g class="m15">
 <rect x="260" y="394" width="150" height="46" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="260" y="394" width="5" height="46" rx="2" fill="#d9534f"/>
+</g>
+<g class="m16">
 <text x="337.0" y="423.46" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Reviewers</text>
-<line x1="226" y1="417" x2="244" y2="417" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M242 408 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+<g class="m15">
+<line class="m3" x1="226" y1="417" x2="244" y2="417" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m4" d="M242 408 l14 9 l-14 9 z" fill="#8a8578"/>
 <rect x="448" y="394" width="150" height="46" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="448" y="394" width="5" height="46" rx="2" fill="#d9534f"/>
+</g>
+<g class="m16">
 <text x="525.0" y="423.46" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Listeners</text>
-<line x1="414" y1="417" x2="432" y2="417" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M430 408 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+<g class="m15">
+<line class="m5" x1="414" y1="417" x2="432" y2="417" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m6" d="M430 408 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+<g class="m17">
 <rect x="650" y="92" width="590" height="388" rx="10" fill="#141418" stroke="#2a2a31"/>
-<rect x="650" y="92" width="590" height="6" rx="3" fill="#c9a227"/>
+<rect class="m7" x="650" y="92" width="590" height="6" rx="3" fill="#c9a227"/>
+</g>
+<g class="m18">
 <text x="682" y="146" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="32" fill="#f4efe1">Polish run</text>
 <text x="682" y="176" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#c9a227">when a human-made Turkish subtitle fits the video</text>
-<line x1="682" y1="196" x2="1208" y2="196" stroke="#2a2a31" stroke-width="1"/>
+</g>
+<g class="m17">
+<line class="m8" x1="682" y1="196" x2="1208" y2="196" stroke="#2a2a31" stroke-width="1"/>
+</g>
+<g class="m18">
 <text x="682" y="228" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">STARTS FROM</text>
+</g>
+<g class="m17">
 <rect x="682" y="242" width="250" height="104" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+</g>
+<g class="m18">
 <text x="698" y="274" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#c9a227">00:41:07</text>
+</g>
+<g class="m17">
+<g class="m10">
 <rect x="799.4" y="255" width="117.2" height="26" rx="13.0" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="858" y="274" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#c9a227">human-made</text>
+</g>
+<g class="m9">
 <rect x="683" y="300" width="248" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="807.0" y="330" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Geliyorsun, değil mi?</text>
+</g>
 <rect x="682" y="242" width="250" height="6" rx="3" fill="#c9a227"/>
+</g>
+<g class="m18">
 <text x="956" y="284" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#f4efe1">The human file</text>
 <text x="956" y="310" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">placed on the timing</text>
 <text x="956" y="333" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">file's cues</text>
 <text x="682" y="380" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">LANGUAGE WORK</text>
-<rect x="672" y="386" width="342" height="62" rx="8" fill="none" stroke="#c9a227" stroke-dasharray="6 5"/>
+</g>
+<g class="m17">
+<rect class="m11" x="672" y="386" width="342" height="62" rx="8" fill="none" stroke="#c9a227" stroke-dasharray="6 5"/>
 <rect x="682" y="394" width="170" height="46" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="682" y="394" width="5" height="46" rx="2" fill="#d9534f"/>
+</g>
+<g class="m18">
 <text x="769.0" y="423.46" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">One polish fixer</text>
+</g>
+<g class="m17">
 <rect x="864" y="394" width="140" height="46" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="864" y="394" width="5" height="46" rx="2" fill="#d9534f"/>
+</g>
+<g class="m18">
 <text x="936.0" y="423.46" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Reviewers</text>
-<text x="843" y="468" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#cfc8b4">at the same time</text>
-<line x1="1022" y1="417" x2="1044" y2="417" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M1042 408 l14 9 l-14 9 z" fill="#8a8578"/>
+<text class="m12" x="843" y="468" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#cfc8b4">at the same time</text>
+</g>
+<g class="m17">
+<line class="m13" x1="1022" y1="417" x2="1044" y2="417" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m14" d="M1042 408 l14 9 l-14 9 z" fill="#8a8578"/>
 <rect x="1060" y="394" width="140" height="46" rx="6" fill="#141418" stroke="#2a2a31"/>
 <rect x="1060" y="394" width="5" height="46" rx="2" fill="#d9534f"/>
+</g>
+<g class="m18">
 <text x="1132.0" y="423.46" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Listeners</text>
+</g>
 </svg>

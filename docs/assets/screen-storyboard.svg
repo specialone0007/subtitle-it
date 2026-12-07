@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 430" width="1280" height="430" role="img" aria-labelledby="t d">
 <title id="t">How a sign in the picture becomes a subtitle</title><desc id="d">A storyboard of four frames. One: in the film's other subtitle tracks, a few show a line the timing file lacks; that is too few languages, so the text is unsure. Two: a script saves still frames of the opening, the ending and each unsure text, 5 frames across its time. Three: a screen reader agent writes down the text, CLOSED, its kind, a sign, and whether the film wants it read. Four: a story reading names the row, so it becomes a cue of its own, and the sign is subtitled KAPALI.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}2.73%{opacity:0.15}6.82%{opacity:0.15}8.18%,100%{opacity:1}}.m0{animation:m0 22s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2.73%{opacity:0.15}7.73%{opacity:0.15}9.09%,100%{opacity:1}}.m1{animation:m1 22s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1}2.73%{opacity:0.15}8.64%{opacity:0.15}10%,100%{opacity:1}}.m2{animation:m2 22s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1}2.73%{opacity:0}10.68%{opacity:0}11.23%,100%{opacity:1}}.m3{animation:m3 22s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1;transform:scale(1)}2.73%{opacity:0;transform:scale(1)}2.95%{opacity:0;transform:scale(.7)}12.73%{opacity:0;transform:scale(.7)}14.32%,100%{opacity:1;transform:scale(1)}}.m4{animation:m4 22s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m5{0%{opacity:1;transform:scale(1)}2.73%{opacity:0;transform:scale(1)}2.95%{opacity:0;transform:scale(.7)}27.05%{opacity:0;transform:scale(.7)}28.64%,100%{opacity:1;transform:scale(1)}}.m5{animation:m5 22s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m6{0%{opacity:1;transform:scale(1)}2.73%{opacity:0;transform:scale(1)}2.95%{opacity:0;transform:scale(.7)}27.95%{opacity:0;transform:scale(.7)}29.55%,100%{opacity:1;transform:scale(1)}}.m6{animation:m6 22s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m7{0%{opacity:1;transform:scale(1)}2.73%{opacity:0;transform:scale(1)}2.95%{opacity:0;transform:scale(.7)}28.86%{opacity:0;transform:scale(.7)}30.45%,100%{opacity:1;transform:scale(1)}}.m7{animation:m7 22s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m8{0%{opacity:1;transform:scale(1)}2.73%{opacity:0;transform:scale(1)}2.95%{opacity:0;transform:scale(.7)}29.77%{opacity:0;transform:scale(.7)}31.36%,100%{opacity:1;transform:scale(1)}}.m8{animation:m8 22s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m9{0%{opacity:1;transform:scale(1)}2.73%{opacity:0;transform:scale(1)}2.95%{opacity:0;transform:scale(.7)}30.68%{opacity:0;transform:scale(.7)}32.27%,100%{opacity:1;transform:scale(1)}}.m9{animation:m9 22s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m10{0%{opacity:1}2.73%{opacity:0}32.73%{opacity:0}33.27%,100%{opacity:1}}.m10{animation:m10 22s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1}2.73%{opacity:0}46.77%{opacity:0}47.32%,100%{opacity:1}}.m11{animation:m11 22s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1}2.73%{opacity:0}48.82%{opacity:0}49.36%,100%{opacity:1}}.m12{animation:m12 22s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1}2.73%{opacity:0}50.86%{opacity:0}51.41%,100%{opacity:1}}.m13{animation:m13 22s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1}2.73%{opacity:0}65.18%{opacity:0}65.73%,100%{opacity:1}}.m14{animation:m14 22s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1}2.73%{opacity:0.3}3.64%{opacity:0.3}5.91%,100%{opacity:1}}.m15{animation:m15 22s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}2.73%{opacity:0.5}3.64%{opacity:0.5}5.91%,100%{opacity:1}}.m16{animation:m16 22s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}2.73%{opacity:0.3}23.86%{opacity:0.3}26.14%,100%{opacity:1}}.m17{animation:m17 22s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}2.73%{opacity:0.5}23.86%{opacity:0.5}26.14%,100%{opacity:1}}.m18{animation:m18 22s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1}2.73%{opacity:0.3}43.59%{opacity:0.3}45.86%,100%{opacity:1}}.m19{animation:m19 22s ease-out -0.6s infinite both;}@keyframes m20{0%{opacity:1}2.73%{opacity:0.5}43.59%{opacity:0.5}45.86%,100%{opacity:1}}.m20{animation:m20 22s ease-out -0.6s infinite both;}@keyframes m21{0%{opacity:1}2.73%{opacity:0.3}62%{opacity:0.3}64.27%,100%{opacity:1}}.m21{animation:m21 22s ease-out -0.6s infinite both;}@keyframes m22{0%{opacity:1}2.73%{opacity:0.5}62%{opacity:0.5}64.27%,100%{opacity:1}}.m22{animation:m22 22s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="430" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,7 +30,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -53,76 +59,123 @@
 <rect x="1080" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="396" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">HOW A SIGN BECOMES A SUBTITLE</text>
+<g class="m15">
 <rect x="40" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <text x="64" y="144" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">the other tracks</text>
 <rect x="64" y="158" width="22" height="30" rx="4" fill="#22222b" stroke="#2a2a31"/>
+<g class="m0">
 <rect x="94" y="158" width="22" height="30" rx="4" fill="#c9a227" stroke="#c9a227"/>
+</g>
 <rect x="124" y="158" width="22" height="30" rx="4" fill="#22222b" stroke="#2a2a31"/>
 <rect x="154" y="158" width="22" height="30" rx="4" fill="#22222b" stroke="#2a2a31"/>
+<g class="m1">
 <rect x="184" y="158" width="22" height="30" rx="4" fill="#c9a227" stroke="#c9a227"/>
+</g>
 <rect x="214" y="158" width="22" height="30" rx="4" fill="#22222b" stroke="#2a2a31"/>
+<g class="m2">
 <rect x="244" y="158" width="22" height="30" rx="4" fill="#c9a227" stroke="#c9a227"/>
+</g>
 <rect x="274" y="158" width="22" height="30" rx="4" fill="#22222b" stroke="#2a2a31"/>
+<g class="m3">
 <text x="64" y="228" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#cfc8b4">too few languages</text>
+</g>
+<g class="m4">
 <rect x="233.24" y="209" width="77.52" height="26" rx="13.0" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="272" y="228" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#c9a227">unsure</text>
+</g>
 <rect x="40" y="100" width="285" height="6" rx="3" fill="#4a90d9"/>
+</g>
+<g class="m16">
 <circle cx="58" cy="299" r="17" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.5"/>
 <text x="58" y="307" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="24" fill="#f4efe1">1</text>
 <text x="86" y="307" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">The other tracks</text>
 <text x="42" y="338" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A few show a line the timing</text>
 <text x="42" y="361" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">file lacks. Too few: unsure.</text>
+</g>
+<g class="m17">
 <rect x="345" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<g class="m5">
 <rect x="367" y="144" width="43" height="56" rx="3" fill="#23232d" stroke="#8a8578"/>
 <line x1="388.5" y1="172" x2="388.5" y2="192" stroke="#8a8578" stroke-width="2"/>
 <rect x="376" y="156" width="25" height="16" rx="2" fill="#1f1f27" stroke="#cfc8b4"/>
+</g>
+<g class="m6">
 <rect x="416" y="144" width="43" height="56" rx="3" fill="#23232d" stroke="#8a8578"/>
 <line x1="437.5" y1="172" x2="437.5" y2="192" stroke="#8a8578" stroke-width="2"/>
 <rect x="425" y="156" width="25" height="16" rx="2" fill="#1f1f27" stroke="#cfc8b4"/>
+</g>
+<g class="m7">
 <rect x="465" y="144" width="43" height="56" rx="3" fill="#23232d" stroke="#8a8578"/>
 <line x1="486.5" y1="172" x2="486.5" y2="192" stroke="#8a8578" stroke-width="2"/>
 <rect x="474" y="156" width="25" height="16" rx="2" fill="#1f1f27" stroke="#cfc8b4"/>
+</g>
+<g class="m8">
 <rect x="514" y="144" width="43" height="56" rx="3" fill="#23232d" stroke="#8a8578"/>
 <line x1="535.5" y1="172" x2="535.5" y2="192" stroke="#8a8578" stroke-width="2"/>
 <rect x="523" y="156" width="25" height="16" rx="2" fill="#1f1f27" stroke="#cfc8b4"/>
+</g>
+<g class="m9">
 <rect x="563" y="144" width="43" height="56" rx="3" fill="#23232d" stroke="#8a8578"/>
 <line x1="584.5" y1="172" x2="584.5" y2="192" stroke="#8a8578" stroke-width="2"/>
 <rect x="572" y="156" width="25" height="16" rx="2" fill="#1f1f27" stroke="#cfc8b4"/>
+</g>
+<g class="m10">
 <text x="487.5" y="238" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">5 frames across its time</text>
+</g>
 <rect x="345" y="100" width="285" height="6" rx="3" fill="#4a90d9"/>
+</g>
+<g class="m18">
 <circle cx="363" cy="299" r="17" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.5"/>
 <text x="363" y="307" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="24" fill="#f4efe1">2</text>
 <text x="391" y="307" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Save frames</text>
 <text x="347" y="338" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Stills of the opening, the ending</text>
 <text x="347" y="361" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">and each unsure text.</text>
+</g>
+<g class="m19">
 <rect x="650" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <text x="678" y="154" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">text</text>
+<g class="m11">
 <text x="774" y="154" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" letter-spacing="3" fill="#f4efe1">CLOSED</text>
+</g>
 <line x1="678" y1="168" x2="907" y2="168" stroke="#2a2a31" stroke-width="1"/>
 <text x="678" y="192" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">kind</text>
+<g class="m12">
 <text x="774" y="192" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">sign</text>
+</g>
 <line x1="678" y1="206" x2="907" y2="206" stroke="#2a2a31" stroke-width="1"/>
 <text x="678" y="230" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">read it?</text>
+<g class="m13">
 <text x="774" y="230" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">yes</text>
+</g>
 <rect x="650" y="100" width="285" height="6" rx="3" fill="#d9534f"/>
+</g>
+<g class="m20">
 <circle cx="668" cy="299" r="17" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.5"/>
 <text x="668" y="307" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="24" fill="#f4efe1">3</text>
 <text x="696" y="307" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Read them</text>
 <text x="652" y="338" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">An agent writes down the text,</text>
 <text x="652" y="361" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">its kind, and whether the film</text>
 <text x="652" y="384" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">wants it read.</text>
+</g>
+<g class="m21">
 <rect x="955" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <line x1="1097" y1="174" x2="1097" y2="224" stroke="#8a8578" stroke-width="4"/>
 <rect x="1037" y="128" width="120" height="48" rx="4" fill="#1f1f27" stroke="#cfc8b4" stroke-width="1.5"/>
 <text x="1097" y="159" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" letter-spacing="4" fill="#cfc8b4">CLOSED</text>
+<g class="m14">
 <rect x="956" y="224" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="1097.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">KAPALI</text>
+</g>
 <rect x="955" y="100" width="285" height="6" rx="3" fill="#c9a227"/>
+</g>
+<g class="m22">
 <circle cx="973" cy="299" r="17" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.5"/>
 <text x="973" y="307" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="24" fill="#f4efe1">4</text>
 <text x="1001" y="307" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Decide</text>
 <text x="957" y="338" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A story reading names the row,</text>
 <text x="957" y="361" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">so it becomes a cue of its own.</text>
+</g>
 </svg>

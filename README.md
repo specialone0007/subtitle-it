@@ -1,15 +1,7 @@
-# Subtitle It
-
 ![Title card: Subtitle It, a Claude Code plugin that turns a film's subtitles into natural Turkish](docs/assets/title-card.svg)
 
 <p align="center">
   <b>Name a film. Get Turkish subtitles that sound like people talking.</b>
-</p>
-
-<p align="center">
-  <a href="https://github.com/specialone0007/subtitle-it/actions/workflows/ci.yml"><img src="https://github.com/specialone0007/subtitle-it/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://github.com/specialone0007/subtitle-it/releases/latest"><img src="https://img.shields.io/github/v/release/specialone0007/subtitle-it" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/specialone0007/subtitle-it" alt="License: Apache-2.0"></a>
 </p>
 
 <p align="center">
@@ -18,39 +10,59 @@
   <a href="CHANGELOG.md"><img src="docs/assets/btn-changelog.svg" alt="Changelog" width="190"></a>
 </p>
 
-A Claude Code plugin that reads a film's subtitles in any language and
-writes natural Turkish ones. You type one command:
-
-```
-/subtitle-it:translate Harbour Lights
-```
-
-When the run ends, `Harbour Lights.srt` sits next to
-`Harbour Lights.mkv`, under exactly the video's name.
+Subtitle It is a plugin for Claude Code. You name a film, and it writes
+Turkish subtitles for it from the subtitles the film already has in
+another language. It is built for the lines a word-for-word translation
+gets wrong, like this one.
 
 ![Same line, two translations. The English line "Well... you're coming, right?" becomes "Kuyu... geliyorsun, sağ?" word for word, and "Şey... geliyorsun, değil mi?" with the plugin](docs/assets/scene.svg)
 
-The line is "Well... you're coming, right?". Word for word that is
-"Kuyu... geliyorsun, sağ?": a water well, and the right-hand side.
-Subtitle It writes "Şey... geliyorsun, değil mi?".
+It gets such lines right because it does not translate line by line.
+It first reads the whole film and writes down who each person is, how
+they talk to each other and what the film's own words mean. Every line
+is then translated with that in hand, and reviewed against the original.
 
-![Eight film frames: natural Turkish, one voice for the whole film, two short lines cue for cue with the source, signs and title cards, no questions and no spoilers, an honest report with timestamps, it learns from the lines you fix, and your film stays on your machine](docs/assets/features.svg)
+Using it takes one command.
 
-![A run, by the numbers: about 32 minutes, about 12 dollars at API list prices on Opus (from 9 of the runs), about 1,600 cues, 0 questions asked. Measured over 38 runs of 28 films in November 2026, on Windows](docs/assets/ticket.svg)
+![One command, one file. In Claude Code you type /subtitle-it:translate Harbour Lights, for a film whose subtitles can be in any language. When the run ends, Harbour Lights.srt sits next to Harbour Lights.mkv, under exactly the video's name](docs/assets/one-command.svg)
 
-![Box office: 6,536 downloads of subtitles made with the plugin, across 35 films on 6 subtitle sites, counted on 5 December 2026](docs/assets/box-office.svg)
+There is nothing else to do. The plugin finds the film's subtitles
+itself and checks its own work before it hands the file over.
 
-[Numbers](#numbers) says how each figure was measured.
+This is what the finished subtitle is like.
 
-**On this page:** [Install](#install) ·
-[Translate a film](#translate-a-film) ·
-[How a run works](#how-a-run-works) · [After the run](#after-the-run) ·
-[Settings](#settings) · [Files and privacy](#files-and-privacy) ·
-[Numbers](#numbers)
+![Six film frames: one voice for the whole film, two short lines timed to the speech, signs and title cards, no questions and no spoilers, it learns from the lines you fix, and your film stays on your machine](docs/assets/features.svg)
+
+The figures below were measured on real runs, on one home PC.
+[Numbers](#numbers) says how each one was measured.
+
+<a id="ticket"></a>
+
+![A run, by the numbers: about 32 minutes, about 18 dollars at API list prices on Opus (from 16 of the runs), about 1,600 cues, 0 questions asked. Measured over 54 runs of 43 films in November and December 2026, on Windows](docs/assets/ticket.svg)
+
+The finished subtitles are shared on public subtitle sites, where anyone
+can download them.
+
+![Box office: 7,008 downloads of subtitles made with the plugin, across 35 films on 6 subtitle sites, counted on 7 December 2026. A line shows the downloads growing since 22 November](docs/assets/box-office.svg)
+
+To get a subtitle like these for a film of your own, you need only the
+first two parts of this page: install the plugin, then translate a film.
+The parts after them are for later, when you want to know how a run
+works, change a setting or see how a figure above was measured.
+
+<!-- The seven frames join into one film strip, so nothing may stand between one link and the next. -->
+<p align="center"><a
+  href="#install"><img src="docs/assets/nav-install.svg" alt="Install" width="14%"></a><a
+  href="#translate-a-film"><img src="docs/assets/nav-translate-a-film.svg" alt="Translate a film" width="14%"></a><a
+  href="#how-a-run-works"><img src="docs/assets/nav-how-a-run-works.svg" alt="How a run works" width="14%"></a><a
+  href="#after-the-run"><img src="docs/assets/nav-after-the-run.svg" alt="After the run" width="14%"></a><a
+  href="#settings"><img src="docs/assets/nav-settings.svg" alt="Settings" width="14%"></a><a
+  href="#files-and-privacy"><img src="docs/assets/nav-files-and-privacy.svg" alt="Files and privacy" width="14%"></a><a
+  href="#numbers"><img src="docs/assets/nav-numbers.svg" alt="Numbers" width="14%"></a></p>
 
 ## Install
 
-![From nothing to your first subtitle, in four frames. Install the plugin. Install uv and ffmpeg. Type one command in a new Claude Code session. When the run ends, Harbour Lights.srt sits next to the video, under exactly the video's name](docs/assets/setup-steps.svg)
+![Set up once, in three steps. One: install the plugin, with two commands in your shell. Two: install uv, which runs the scripts, and ffmpeg, which reads the tracks inside videos. Three: start a new Claude Code session, where the plugin's command is there to type, followed by a film's name](docs/assets/setup-steps.svg)
 
 1. **Install the plugin** in your shell:
 
@@ -82,7 +94,7 @@ before you start:
 
 ### The three extras
 
-![The three extras, as bonus features. OpenSubtitles, which finds subtitles you do not have on disk. Audio hints, which say which voice speaks each line. Speech-to-text, the last resort when no subtitle exists anywhere](docs/assets/setup-extras.svg)
+![The three extras, all optional, a row each. OpenSubtitles, which finds subtitles you do not have on disk. Audio hints, which say which voice speaks each line. Speech-to-text, the last resort when no subtitle exists anywhere](docs/assets/setup-extras.svg)
 
 When a film needs an extra that is not set up, the plugin prints a setup
 command. Run it in your own terminal, and it asks for the key or the
@@ -239,46 +251,47 @@ downloads from OpenSubtitles under your own account.
 
 ## Numbers
 
-On the ticket at [the top of this page](#subtitle-it), "≈" means the
+On [the ticket near the top of this page](#ticket), "≈" means the
 median: half the runs were below it and half above. A cue is one
 subtitle as it appears on screen.
 
-Half the runs took 25 to 39 minutes, and the measured cost ran from $7
-to $19. No film is named, on purpose.
+Half the runs took 25 to 38 minutes, and the measured cost ran from $7
+to $33. No film is named, on purpose.
 
-![A strip of film for each stretch of a run, one frame for each median minute. Steps 0 to 2, find the film and its subtitles: 7 minutes. Steps 3 to 5, audio hints, the film bible and its check: 11. Steps 6 to 7, translate from scratch: 4, or polish a human subtitle: 11. Steps 8 to 9, assemble and check: under a minute. Step 10, review: about a minute. Step 11, listen pass: 3. Step 12, deliver and write the report: under a minute](docs/assets/numbers-time.svg)
+![A strip of film for each stretch of a run, one frame for each median minute. Steps 0 to 2, find the film and its subtitles: 7 minutes. Steps 3 to 5, audio hints, the film bible and its check: 11. Steps 6 to 7, translate from scratch: 4, or polish a human subtitle: 10. Steps 8 to 9, assemble and check: under a minute. Step 10, review: about a minute. Step 11, listen pass: 3. Step 12, deliver and write the report: under a minute](docs/assets/numbers-time.svg)
 
 The step numbers are the ones on [the run map](#how-a-run-works). A
-review step of about one minute holds about 14 minutes of reviewers'
+review step of about one minute holds about 13 minutes of reviewers'
 work, because agents run side by side.
 
 <details>
 <summary><b>How the figures were measured, and their limits</b></summary>
 
-- **The runs** are from 13 to 26 November 2026, on one Windows PC. 31
-  polished a human Turkish subtitle, with a median of 33 minutes, and 7
-  translated from scratch, with a median of 27. The longest run took 217
+- **The runs** are from 13 November to 7 December 2026, on one Windows
+  PC. 43 polished a human Turkish subtitle, with a median of 33 minutes,
+  and 11 translated from scratch, with a median of 27. The longest run took 217
   minutes, because clock time also counts a session that sat waiting.
-- **Tokens** were counted from the saved sessions of 9 runs. The other
-  sessions were gone, or also held other work. A run reads about 11
-  million tokens back from the cache, writes 0.93 million to it, and
-  Claude writes 0.22 million.
+- **Tokens** were counted from the saved sessions of 16 runs. The other
+  sessions were gone, or also held other work. A run reads about 18
+  million tokens back from the cache, writes 1.4 million to it, and
+  Claude writes 0.31 million.
 - **Cost** is those token counts at
   [Anthropic's list prices](https://platform.claude.com/docs/en/about-claude/pricing)
-  of 28 November 2026, with every part of the run on Claude Opus 5.5.
-- **A run today likely costs more.** The 9 measured runs started a
-  median of 10 agents each, and runs since 20 November start a median
-  of 24. One later run, counted only roughly, came to about $29.
+  of 7 December 2026, with every part of the run on Claude Opus 5.5.
+- **A run today likely costs more.** Newer versions start more agents:
+  a median of 21 over all the runs, and 34 in the runs of December. The
+  4 measured runs of December cost a median of about $25.
 - **Your own report shows less.** A run's `report.md` records each
   agent's size when it finished, and leaves out the main conversation.
-  The measured total for the agents was about 7 times the report's
+  The measured total for the agents was about 6 times the report's
   figure.
 - **Downloads** add up the sites' own counters. The totals name no film,
   no site and no uploader, and a subtitle a site later removed still
   counts with its last count.
 - **Limits.** One machine, a small set of films and one model: your run
-  will differ. Only 1 of the 9 runs measured for cost translated from
-  scratch, and one film alone accounts for 3 of them.
+  will differ. Only 2 of the 16 runs measured for cost translated from
+  scratch, and a run can be measured only when its session held nothing
+  else before it.
 
 </details>
 
@@ -310,4 +323,10 @@ what they need when they first run.
 
 <p align="center">
   <a href="https://www.linkedin.com/in/furkanreha/"><img src="docs/assets/btn-linkedin.svg" alt="Furkan Reha on LinkedIn" width="300"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/specialone0007/subtitle-it/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/specialone0007/subtitle-it/ci.yml?branch=main&label=CI&style=flat-square&labelColor=141418" alt="CI status"></a>
+  <a href="https://github.com/specialone0007/subtitle-it/releases/latest"><img src="https://img.shields.io/github/v/release/specialone0007/subtitle-it?style=flat-square&labelColor=141418&color=c9a227" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/specialone0007/subtitle-it?style=flat-square&labelColor=141418&color=8a8578" alt="License: Apache-2.0"></a>
 </p>

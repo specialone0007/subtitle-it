@@ -5,12 +5,16 @@ it is built, and what each step of a run does. [README.md](README.md) is
 the manual for using the plugin, and [CONTRIBUTING.md](CONTRIBUTING.md)
 says how to send a change.
 
-**On this page:** [The ideas behind it](#the-ideas-behind-it) ·
-[How the plugin is built](#how-the-plugin-is-built) ·
-[How a run works](#how-a-run-works) · [Act 1: Find](#act-1-find) ·
-[Act 2: Understand](#act-2-understand) ·
-[Act 3: Translate](#act-3-translate) · [Act 4: Finish](#act-4-finish) ·
-[Words used on this page](#words-used-on-this-page)
+<!-- The eight frames join into one film strip, so nothing may stand between one link and the next. -->
+<p align="center"><a
+  href="#the-ideas-behind-it"><img src="docs/assets/nav-arch-the-ideas-behind-it.svg" alt="The ideas behind it" width="12%"></a><a
+  href="#how-the-plugin-is-built"><img src="docs/assets/nav-arch-how-the-plugin-is-built.svg" alt="How the plugin is built" width="12%"></a><a
+  href="#how-a-run-works"><img src="docs/assets/nav-arch-how-a-run-works.svg" alt="How a run works" width="12%"></a><a
+  href="#act-1-find"><img src="docs/assets/nav-arch-act-1-find.svg" alt="Act 1: Find" width="12%"></a><a
+  href="#act-2-understand"><img src="docs/assets/nav-arch-act-2-understand.svg" alt="Act 2: Understand" width="12%"></a><a
+  href="#act-3-translate"><img src="docs/assets/nav-arch-act-3-translate.svg" alt="Act 3: Translate" width="12%"></a><a
+  href="#act-4-finish"><img src="docs/assets/nav-arch-act-4-finish.svg" alt="Act 4: Finish" width="12%"></a><a
+  href="#words-used-on-this-page"><img src="docs/assets/nav-arch-words-used-on-this-page.svg" alt="Words used on this page" width="12%"></a></p>
 
 The exact rules and thresholds live in the scripts and in
 `skills/translate/SKILL.md`, and a change to one goes there.
@@ -24,13 +28,11 @@ tried and turned down:
 
 ![On the cutting-room floor, three cut pieces of film: translators at low reasoning effort, renumbering the cues after a timing shift, and reading the picture after the sync check](docs/assets/ideas-cut.svg)
 
-Reasoning effort is how long a model thinks before it writes. Low
-effort cost about 17% less per film, and tied with medium in a blind
-test of 100 cues judged on meaning.
-
-A second review on one 2026 film, judged on natural Turkish, found one
-line in five that a Turkish speaker would not say. So the translators
-run at medium, whatever effort your session uses.
+Reasoning effort is how long a model thinks before it writes. Behind
+the first piece: low effort cost about 17% less per film, the blind
+test was 100 cues, and the second review, on one 2026 film, found one
+line in five that a Turkish speaker would not say. The translators stay at medium whatever effort your
+session uses.
 
 ## How the plugin is built
 
@@ -41,8 +43,8 @@ for language is an agent.
 
 Three things follow from that split:
 
-- **Scripts are tested.** Each one is plain Python, and prints a JSON
-  result that it also saves to a file.
+- **Scripts are tested.** Each one prints a JSON result that it also
+  saves to a file.
 - **Agents get paths, not text.** Each agent reads its own files, writes
   its own files and replies with a short summary.
 - **The skill reads result files, not printed output.** A shell or tool
@@ -114,10 +116,8 @@ instructions and your `CLAUDE.md` files.
 
 ![The whole run in one picture, in four acts: find, understand, translate, finish. Blue is a script, green a local model on your machine, red is Claude](docs/assets/run-map.svg)
 
-Read it top to bottom. A dashed gold frame means the boxes inside it run
-at the same time. The numbers are the step numbers of
-`skills/translate/SKILL.md`, the skill Claude follows for
-`/subtitle-it:translate`.
+The numbers are the step numbers of `skills/translate/SKILL.md`, the
+skill Claude follows for `/subtitle-it:translate`.
 
 ### Two kinds of run
 
@@ -286,9 +286,8 @@ answers to the bible.
 ![Two answer sheets for an invented film, side by side. The bible writer and the second reader, who never sees the bible, answer the same four questions. Where both give the same answer, a script locks it. On one question the writer says sen and the second reader says siz, so it goes to the judge, who reads the cited cues and decides](docs/assets/act2-blind-check.svg)
 
 `bible.py questions` strips the answers from the decisions, and
-`bible.py compare` locks what both readers agree on. The judge decides
-the rest from the cited cues, or by a safe default. Anything settled by
-a safe default goes into the report.
+`bible.py compare` does the locking. When the cited cues do not settle a
+question, the judge picks a safe default, and the report lists it.
 
 ### Act 3: Translate
 
@@ -309,10 +308,9 @@ that is not translated gets no line in any chunk and is not delivered.
 When no file marks the lyrics, the bible writer finds the songs in the
 film's lines.
 
-**A polish run** has no translators. `polish.py seed` puts the human
-file's text on the timing file's cues, and `polish.py flags` lists the
-cues to fix. One polish fixer changes only those cues, while the
-reviewers read the film at the same time.
+In **a polish run**, `polish.py seed` puts the human file's text on the
+timing file's cues, and `polish.py flags` lists the cues to fix. The
+reviewers read the film while the fixer works.
 
 Where the fixer and a reviewer change the same cue, the reviewer's
 version wins. The human file is the evidence for *sen* and *siz*: a line
