@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 500" width="1280" height="500" role="img" aria-labelledby="t d">
-<title id="t">Where files go</title><desc id="d">Three sets of shelves. Next to the video: the film Harbour Lights.mkv and one new file, Harbour Lights.srt, and nothing else; it is never deleted by the plugin. Your settings folder, ~/.config/subtitle-it/: preferences.md, credentials.json and backups/; it is kept when the plugin is uninstalled. The plugin's data folder, ~/.claude/plugins/data/subtitle-it-.../: one work folder per film, the download cache and each script's last result; it is deleted when you uninstall the plugin.</desc>
-<style id="motion">@keyframes m0{0%{opacity:1}3%{opacity:0.5}4%{opacity:0.5}6.5%,100%{opacity:1}}.m0{animation:m0 20s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}3%{opacity:0.3}7.5%{opacity:0.3}10%,100%{opacity:1}}.m1{animation:m1 20s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1}3%{opacity:0.5}7.5%{opacity:0.5}10%,100%{opacity:1}}.m2{animation:m2 20s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1;transform:scale(1)}3%{opacity:0;transform:scale(1)}3.25%{opacity:0;transform:scale(.7)}8.5%{opacity:0;transform:scale(.7)}10.25%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 20s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes k0{0%{fill-opacity:1}1.35%,10.75%{fill-opacity:0}10.9%,100%{fill-opacity:1}}.k0{animation:k0 20s linear -0.6s infinite both}@keyframes k1{0%{fill-opacity:1}1.35%,11.35%{fill-opacity:0}11.5%,100%{fill-opacity:1}}.k1{animation:k1 20s linear -0.6s infinite both}@keyframes k2{0%{fill-opacity:1}1.35%,11.95%{fill-opacity:0}12.1%,100%{fill-opacity:1}}.k2{animation:k2 20s linear -0.6s infinite both}@keyframes k3{0%{fill-opacity:1}1.35%,12.55%{fill-opacity:0}12.7%,100%{fill-opacity:1}}.k3{animation:k3 20s linear -0.6s infinite both}@keyframes k4{0%{fill-opacity:1}1.35%,13.15%{fill-opacity:0}13.3%,100%{fill-opacity:1}}.k4{animation:k4 20s linear -0.6s infinite both}@keyframes k5{0%{fill-opacity:1}1.35%,13.75%{fill-opacity:0}13.9%,100%{fill-opacity:1}}.k5{animation:k5 20s linear -0.6s infinite both}@keyframes k6{0%{fill-opacity:1}1.35%,14.35%{fill-opacity:0}14.5%,100%{fill-opacity:1}}.k6{animation:k6 20s linear -0.6s infinite both}@keyframes k7{0%{fill-opacity:1}1.35%,14.95%{fill-opacity:0}15.1%,100%{fill-opacity:1}}.k7{animation:k7 20s linear -0.6s infinite both}@keyframes k8{0%{fill-opacity:1}1.35%,15.55%{fill-opacity:0}15.7%,100%{fill-opacity:1}}.k8{animation:k8 20s linear -0.6s infinite both}@keyframes k9{0%{fill-opacity:1}1.35%,16.15%{fill-opacity:0}16.3%,100%{fill-opacity:1}}.k9{animation:k9 20s linear -0.6s infinite both}@keyframes k10{0%{fill-opacity:1}1.35%,16.75%{fill-opacity:0}16.9%,100%{fill-opacity:1}}.k10{animation:k10 20s linear -0.6s infinite both}@keyframes k11{0%{fill-opacity:1}1.35%,17.35%{fill-opacity:0}17.5%,100%{fill-opacity:1}}.k11{animation:k11 20s linear -0.6s infinite both}@keyframes k12{0%{fill-opacity:1}1.35%,17.95%{fill-opacity:0}18.1%,100%{fill-opacity:1}}.k12{animation:k12 20s linear -0.6s infinite both}@keyframes k13{0%{fill-opacity:1}1.35%,18.55%{fill-opacity:0}18.7%,100%{fill-opacity:1}}.k13{animation:k13 20s linear -0.6s infinite both}@keyframes k14{0%{fill-opacity:1}1.35%,19.15%{fill-opacity:0}19.3%,100%{fill-opacity:1}}.k14{animation:k14 20s linear -0.6s infinite both}@keyframes k15{0%{fill-opacity:1}1.35%,19.75%{fill-opacity:0}19.9%,100%{fill-opacity:1}}.k15{animation:k15 20s linear -0.6s infinite both}@keyframes k16{0%{fill-opacity:1}1.35%,20.35%{fill-opacity:0}20.5%,100%{fill-opacity:1}}.k16{animation:k16 20s linear -0.6s infinite both}@keyframes m4{0%{opacity:1}3%{opacity:0.5}22.6%{opacity:0.5}25.1%,100%{opacity:1}}.m4{animation:m4 20s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}3%{opacity:0.5}24.85%{opacity:0.5}27.35%,100%{opacity:1}}.m5{animation:m5 20s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}3%{opacity:0.5}32.35%{opacity:0.5}34.85%,100%{opacity:1}}.m6{animation:m6 20s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1}3%{opacity:0.3}35.85%{opacity:0.3}38.35%,100%{opacity:1}}.m7{animation:m7 20s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1}3%{opacity:0.5}35.85%{opacity:0.5}38.35%,100%{opacity:1}}.m8{animation:m8 20s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1}3%{opacity:0.3}36.85%{opacity:0.3}39.35%,100%{opacity:1}}.m9{animation:m9 20s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1}3%{opacity:0.5}36.85%{opacity:0.5}39.35%,100%{opacity:1}}.m10{animation:m10 20s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1}3%{opacity:0.3}37.85%{opacity:0.3}40.35%,100%{opacity:1}}.m11{animation:m11 20s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1}3%{opacity:0.5}37.85%{opacity:0.5}40.35%,100%{opacity:1}}.m12{animation:m12 20s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1}3%{opacity:0.5}40.1%{opacity:0.5}42.6%,100%{opacity:1}}.m13{animation:m13 20s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1}3%{opacity:0.5}51.65%{opacity:0.5}54.15%,100%{opacity:1}}.m14{animation:m14 20s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1}3%{opacity:0.3}55.15%{opacity:0.3}57.65%,100%{opacity:1}}.m15{animation:m15 20s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}3%{opacity:0.5}55.15%{opacity:0.5}57.65%,100%{opacity:1}}.m16{animation:m16 20s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}3%{opacity:0.3}56.15%{opacity:0.3}58.65%,100%{opacity:1}}.m17{animation:m17 20s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}3%{opacity:0.5}56.15%{opacity:0.5}58.65%,100%{opacity:1}}.m18{animation:m18 20s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1}3%{opacity:0.3}57.15%{opacity:0.3}59.65%,100%{opacity:1}}.m19{animation:m19 20s ease-out -0.6s infinite both;}@keyframes m20{0%{opacity:1}3%{opacity:0.5}57.15%{opacity:0.5}59.65%,100%{opacity:1}}.m20{animation:m20 20s ease-out -0.6s infinite both;}@keyframes m21{0%{opacity:1}3%{opacity:0.5}59.4%{opacity:0.5}61.9%,100%{opacity:1}}.m21{animation:m21 20s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
-<rect width="1280" height="500" fill="#0b0b0d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 508" width="1280" height="508" role="img" aria-labelledby="t d">
+<title id="t">Where files go</title><desc id="d">Three sets of shelves. Next to the video: the film Harbour Lights.mkv and one new file, Harbour Lights.srt; it is never deleted by the plugin. Your settings folder, ~/.config/subtitle-it/: preferences.md, credentials.json and backups/; it is kept when the plugin is uninstalled. The plugin's data folder, ~/.claude/plugins/data/subtitle-it-.../: one work folder per film, the download cache and each script's last result; it is deleted when you uninstall the plugin.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}3.75%{opacity:0.7}5%{opacity:0.7}8.12%,100%{opacity:1}}.m0{animation:m0 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m1{0%{opacity:1}3.75%{opacity:0.4}7.92%{opacity:0.4}11.04%,100%{opacity:1}}.m1{animation:m1 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m2{0%{opacity:1}3.75%{opacity:0.7}7.92%{opacity:0.7}11.04%,100%{opacity:1}}.m2{animation:m2 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m3{0%{opacity:1;transform:scale(1)}3.75%{opacity:0;transform:scale(1)}4.06%{opacity:0;transform:scale(.86)}8.75%{opacity:0;transform:scale(.86)}10.94%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes k0{0%{fill-opacity:1}1.69%,10.62%{fill-opacity:0}10.75%,100%{fill-opacity:1}}.k0{animation:k0 16s linear -0.6s infinite both}@keyframes k1{0%{fill-opacity:1}1.69%,11.12%{fill-opacity:0}11.25%,100%{fill-opacity:1}}.k1{animation:k1 16s linear -0.6s infinite both}@keyframes k2{0%{fill-opacity:1}1.69%,11.62%{fill-opacity:0}11.75%,100%{fill-opacity:1}}.k2{animation:k2 16s linear -0.6s infinite both}@keyframes k3{0%{fill-opacity:1}1.69%,12.12%{fill-opacity:0}12.25%,100%{fill-opacity:1}}.k3{animation:k3 16s linear -0.6s infinite both}@keyframes k4{0%{fill-opacity:1}1.69%,12.62%{fill-opacity:0}12.75%,100%{fill-opacity:1}}.k4{animation:k4 16s linear -0.6s infinite both}@keyframes k5{0%{fill-opacity:1}1.69%,13.12%{fill-opacity:0}13.25%,100%{fill-opacity:1}}.k5{animation:k5 16s linear -0.6s infinite both}@keyframes k6{0%{fill-opacity:1}1.69%,13.63%{fill-opacity:0}13.75%,100%{fill-opacity:1}}.k6{animation:k6 16s linear -0.6s infinite both}@keyframes k7{0%{fill-opacity:1}1.69%,14.12%{fill-opacity:0}14.25%,100%{fill-opacity:1}}.k7{animation:k7 16s linear -0.6s infinite both}@keyframes k8{0%{fill-opacity:1}1.69%,14.62%{fill-opacity:0}14.75%,100%{fill-opacity:1}}.k8{animation:k8 16s linear -0.6s infinite both}@keyframes k9{0%{fill-opacity:1}1.69%,15.12%{fill-opacity:0}15.25%,100%{fill-opacity:1}}.k9{animation:k9 16s linear -0.6s infinite both}@keyframes k10{0%{fill-opacity:1}1.69%,15.62%{fill-opacity:0}15.75%,100%{fill-opacity:1}}.k10{animation:k10 16s linear -0.6s infinite both}@keyframes k11{0%{fill-opacity:1}1.69%,16.12%{fill-opacity:0}16.25%,100%{fill-opacity:1}}.k11{animation:k11 16s linear -0.6s infinite both}@keyframes k12{0%{fill-opacity:1}1.69%,16.62%{fill-opacity:0}16.75%,100%{fill-opacity:1}}.k12{animation:k12 16s linear -0.6s infinite both}@keyframes k13{0%{fill-opacity:1}1.69%,17.12%{fill-opacity:0}17.25%,100%{fill-opacity:1}}.k13{animation:k13 16s linear -0.6s infinite both}@keyframes k14{0%{fill-opacity:1}1.69%,17.62%{fill-opacity:0}17.75%,100%{fill-opacity:1}}.k14{animation:k14 16s linear -0.6s infinite both}@keyframes k15{0%{fill-opacity:1}1.69%,18.12%{fill-opacity:0}18.25%,100%{fill-opacity:1}}.k15{animation:k15 16s linear -0.6s infinite both}@keyframes k16{0%{fill-opacity:1}1.69%,18.63%{fill-opacity:0}18.75%,100%{fill-opacity:1}}.k16{animation:k16 16s linear -0.6s infinite both}@keyframes m4{0%{opacity:1}3.75%{opacity:0.7}21.54%{opacity:0.7}24.67%,100%{opacity:1}}.m4{animation:m4 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m5{0%{opacity:1}3.75%{opacity:0.7}25.08%{opacity:0.7}28.21%,100%{opacity:1}}.m5{animation:m5 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m6{0%{opacity:1}3.75%{opacity:0.4}28%{opacity:0.4}31.12%,100%{opacity:1}}.m6{animation:m6 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m7{0%{opacity:1}3.75%{opacity:0.7}28%{opacity:0.7}31.12%,100%{opacity:1}}.m7{animation:m7 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m8{0%{opacity:1}3.75%{opacity:0.4}28.83%{opacity:0.4}31.96%,100%{opacity:1}}.m8{animation:m8 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m9{0%{opacity:1}3.75%{opacity:0.7}28.83%{opacity:0.7}31.96%,100%{opacity:1}}.m9{animation:m9 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m10{0%{opacity:1}3.75%{opacity:0.4}29.67%{opacity:0.4}32.79%,100%{opacity:1}}.m10{animation:m10 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m11{0%{opacity:1}3.75%{opacity:0.7}29.67%{opacity:0.7}32.79%,100%{opacity:1}}.m11{animation:m11 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m12{0%{opacity:1}3.75%{opacity:0.7}31.54%{opacity:0.7}34.67%,100%{opacity:1}}.m12{animation:m12 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m13{0%{opacity:1}3.75%{opacity:0.7}35.08%{opacity:0.7}38.21%,100%{opacity:1}}.m13{animation:m13 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m14{0%{opacity:1}3.75%{opacity:0.4}38%{opacity:0.4}41.12%,100%{opacity:1}}.m14{animation:m14 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m15{0%{opacity:1}3.75%{opacity:0.7}38%{opacity:0.7}41.12%,100%{opacity:1}}.m15{animation:m15 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m16{0%{opacity:1}3.75%{opacity:0.4}38.83%{opacity:0.4}41.96%,100%{opacity:1}}.m16{animation:m16 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m17{0%{opacity:1}3.75%{opacity:0.7}38.83%{opacity:0.7}41.96%,100%{opacity:1}}.m17{animation:m17 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m18{0%{opacity:1}3.75%{opacity:0.4}39.67%{opacity:0.4}42.79%,100%{opacity:1}}.m18{animation:m18 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m19{0%{opacity:1}3.75%{opacity:0.7}39.67%{opacity:0.7}42.79%,100%{opacity:1}}.m19{animation:m19 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m20{0%{opacity:1}3.75%{opacity:0.7}41.54%{opacity:0.7}44.67%,100%{opacity:1}}.m20{animation:m20 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<rect width="1280" height="508" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <g class="roll">
 <rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -33,33 +33,33 @@
 <rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 </g>
 <g class="roll">
-<rect class="come" x="-24" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="24" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="72" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="120" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="168" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="216" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="264" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="312" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="360" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="408" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="456" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="504" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="552" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="600" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="648" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="696" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="744" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="792" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="840" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="888" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="936" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="984" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1032" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1080" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1128" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1176" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect class="go" x="1224" y="466" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="come" x="-24" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="24" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="72" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="120" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="168" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="216" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="264" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="312" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="360" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="408" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="456" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="504" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="552" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="600" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="648" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="696" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="744" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="792" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="840" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="888" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="936" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="984" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1032" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1080" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1128" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect x="1176" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="474" width="22" height="20" rx="4" fill="#1d1d22"/>
 </g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">WHERE FILES GO</text>
 <rect x="40" y="92" width="386" height="358" rx="10" fill="#141418" stroke="#c9a227" stroke-width="1.5"/>
@@ -86,62 +86,61 @@
 </g>
 <text x="136" y="302" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1"><tspan class="k0">H</tspan><tspan class="k1">a</tspan><tspan class="k2">r</tspan><tspan class="k3">b</tspan><tspan class="k4">o</tspan><tspan class="k5">u</tspan><tspan class="k6">r </tspan><tspan class="k7">L</tspan><tspan class="k8">i</tspan><tspan class="k9">g</tspan><tspan class="k10">h</tspan><tspan class="k11">t</tspan><tspan class="k12">s</tspan><tspan class="k13">.</tspan><tspan class="k14">s</tspan><tspan class="k15">r</tspan><tspan class="k16">t</tspan></text>
 <line x1="60" y1="326" x2="406" y2="326" stroke="#3a3a44" stroke-width="3"/>
-<text class="m4" x="68" y="364" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="19" font-style="italic" fill="#cfc8b4">Nothing else is written here.</text>
 <line x1="60" y1="388" x2="406" y2="388" stroke="#3a3a44" stroke-width="3"/>
-<text class="m5" x="68" y="428" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#cfc8b4">Never deleted by the plugin</text>
+<text class="m4" x="68" y="428" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#cfc8b4">Never deleted by the plugin</text>
 <rect x="447" y="92" width="386" height="358" rx="10" fill="#141418" stroke="#2a2a31"/>
-<g class="m6">
+<g class="m5">
 <text x="475" y="132" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#c9a227">YOUR SETTINGS FOLDER</text>
 <text x="475" y="160" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">~/.config/subtitle-it/</text>
 </g>
-<g class="m7">
+<g class="m6">
 <path d="M482 212 h18 l16 16 v28 h-34 z" fill="#23232d" stroke="#cfc8b4" stroke-width="1.5"/>
 <path d="M500 212 v16 h16" fill="none" stroke="#cfc8b4" stroke-width="1.5"/>
 <rect x="494" y="238" width="10" height="4" rx="2" fill="#cfc8b4" opacity="0.7"/>
 <rect x="494" y="250" width="6" height="4" rx="2" fill="#cfc8b4" opacity="0.7"/>
 </g>
-<text class="m8" x="543" y="240" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1">preferences.md</text>
+<text class="m7" x="543" y="240" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1">preferences.md</text>
 <line x1="467" y1="264" x2="813" y2="264" stroke="#3a3a44" stroke-width="3"/>
-<g class="m9">
+<g class="m8">
 <circle cx="488" cy="296" r="9" fill="none" stroke="#c9a227" stroke-width="3.5"/>
 <rect x="497" y="294" width="26" height="4" rx="2" fill="#c9a227"/>
 <rect x="511" y="296" width="4" height="9" rx="1.5" fill="#c9a227"/>
 <rect x="518" y="296" width="4" height="7" rx="1.5" fill="#c9a227"/>
 </g>
-<text class="m10" x="543" y="302" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1">credentials.json</text>
+<text class="m9" x="543" y="302" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1">credentials.json</text>
 <line x1="467" y1="326" x2="813" y2="326" stroke="#3a3a44" stroke-width="3"/>
-<g class="m11">
+<g class="m10">
 <path d="M478 341 h15 l5 6 h22 v28 h-42 z" fill="#23232d" stroke="#cfc8b4" stroke-width="1.5" stroke-linejoin="round"/>
 </g>
-<text class="m12" x="543" y="364" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1">backups/</text>
+<text class="m11" x="543" y="364" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="18" fill="#f4efe1">backups/</text>
 <line x1="467" y1="388" x2="813" y2="388" stroke="#3a3a44" stroke-width="3"/>
-<text class="m13" x="475" y="428" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#cfc8b4">Kept when the plugin is uninstalled</text>
+<text class="m12" x="475" y="428" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#cfc8b4">Kept when the plugin is uninstalled</text>
 <rect x="854" y="92" width="386" height="358" rx="10" fill="#141418" stroke="#2a2a31"/>
-<g class="m14">
+<g class="m13">
 <text x="882" y="132" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#c9a227">THE PLUGIN'S DATA FOLDER</text>
 <text x="882" y="160" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">~/.claude/plugins/data/</text>
 <text x="882" y="182" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#8a8578">subtitle-it-.../</text>
 </g>
-<g class="m15">
+<g class="m14">
 <path d="M885 226 v16 a21 7 0 0 0 42 0 v-16" fill="#23232d" stroke="#c9a227" stroke-width="1.5"/>
 <ellipse cx="906" cy="226" rx="21" ry="7" fill="#2c2c38" stroke="#c9a227" stroke-width="1.5"/>
 </g>
-<text class="m16" x="950" y="240" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">One work folder per film</text>
+<text class="m15" x="950" y="240" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">One work folder per film</text>
 <line x1="874" y1="264" x2="1220" y2="264" stroke="#3a3a44" stroke-width="3"/>
-<g class="m17">
+<g class="m16">
 <path d="M886 298 v14 h40 v-14" fill="none" stroke="#cfc8b4" stroke-width="1.5" stroke-linejoin="round"/>
 <line x1="906" y1="278" x2="906" y2="300" stroke="#cfc8b4" stroke-width="2"/>
 <path d="M899 294 l7 8 l7 -8 z" fill="#cfc8b4"/>
 </g>
-<text class="m18" x="950" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">The download cache</text>
+<text class="m17" x="950" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">The download cache</text>
 <line x1="874" y1="326" x2="1220" y2="326" stroke="#3a3a44" stroke-width="3"/>
-<g class="m19">
+<g class="m18">
 <path d="M889 336 h18 l16 16 v28 h-34 z" fill="#23232d" stroke="#cfc8b4" stroke-width="1.5"/>
 <path d="M907 336 v16 h16" fill="none" stroke="#cfc8b4" stroke-width="1.5"/>
 <rect x="901" y="362" width="10" height="4" rx="2" fill="#cfc8b4" opacity="0.7"/>
 <rect x="901" y="374" width="6" height="4" rx="2" fill="#cfc8b4" opacity="0.7"/>
 </g>
-<text class="m20" x="950" y="364" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Each script's last result</text>
+<text class="m19" x="950" y="364" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" fill="#f4efe1">Each script's last result</text>
 <line x1="874" y1="388" x2="1220" y2="388" stroke="#3a3a44" stroke-width="3"/>
-<text class="m21" x="882" y="428" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#f4efe1">Deleted when you uninstall the plugin</text>
+<text class="m20" x="882" y="428" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="600" fill="#f4efe1">Deleted when you uninstall the plugin</text>
 </svg>

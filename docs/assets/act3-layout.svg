@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 690" width="1280" height="690" role="img" aria-labelledby="t d">
 <title id="t">How a cue is laid out</title><desc id="d">Two cues from an invented film, before and after the layout script. First, a two-line cue that breaks badly: the second line starts with the word diye, which leans on the word before it, so the script moves the break. Second, a cue with two speakers whose first line runs past 42 characters: the script splits it at the speaker change into one cue per speaker, and each part gets its share of the time, 1 second at least. A cue that reads too fast stays on screen a little longer, half a second at most.</desc>
-<style id="motion">@keyframes m0{0%{opacity:1}2.61%{opacity:0.3}3.48%{opacity:0.3}5.65%,100%{opacity:1}}.m0{animation:m0 23s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2.61%{opacity:0.5}3.48%{opacity:0.5}5.65%,100%{opacity:1}}.m1{animation:m1 23s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1;stroke-dashoffset:0}2.61%{opacity:0;stroke-dashoffset:0}2.83%{opacity:0;stroke-dashoffset:32}3.04%{opacity:1;stroke-dashoffset:32}6.52%{opacity:1;stroke-dashoffset:32}8.04%,100%{opacity:1;stroke-dashoffset:0}}.m2{animation:m2 23s ease-out -0.6s infinite both;stroke-dasharray:32}@keyframes m3{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}16.74%{opacity:0;transform:scale(.7)}18.26%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m4{0%{opacity:1;stroke-dashoffset:0}2.61%{opacity:0;stroke-dashoffset:0}2.83%{opacity:0;stroke-dashoffset:66}3.04%{opacity:1;stroke-dashoffset:66}18.7%{opacity:1;stroke-dashoffset:66}20%,100%{opacity:1;stroke-dashoffset:0}}.m4{animation:m4 23s ease-out -0.6s infinite both;stroke-dasharray:66}@keyframes m5{0%{opacity:1}2.61%{opacity:0}19.78%{opacity:0}20.3%,100%{opacity:1}}.m5{animation:m5 23s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}2.61%{opacity:0.3}20.65%{opacity:0.3}22.83%,100%{opacity:1}}.m6{animation:m6 23s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1}2.61%{opacity:0.5}20.65%{opacity:0.5}22.83%,100%{opacity:1}}.m7{animation:m7 23s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1}2.61%{opacity:0}23.7%{opacity:0}24.22%,100%{opacity:1}}.m8{animation:m8 23s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1}2.61%{opacity:0.3}32.91%{opacity:0.3}35.09%,100%{opacity:1}}.m9{animation:m9 23s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1}2.61%{opacity:0.5}32.91%{opacity:0.5}35.09%,100%{opacity:1}}.m10{animation:m10 23s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1;transform:scaleY(1)}2.61%{opacity:0;transform:scaleY(1)}2.83%{opacity:0;transform:scaleY(0)}3.04%{opacity:1;transform:scaleY(0)}35.96%{opacity:1;transform:scaleY(0)}37.7%,100%{opacity:1;transform:scaleY(1)}}.m11{animation:m11 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center top}@keyframes m12{0%{opacity:1}2.61%{opacity:0}37.7%{opacity:0}38.22%,100%{opacity:1}}.m12{animation:m12 23s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}46.91%{opacity:0;transform:scale(.7)}48.43%,100%{opacity:1;transform:scale(1)}}.m13{animation:m13 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m14{0%{opacity:1;stroke-dashoffset:0}2.61%{opacity:0;stroke-dashoffset:0}2.83%{opacity:0;stroke-dashoffset:66}3.04%{opacity:1;stroke-dashoffset:66}48.87%{opacity:1;stroke-dashoffset:66}50.17%,100%{opacity:1;stroke-dashoffset:0}}.m14{animation:m14 23s ease-out -0.6s infinite both;stroke-dasharray:66}@keyframes m15{0%{opacity:1}2.61%{opacity:0}49.96%{opacity:0}50.48%,100%{opacity:1}}.m15{animation:m15 23s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}2.61%{opacity:0.3}50.83%{opacity:0.3}53%,100%{opacity:1}}.m16{animation:m16 23s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}2.61%{opacity:0.5}50.83%{opacity:0.5}53%,100%{opacity:1}}.m17{animation:m17 23s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}2.61%{opacity:0}53.87%{opacity:0}54.39%,100%{opacity:1}}.m18{animation:m18 23s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1}2.61%{opacity:0}57.78%{opacity:0}58.3%,100%{opacity:1}}.m19{animation:m19 23s ease-out -0.6s infinite both;}@keyframes m20{0%{opacity:1}2.61%{opacity:0.5}67%{opacity:0.5}69.17%,100%{opacity:1}}.m20{animation:m20 23s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<style id="motion">@keyframes m0{0%{opacity:1}3.75%{opacity:0.4}5%{opacity:0.4}8.12%,100%{opacity:1}}.m0{animation:m0 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m1{0%{opacity:1}3.75%{opacity:0.7}5%{opacity:0.7}8.12%,100%{opacity:1}}.m1{animation:m1 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m2{0%{opacity:1;stroke-dashoffset:0}3.75%{opacity:0;stroke-dashoffset:0}4.06%{opacity:0;stroke-dashoffset:32}4.38%{opacity:1;stroke-dashoffset:32}7.92%{opacity:1;stroke-dashoffset:32}10.1%,100%{opacity:1;stroke-dashoffset:0}}.m2{animation:m2 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;stroke-dasharray:32}@keyframes m3{0%{opacity:1;transform:scale(1)}3.75%{opacity:0;transform:scale(1)}4.06%{opacity:0;transform:scale(.86)}12.71%{opacity:0;transform:scale(.86)}14.9%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m4{0%{opacity:1;stroke-dashoffset:0}3.75%{opacity:0;stroke-dashoffset:0}4.06%{opacity:0;stroke-dashoffset:66}4.38%{opacity:1;stroke-dashoffset:66}14.58%{opacity:1;stroke-dashoffset:66}16.46%,100%{opacity:1;stroke-dashoffset:0}}.m4{animation:m4 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;stroke-dasharray:66}@keyframes m5{0%{opacity:1}3.75%{opacity:0}15.63%{opacity:0}17.38%,100%{opacity:1}}.m5{animation:m5 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m6{0%{opacity:1}3.75%{opacity:0.4}16.46%{opacity:0.4}19.58%,100%{opacity:1}}.m6{animation:m6 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m7{0%{opacity:1}3.75%{opacity:0.7}16.46%{opacity:0.7}19.58%,100%{opacity:1}}.m7{animation:m7 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m8{0%{opacity:1}3.75%{opacity:0}19.38%{opacity:0}21.13%,100%{opacity:1}}.m8{animation:m8 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m9{0%{opacity:1}3.75%{opacity:0.4}21.33%{opacity:0.4}24.46%,100%{opacity:1}}.m9{animation:m9 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m10{0%{opacity:1}3.75%{opacity:0.7}21.33%{opacity:0.7}24.46%,100%{opacity:1}}.m10{animation:m10 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m11{0%{opacity:1;transform:scaleY(1)}3.75%{opacity:0;transform:scaleY(1)}4.06%{opacity:0;transform:scaleY(0)}4.38%{opacity:1;transform:scaleY(0)}24.25%{opacity:1;transform:scaleY(0)}26.75%,100%{opacity:1;transform:scaleY(1)}}.m11{animation:m11 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;transform-box:fill-box;transform-origin:center top}@keyframes m12{0%{opacity:1}3.75%{opacity:0}25.92%{opacity:0}27.67%,100%{opacity:1}}.m12{animation:m12 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m13{0%{opacity:1;transform:scale(1)}3.75%{opacity:0;transform:scale(1)}4.06%{opacity:0;transform:scale(.86)}29.75%{opacity:0;transform:scale(.86)}31.94%,100%{opacity:1;transform:scale(1)}}.m13{animation:m13 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m14{0%{opacity:1;stroke-dashoffset:0}3.75%{opacity:0;stroke-dashoffset:0}4.06%{opacity:0;stroke-dashoffset:66}4.38%{opacity:1;stroke-dashoffset:66}31.63%{opacity:1;stroke-dashoffset:66}33.5%,100%{opacity:1;stroke-dashoffset:0}}.m14{animation:m14 16s cubic-bezier(.2,.7,.2,1) -0.6s infinite both;stroke-dasharray:66}@keyframes m15{0%{opacity:1}3.75%{opacity:0}32.67%{opacity:0}34.42%,100%{opacity:1}}.m15{animation:m15 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m16{0%{opacity:1}3.75%{opacity:0.4}33.5%{opacity:0.4}36.62%,100%{opacity:1}}.m16{animation:m16 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m17{0%{opacity:1}3.75%{opacity:0.7}33.5%{opacity:0.7}36.62%,100%{opacity:1}}.m17{animation:m17 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m18{0%{opacity:1}3.75%{opacity:0}36.42%{opacity:0}38.17%,100%{opacity:1}}.m18{animation:m18 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m19{0%{opacity:1}3.75%{opacity:0}40.17%{opacity:0}41.92%,100%{opacity:1}}.m19{animation:m19 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m20{0%{opacity:1}3.75%{opacity:0.7}42.12%{opacity:0.7}45.25%,100%{opacity:1}}.m20{animation:m20 16s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="690" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <g class="roll">
@@ -63,99 +63,99 @@
 </g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">LAYOUT · ONE CUE, BEFORE AND AFTER</text>
 <g class="m0">
-<rect x="40" y="96" width="540" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<rect x="40" y="96" width="550" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <rect x="470" y="120" width="60" height="72" rx="2" fill="#23232d"/>
 <line x1="500.0" y1="120" x2="500.0" y2="192" stroke="#15151b" stroke-width="3"/>
 <line x1="470" y1="156.0" x2="530" y2="156.0" stroke="#15151b" stroke-width="3"/>
 <circle cx="150" cy="138" r="20" fill="#22222b"/>
 <path d="M108 200 q42 -68 84 0 z" fill="#22222b"/>
-<rect x="41" y="200" width="538" height="65" fill="#0c0c10" opacity="0.85"/>
-<text x="310.0" y="227" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Fırtına dinene kadar limanda bekleyelim</text>
-<text x="310.0" y="251" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1"></text>
-<text x="310.0" y="251" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" xml:space="preserve"><tspan fill="#c9a227">diye</tspan><tspan fill="#f4efe1"> düşündüm.</tspan></text>
-<line class="m2" x1="248.0" y1="256" x2="280.0" y2="256" stroke="#c9a227" stroke-width="2"/>
-<rect x="40" y="96" width="540" height="6" rx="3" fill="#8a8578"/>
+<rect x="41" y="200" width="548" height="65" fill="#0c0c10" opacity="0.85"/>
+<text x="315.0" y="227" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Fırtına dinene kadar limanda bekleyelim</text>
+<text x="315.0" y="251" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1"></text>
+<text x="315.0" y="251" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" xml:space="preserve"><tspan fill="#c9a227">diye</tspan><tspan fill="#f4efe1"> düşündüm.</tspan></text>
+<line class="m2" x1="253.0" y1="256" x2="285.0" y2="256" stroke="#c9a227" stroke-width="2"/>
+<rect x="40" y="96" width="550" height="6" rx="3" fill="#8a8578"/>
 </g>
 <g class="m3">
-<rect x="593.1" y="140" width="73.80000000000001" height="25" rx="12.5" fill="#0b0b0d" stroke="#4a90d9" stroke-width="1.2"/>
-<text x="630" y="158" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#4a90d9">script</text>
+<rect x="603.1" y="140" width="73.80000000000001" height="25" rx="12.5" fill="#0b0b0d" stroke="#4a90d9" stroke-width="1.2"/>
+<text x="640" y="158" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#4a90d9">script</text>
 </g>
-<line class="m4" x1="592" y1="184" x2="658" y2="184" stroke="#4a90d9" stroke-width="2.5"/>
-<path class="m5" d="M656 175 l14 9 l-14 9 z" fill="#4a90d9"/>
+<line class="m4" x1="602" y1="184" x2="668" y2="184" stroke="#4a90d9" stroke-width="2.5"/>
+<path class="m5" d="M666 175 l14 9 l-14 9 z" fill="#4a90d9"/>
 <g class="m6">
-<rect x="680" y="96" width="560" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<rect x="1130" y="120" width="60" height="72" rx="2" fill="#23232d"/>
-<line x1="1160.0" y1="120" x2="1160.0" y2="192" stroke="#15151b" stroke-width="3"/>
-<line x1="1130" y1="156.0" x2="1190" y2="156.0" stroke="#15151b" stroke-width="3"/>
-<circle cx="790" cy="138" r="20" fill="#22222b"/>
-<path d="M748 200 q42 -68 84 0 z" fill="#22222b"/>
+<rect x="690" y="96" width="550" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<rect x="1140" y="120" width="60" height="72" rx="2" fill="#23232d"/>
+<line x1="1170.0" y1="120" x2="1170.0" y2="192" stroke="#15151b" stroke-width="3"/>
+<line x1="1140" y1="156.0" x2="1200" y2="156.0" stroke="#15151b" stroke-width="3"/>
+<circle cx="800" cy="138" r="20" fill="#22222b"/>
+<path d="M758 200 q42 -68 84 0 z" fill="#22222b"/>
 <g class="m8">
-<rect x="681" y="200" width="558" height="65" fill="#0c0c10" opacity="0.85"/>
-<text x="960.0" y="227" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Fırtına dinene kadar limanda</text>
-<text x="960.0" y="251" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">bekleyelim diye düşündüm.</text>
+<rect x="691" y="200" width="548" height="65" fill="#0c0c10" opacity="0.85"/>
+<text x="965.0" y="227" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Fırtına dinene kadar limanda</text>
+<text x="965.0" y="251" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">bekleyelim diye düşündüm.</text>
 </g>
-<rect x="680" y="96" width="560" height="6" rx="3" fill="#4a90d9"/>
+<rect x="690" y="96" width="550" height="6" rx="3" fill="#4a90d9"/>
 </g>
 <g class="m1">
 <text x="42" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">A bad break</text>
 <text x="42" y="328" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">“diye” leans on the word before it, so it cannot start a line.</text>
 </g>
 <g class="m7">
-<text x="682" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Rewrapped</text>
-<text x="682" y="328" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">The break moves to where Turkish reads well.</text>
+<text x="692" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Rewrapped</text>
+<text x="692" y="328" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">The break moves to where Turkish reads well.</text>
 </g>
 <g class="m9">
-<rect x="40" y="360" width="540" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<rect x="40" y="360" width="550" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="190" cy="402" r="20" fill="#22222b"/>
 <path d="M148 464 q42 -68 84 0 z" fill="#22222b"/>
 <circle cx="430" cy="402" r="20" fill="#22222b"/>
 <path d="M388 464 q42 -68 84 0 z" fill="#22222b"/>
 <text x="62" y="398" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#cfc8b4">00:41:07</text>
-<rect x="41" y="464" width="538" height="65" fill="#0c0c10" opacity="0.85"/>
-<text x="310.0" y="491" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1"></text>
-<text x="310.0" y="515" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1"></text>
-<text x="85.6" y="491" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" textLength="448.8" lengthAdjust="spacing" fill="#f4efe1">- Fener sönerse tekneler limanı nasıl bulacak, Joe?</text>
-<text x="85.6" y="515" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" textLength="123.2" lengthAdjust="spacing" fill="#f4efe1">- Bulamayacak.</text>
-<line class="m11" x1="455.20000000000005" y1="446" x2="455.20000000000005" y2="526" stroke="#c9a227" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text class="m12" x="447.20000000000005" y="456" text-anchor="end" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9a227">42 characters</text>
-<rect x="40" y="360" width="540" height="6" rx="3" fill="#8a8578"/>
+<rect x="41" y="464" width="548" height="65" fill="#0c0c10" opacity="0.85"/>
+<text x="315.0" y="491" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1"></text>
+<text x="315.0" y="515" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1"></text>
+<text x="90.6" y="491" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" textLength="448.8" lengthAdjust="spacing" fill="#f4efe1">- Fener sönerse tekneler limanı nasıl bulacak, Joe?</text>
+<text x="90.6" y="515" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" textLength="123.2" lengthAdjust="spacing" fill="#f4efe1">- Bulamayacak.</text>
+<path class="m11" d="M460.20000000000005 446V473M460.20000000000005 499V526" fill="none" stroke="#c9a227" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text class="m12" x="452.20000000000005" y="456" text-anchor="end" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#c9a227">42 characters</text>
+<rect x="40" y="360" width="550" height="6" rx="3" fill="#8a8578"/>
 </g>
 <g class="m13">
-<rect x="593.1" y="404" width="73.80000000000001" height="25" rx="12.5" fill="#0b0b0d" stroke="#4a90d9" stroke-width="1.2"/>
-<text x="630" y="422" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#4a90d9">script</text>
+<rect x="603.1" y="404" width="73.80000000000001" height="25" rx="12.5" fill="#0b0b0d" stroke="#4a90d9" stroke-width="1.2"/>
+<text x="640" y="422" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#4a90d9">script</text>
 </g>
-<line class="m14" x1="592" y1="448" x2="658" y2="448" stroke="#4a90d9" stroke-width="2.5"/>
-<path class="m15" d="M656 439 l14 9 l-14 9 z" fill="#4a90d9"/>
+<line class="m14" x1="602" y1="448" x2="668" y2="448" stroke="#4a90d9" stroke-width="2.5"/>
+<path class="m15" d="M666 439 l14 9 l-14 9 z" fill="#4a90d9"/>
 <g class="m16">
-<rect x="680" y="360" width="270.0" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<circle cx="756" cy="402" r="20" fill="#22222b"/>
-<path d="M714 464 q42 -68 84 0 z" fill="#22222b"/>
+<rect x="690" y="360" width="265.0" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<circle cx="766" cy="402" r="20" fill="#22222b"/>
+<path d="M724 464 q42 -68 84 0 z" fill="#22222b"/>
 <g class="m18">
-<text x="932.0" y="398" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#cfc8b4">00:41:07</text>
-<rect x="681" y="464" width="268.0" height="65" fill="#0c0c10" opacity="0.85"/>
-<text x="815.0" y="491" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Fener sönerse tekneler</text>
-<text x="815.0" y="515" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">limanı nasıl bulacak, Joe?</text>
+<text x="937.0" y="398" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#cfc8b4">00:41:07</text>
+<rect x="691" y="464" width="263.0" height="65" fill="#0c0c10" opacity="0.85"/>
+<text x="822.5" y="491" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">Fener sönerse tekneler</text>
+<text x="822.5" y="515" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#f4efe1">limanı nasıl bulacak, Joe?</text>
 </g>
-<rect x="680" y="360" width="270.0" height="6" rx="3" fill="#4a90d9"/>
+<rect x="690" y="360" width="265.0" height="6" rx="3" fill="#4a90d9"/>
 </g>
 <g class="m16">
-<rect x="970.0" y="360" width="270.0" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
-<circle cx="1046.0" cy="422" r="20" fill="#22222b"/>
-<path d="M1004.0 484 q42 -68 84 0 z" fill="#22222b"/>
+<rect x="975.0" y="360" width="265.0" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
+<circle cx="1051.0" cy="422" r="20" fill="#22222b"/>
+<path d="M1009.0 484 q42 -68 84 0 z" fill="#22222b"/>
 <g class="m19">
 <text x="1222.0" y="398" text-anchor="end" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="16" fill="#cfc8b4">00:41:11</text>
-<rect x="971.0" y="484" width="268.0" height="45" fill="#0c0c10" opacity="0.85"/>
-<text x="1105.0" y="514" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Bulamayacak.</text>
+<rect x="976.0" y="484" width="263.0" height="45" fill="#0c0c10" opacity="0.85"/>
+<text x="1107.5" y="514" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">Bulamayacak.</text>
 </g>
-<rect x="970.0" y="360" width="270.0" height="6" rx="3" fill="#4a90d9"/>
+<rect x="975.0" y="360" width="265.0" height="6" rx="3" fill="#4a90d9"/>
 </g>
 <g class="m10">
 <text x="42" y="566" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Two speakers, one too long</text>
 <text x="42" y="592" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">One line per speaker, and the first is over 42 characters.</text>
 </g>
 <g class="m17">
-<text x="682" y="566" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Split at the speaker change</text>
-<text x="682" y="592" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Each part gets its share of the time, 1 second at least.</text>
+<text x="692" y="566" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Split at the speaker change</text>
+<text x="692" y="592" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Each part gets its share of the time, 1 second at least.</text>
 </g>
-<text class="m20" x="640.0" y="636" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="17" font-style="italic" fill="#8a8578">A cue that reads too fast stays on screen a little longer: half a second at most.</text>
+<text class="m20" x="640.0" y="636" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="17" font-style="italic" fill="#cfc8b4">A cue that reads too fast stays on screen a little longer: half a second at most.</text>
 </svg>

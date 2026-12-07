@@ -16,7 +16,7 @@ the numbers of the attempt that came closest.
 - Over 714 files from 51 earlier runs, every file that fitted had at
   most 4.5% half off. Three files held back by their extras had 3.3% to
   6.3% and now fit: that film's Japanese file and other-language tracks
-  on two more films; a camera-recorded file, at 9.4%, is
+  on two more films; a badly timed file, at 9.4%, is
   still turned down. Nothing else changed.
 - When no frame-rate stretch fits, `fit` reports the attempt that covers
   the most lines. On that film it said "covers 78%" from the file as it

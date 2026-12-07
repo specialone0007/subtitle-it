@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 596" width="1280" height="596" role="img" aria-labelledby="t d">
 <title id="t">Where the time goes</title><desc id="d">A strip of film for each stretch of a run, one frame for each median minute. Steps 0 to 2, find the film and its subtitles: 7 minutes. Steps 3 to 5, audio hints, the film bible and its check: 11 minutes. Steps 6 to 7, translate from scratch: 4 minutes, or polish a human subtitle: 10 minutes. Steps 8 to 9, assemble and check: under a minute. Step 10, review against the source: about a minute. Step 11, listen pass: 3 minutes. Step 12, deliver and write the report: under a minute. These are stretches of the clock, not the agents' own work.</desc>
-<style id="motion">@keyframes m0{0%{opacity:1}1.71%{opacity:0.5}7.43%{opacity:0.5}8.86%,100%{opacity:1}}.m0{animation:m0 35s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}1.71%{opacity:0.3}8.86%{opacity:0.3}9.43%,100%{opacity:1}}.m1{animation:m1 35s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1}1.71%{opacity:0.3}9.43%{opacity:0.3}10%,100%{opacity:1}}.m2{animation:m2 35s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1}1.71%{opacity:0.3}10%{opacity:0.3}10.57%,100%{opacity:1}}.m3{animation:m3 35s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1}1.71%{opacity:0.3}10.57%{opacity:0.3}11.14%,100%{opacity:1}}.m4{animation:m4 35s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}1.71%{opacity:0.3}11.14%{opacity:0.3}11.71%,100%{opacity:1}}.m5{animation:m5 35s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}1.71%{opacity:0.3}11.71%{opacity:0.3}12.29%,100%{opacity:1}}.m6{animation:m6 35s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1}1.71%{opacity:0.3}12.29%{opacity:0.3}12.86%,100%{opacity:1}}.m7{animation:m7 35s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1}1.71%{opacity:0.5}13.57%{opacity:0.5}14.43%,100%{opacity:1}}.m8{animation:m8 35s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1}1.71%{opacity:0.5}17.29%{opacity:0.5}18.71%,100%{opacity:1}}.m9{animation:m9 35s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1}1.71%{opacity:0.3}18.71%{opacity:0.3}19.29%,100%{opacity:1}}.m10{animation:m10 35s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1}1.71%{opacity:0.3}19.29%{opacity:0.3}19.86%,100%{opacity:1}}.m11{animation:m11 35s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1}1.71%{opacity:0.3}19.86%{opacity:0.3}20.43%,100%{opacity:1}}.m12{animation:m12 35s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1}1.71%{opacity:0.3}20.43%{opacity:0.3}21%,100%{opacity:1}}.m13{animation:m13 35s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1}1.71%{opacity:0.3}21%{opacity:0.3}21.57%,100%{opacity:1}}.m14{animation:m14 35s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1}1.71%{opacity:0.3}21.57%{opacity:0.3}22.14%,100%{opacity:1}}.m15{animation:m15 35s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}1.71%{opacity:0.3}22.14%{opacity:0.3}22.71%,100%{opacity:1}}.m16{animation:m16 35s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}1.71%{opacity:0.3}22.71%{opacity:0.3}23.29%,100%{opacity:1}}.m17{animation:m17 35s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}1.71%{opacity:0.3}23.29%{opacity:0.3}23.86%,100%{opacity:1}}.m18{animation:m18 35s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1}1.71%{opacity:0.3}23.86%{opacity:0.3}24.43%,100%{opacity:1}}.m19{animation:m19 35s ease-out -0.6s infinite both;}@keyframes m20{0%{opacity:1}1.71%{opacity:0.3}24.43%{opacity:0.3}25%,100%{opacity:1}}.m20{animation:m20 35s ease-out -0.6s infinite both;}@keyframes m21{0%{opacity:1}1.71%{opacity:0.5}25.71%{opacity:0.5}26.57%,100%{opacity:1}}.m21{animation:m21 35s ease-out -0.6s infinite both;}@keyframes m22{0%{opacity:1}1.71%{opacity:0.5}29.43%{opacity:0.5}30.86%,100%{opacity:1}}.m22{animation:m22 35s ease-out -0.6s infinite both;}@keyframes m23{0%{opacity:1}1.71%{opacity:0.3}30.86%{opacity:0.3}31.43%,100%{opacity:1}}.m23{animation:m23 35s ease-out -0.6s infinite both;}@keyframes m24{0%{opacity:1}1.71%{opacity:0.3}31.43%{opacity:0.3}32%,100%{opacity:1}}.m24{animation:m24 35s ease-out -0.6s infinite both;}@keyframes m25{0%{opacity:1}1.71%{opacity:0.3}32%{opacity:0.3}32.57%,100%{opacity:1}}.m25{animation:m25 35s ease-out -0.6s infinite both;}@keyframes m26{0%{opacity:1}1.71%{opacity:0.3}32.57%{opacity:0.3}33.14%,100%{opacity:1}}.m26{animation:m26 35s ease-out -0.6s infinite both;}@keyframes m27{0%{opacity:1}1.71%{opacity:0.5}33.86%{opacity:0.5}34.71%,100%{opacity:1}}.m27{animation:m27 35s ease-out -0.6s infinite both;}@keyframes m28{0%{opacity:1}1.71%{opacity:0.5}37.57%{opacity:0.5}39%,100%{opacity:1}}.m28{animation:m28 35s ease-out -0.6s infinite both;}@keyframes m29{0%{opacity:1}1.71%{opacity:0.3}37.57%{opacity:0.3}39%,100%{opacity:1}}.m29{animation:m29 35s ease-out -0.6s infinite both;}@keyframes m30{0%{opacity:1}1.71%{opacity:0.3}39%{opacity:0.3}39.57%,100%{opacity:1}}.m30{animation:m30 35s ease-out -0.6s infinite both;}@keyframes m31{0%{opacity:1}1.71%{opacity:0.3}39.57%{opacity:0.3}40.14%,100%{opacity:1}}.m31{animation:m31 35s ease-out -0.6s infinite both;}@keyframes m32{0%{opacity:1}1.71%{opacity:0.3}40.14%{opacity:0.3}40.71%,100%{opacity:1}}.m32{animation:m32 35s ease-out -0.6s infinite both;}@keyframes m33{0%{opacity:1}1.71%{opacity:0.3}40.71%{opacity:0.3}41.29%,100%{opacity:1}}.m33{animation:m33 35s ease-out -0.6s infinite both;}@keyframes m34{0%{opacity:1}1.71%{opacity:0.3}41.29%{opacity:0.3}41.86%,100%{opacity:1}}.m34{animation:m34 35s ease-out -0.6s infinite both;}@keyframes m35{0%{opacity:1}1.71%{opacity:0.3}41.86%{opacity:0.3}42.43%,100%{opacity:1}}.m35{animation:m35 35s ease-out -0.6s infinite both;}@keyframes m36{0%{opacity:1}1.71%{opacity:0.3}42.43%{opacity:0.3}43%,100%{opacity:1}}.m36{animation:m36 35s ease-out -0.6s infinite both;}@keyframes m37{0%{opacity:1}1.71%{opacity:0.3}43%{opacity:0.3}43.57%,100%{opacity:1}}.m37{animation:m37 35s ease-out -0.6s infinite both;}@keyframes m38{0%{opacity:1}1.71%{opacity:0.3}43.57%{opacity:0.3}44.14%,100%{opacity:1}}.m38{animation:m38 35s ease-out -0.6s infinite both;}@keyframes m39{0%{opacity:1}1.71%{opacity:0.3}44.14%{opacity:0.3}44.71%,100%{opacity:1}}.m39{animation:m39 35s ease-out -0.6s infinite both;}@keyframes m40{0%{opacity:1}1.71%{opacity:0.5}45.43%{opacity:0.5}46.29%,100%{opacity:1}}.m40{animation:m40 35s ease-out -0.6s infinite both;}@keyframes m41{0%{opacity:1}1.71%{opacity:0.5}49.14%{opacity:0.5}50.57%,100%{opacity:1}}.m41{animation:m41 35s ease-out -0.6s infinite both;}@keyframes m42{0%{opacity:1}1.71%{opacity:0.3}50.57%{opacity:0.3}51.14%,100%{opacity:1}}.m42{animation:m42 35s ease-out -0.6s infinite both;}@keyframes m43{0%{opacity:1}1.71%{opacity:0.5}51.86%{opacity:0.5}52.71%,100%{opacity:1}}.m43{animation:m43 35s ease-out -0.6s infinite both;}@keyframes m44{0%{opacity:1}1.71%{opacity:0.5}55.57%{opacity:0.5}57%,100%{opacity:1}}.m44{animation:m44 35s ease-out -0.6s infinite both;}@keyframes m45{0%{opacity:1}1.71%{opacity:0.3}57%{opacity:0.3}57.57%,100%{opacity:1}}.m45{animation:m45 35s ease-out -0.6s infinite both;}@keyframes m46{0%{opacity:1}1.71%{opacity:0.5}58.29%{opacity:0.5}59.14%,100%{opacity:1}}.m46{animation:m46 35s ease-out -0.6s infinite both;}@keyframes m47{0%{opacity:1}1.71%{opacity:0.5}62%{opacity:0.5}63.43%,100%{opacity:1}}.m47{animation:m47 35s ease-out -0.6s infinite both;}@keyframes m48{0%{opacity:1}1.71%{opacity:0.3}63.43%{opacity:0.3}64%,100%{opacity:1}}.m48{animation:m48 35s ease-out -0.6s infinite both;}@keyframes m49{0%{opacity:1}1.71%{opacity:0.3}64%{opacity:0.3}64.57%,100%{opacity:1}}.m49{animation:m49 35s ease-out -0.6s infinite both;}@keyframes m50{0%{opacity:1}1.71%{opacity:0.3}64.57%{opacity:0.3}65.14%,100%{opacity:1}}.m50{animation:m50 35s ease-out -0.6s infinite both;}@keyframes m51{0%{opacity:1}1.71%{opacity:0.5}65.86%{opacity:0.5}66.71%,100%{opacity:1}}.m51{animation:m51 35s ease-out -0.6s infinite both;}@keyframes m52{0%{opacity:1}1.71%{opacity:0.5}69.57%{opacity:0.5}71%,100%{opacity:1}}.m52{animation:m52 35s ease-out -0.6s infinite both;}@keyframes m53{0%{opacity:1}1.71%{opacity:0.3}71%{opacity:0.3}71.57%,100%{opacity:1}}.m53{animation:m53 35s ease-out -0.6s infinite both;}@keyframes m54{0%{opacity:1}1.71%{opacity:0.5}72.29%{opacity:0.5}73.14%,100%{opacity:1}}.m54{animation:m54 35s ease-out -0.6s infinite both;}@keyframes m55{0%{opacity:1}1.71%{opacity:0.5}76.49%{opacity:0.5}77.91%,100%{opacity:1}}.m55{animation:m55 35s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<style id="motion">@keyframes m0{0%{opacity:1}4%{opacity:0.7}8%{opacity:0.7}11.33%,100%{opacity:1}}.m0{animation:m0 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m1{0%{opacity:1}4%{opacity:0.4}13.02%{opacity:0.4}14.69%,100%{opacity:1}}.m1{animation:m1 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m2{0%{opacity:1}4%{opacity:0.4}13.78%{opacity:0.4}15.44%,100%{opacity:1}}.m2{animation:m2 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m3{0%{opacity:1}4%{opacity:0.4}14.53%{opacity:0.4}16.2%,100%{opacity:1}}.m3{animation:m3 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m4{0%{opacity:1}4%{opacity:0.4}15.29%{opacity:0.4}16.96%,100%{opacity:1}}.m4{animation:m4 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m5{0%{opacity:1}4%{opacity:0.4}16.04%{opacity:0.4}17.71%,100%{opacity:1}}.m5{animation:m5 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m6{0%{opacity:1}4%{opacity:0.4}16.8%{opacity:0.4}18.47%,100%{opacity:1}}.m6{animation:m6 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m7{0%{opacity:1}4%{opacity:0.4}17.56%{opacity:0.4}19.22%,100%{opacity:1}}.m7{animation:m7 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m8{0%{opacity:1}4%{opacity:0.7}19.56%{opacity:0.7}21.56%,100%{opacity:1}}.m8{animation:m8 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m9{0%{opacity:1}4%{opacity:0.7}8.4%{opacity:0.7}11.73%,100%{opacity:1}}.m9{animation:m9 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m10{0%{opacity:1}4%{opacity:0.4}18.31%{opacity:0.4}19.98%,100%{opacity:1}}.m10{animation:m10 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m11{0%{opacity:1}4%{opacity:0.4}19.07%{opacity:0.4}20.73%,100%{opacity:1}}.m11{animation:m11 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m12{0%{opacity:1}4%{opacity:0.4}19.82%{opacity:0.4}21.49%,100%{opacity:1}}.m12{animation:m12 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m13{0%{opacity:1}4%{opacity:0.4}20.58%{opacity:0.4}22.24%,100%{opacity:1}}.m13{animation:m13 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m14{0%{opacity:1}4%{opacity:0.7}22.58%{opacity:0.7}24.58%,100%{opacity:1}}.m14{animation:m14 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m15{0%{opacity:1}4%{opacity:0.7}8.8%{opacity:0.7}12.13%,100%{opacity:1}}.m15{animation:m15 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m16{0%{opacity:1}4%{opacity:0.7}17.29%{opacity:0.7}19.29%,100%{opacity:1}}.m16{animation:m16 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m17{0%{opacity:1}4%{opacity:0.7}9.2%{opacity:0.7}12.53%,100%{opacity:1}}.m17{animation:m17 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m18{0%{opacity:1}4%{opacity:0.4}9.2%{opacity:0.4}12.53%,100%{opacity:1}}.m18{animation:m18 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m19{0%{opacity:1}4%{opacity:0.7}21.82%{opacity:0.7}23.82%,100%{opacity:1}}.m19{animation:m19 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m20{0%{opacity:1}4%{opacity:0.7}9.6%{opacity:0.7}12.93%,100%{opacity:1}}.m20{animation:m20 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m21{0%{opacity:1}4%{opacity:0.7}15.02%{opacity:0.7}17.02%,100%{opacity:1}}.m21{animation:m21 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m22{0%{opacity:1}4%{opacity:0.7}10%{opacity:0.7}13.33%,100%{opacity:1}}.m22{animation:m22 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m23{0%{opacity:1}4%{opacity:0.7}10.4%{opacity:0.7}13.73%,100%{opacity:1}}.m23{animation:m23 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m24{0%{opacity:1}4%{opacity:0.7}16.53%{opacity:0.7}18.53%,100%{opacity:1}}.m24{animation:m24 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m25{0%{opacity:1}4%{opacity:0.7}10.8%{opacity:0.7}14.13%,100%{opacity:1}}.m25{animation:m25 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes m26{0%{opacity:1}4%{opacity:0.7}25.91%{opacity:0.7}29.24%,100%{opacity:1}}.m26{animation:m26 15s cubic-bezier(.4,0,.2,1) -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="596" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
 <g class="roll">
@@ -67,7 +67,7 @@
 <text x="612" y="112" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#8a8578">MEDIAN · ONE FRAME IS ONE MINUTE</text>
 <line x1="40" y1="126" x2="1240" y2="126" stroke="#2a2a31" stroke-width="1"/>
 <g class="m0">
-<text x="60" y="164" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">0–2</text>
+<text x="60" y="163" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">0–2</text>
 <text x="150" y="163" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Find the film and its subtitles</text>
 </g>
 <rect class="m1" x="612" y="142" width="37" height="28" rx="3" fill="#c9a227"/>
@@ -79,72 +79,72 @@
 <rect class="m7" x="864" y="142" width="37" height="28" rx="3" fill="#c9a227"/>
 <text class="m8" x="915" y="163" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">7 minutes</text>
 <g class="m9">
-<text x="60" y="210" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">3–5</text>
+<text x="60" y="209" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">3–5</text>
 <text x="150" y="209" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Audio hints, the film bible and its check</text>
 </g>
-<rect class="m10" x="612" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m11" x="654" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m12" x="696" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m13" x="738" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m14" x="780" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m15" x="822" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m16" x="864" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m17" x="906" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m18" x="948" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m19" x="990" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m20" x="1032" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
-<text class="m21" x="1083" y="209" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">11 minutes</text>
-<g class="m22">
-<text x="60" y="256" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">6–7</text>
+<rect class="m1" x="612" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m2" x="654" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m3" x="696" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m4" x="738" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m5" x="780" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m6" x="822" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m7" x="864" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m10" x="906" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m11" x="948" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m12" x="990" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m13" x="1032" y="188" width="37" height="28" rx="3" fill="#c9a227"/>
+<text class="m14" x="1083" y="209" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">11 minutes</text>
+<g class="m15">
+<text x="60" y="255" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">6–7</text>
 <text x="150" y="255" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Translate from scratch</text>
 </g>
-<rect class="m23" x="612" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m24" x="654" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m25" x="696" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m26" x="738" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
-<text class="m27" x="789" y="255" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">4 minutes</text>
-<g class="m28">
-<text x="60" y="302" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">6–7</text>
+<rect class="m1" x="612" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m2" x="654" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m3" x="696" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m4" x="738" y="234" width="37" height="28" rx="3" fill="#c9a227"/>
+<text class="m16" x="789" y="255" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">4 minutes</text>
+<g class="m17">
+<text x="60" y="301" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">6–7</text>
 <text x="150" y="301" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Or polish a human subtitle</text>
 </g>
-<rect class="m30" x="612" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m31" x="654" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m32" x="696" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m33" x="738" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m34" x="780" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m35" x="822" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m36" x="864" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m37" x="906" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m38" x="948" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m39" x="990" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
-<text class="m40" x="1041" y="301" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">10 minutes</text>
-<g class="m41">
-<text x="60" y="348" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">8–9</text>
+<rect class="m1" x="612" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m2" x="654" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m3" x="696" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m4" x="738" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m5" x="780" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m6" x="822" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m7" x="864" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m10" x="906" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m11" x="948" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m12" x="990" y="280" width="37" height="28" rx="3" fill="#c9a227"/>
+<text class="m19" x="1041" y="301" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">10 minutes</text>
+<g class="m20">
+<text x="60" y="347" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">8–9</text>
 <text x="150" y="347" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Assemble and check</text>
 </g>
-<rect class="m42" x="612" y="326" width="14" height="28" rx="3" fill="#c9a227"/>
-<text class="m43" x="640" y="347" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">Under a minute</text>
-<g class="m44">
-<text x="60" y="394" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">10</text>
+<rect class="m1" x="612" y="326" width="14" height="28" rx="3" fill="#c9a227"/>
+<text class="m21" x="640" y="347" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">Under a minute</text>
+<g class="m22">
+<text x="60" y="393" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">10</text>
 <text x="150" y="393" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Review against the source</text>
 </g>
-<rect class="m45" x="612" y="372" width="37" height="28" rx="3" fill="#c9a227"/>
-<text class="m46" x="663" y="393" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">About a minute</text>
-<g class="m47">
-<text x="60" y="440" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">11</text>
+<rect class="m1" x="612" y="372" width="37" height="28" rx="3" fill="#c9a227"/>
+<text class="m21" x="663" y="393" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">About a minute</text>
+<g class="m23">
+<text x="60" y="439" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">11</text>
 <text x="150" y="439" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Listen pass</text>
 </g>
-<rect class="m48" x="612" y="418" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m49" x="654" y="418" width="37" height="28" rx="3" fill="#c9a227"/>
-<rect class="m50" x="696" y="418" width="37" height="28" rx="3" fill="#c9a227"/>
-<text class="m51" x="747" y="439" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">3 minutes</text>
-<g class="m52">
-<text x="60" y="486" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="23" fill="#c9a227">12</text>
+<rect class="m1" x="612" y="418" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m2" x="654" y="418" width="37" height="28" rx="3" fill="#c9a227"/>
+<rect class="m3" x="696" y="418" width="37" height="28" rx="3" fill="#c9a227"/>
+<text class="m24" x="747" y="439" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">3 minutes</text>
+<g class="m25">
+<text x="60" y="485" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace" font-size="22" fill="#c9a227">12</text>
 <text x="150" y="485" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f4efe1">Deliver and write the report</text>
 </g>
-<rect class="m53" x="612" y="464" width="14" height="28" rx="3" fill="#c9a227"/>
-<text class="m54" x="640" y="485" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">Under a minute</text>
-<path class="m29" d="M50 234 h-8 v74 h8" fill="none" stroke="#8a8578" stroke-width="1.5"/>
+<rect class="m1" x="612" y="464" width="14" height="28" rx="3" fill="#c9a227"/>
+<text class="m21" x="640" y="485" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#cfc8b4">Under a minute</text>
+<path class="m18" d="M50 234 h-8 v74 h8" fill="none" stroke="#8a8578" stroke-width="1.5"/>
 <line x1="40" y1="510" x2="1240" y2="510" stroke="#2a2a31" stroke-width="1"/>
-<text class="m55" x="640.0" y="540" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="17" font-style="italic" fill="#8a8578">Stretches of the clock, not the agents' own work.</text>
+<text class="m26" x="640.0" y="540" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="17" font-style="italic" fill="#8a8578">Stretches of the clock, not the agents' own work.</text>
 </svg>
