@@ -696,8 +696,9 @@ def test_italic_voices_between_interviews_are_no_song():
     for k in range(6):
         texts += [f"<i>when I worked on the {k}th floor,</i>", "[Mark] It was hard."]
     assert srt.italic_songs(italic_film(texts)) == set()
-    # Another speaker's label above italics says a voice is speaking.
-    texts = ["PILOT: <i>Nearing the coast</i>", "<i>holding at two thousand</i>", "<i>turning left now</i>", "<i>all clear</i>"]
+    # Another speaker's label above italics says a voice is speaking. The
+    # lines start with a capital, so only the label keeps them speech.
+    texts = ["PILOT: <i>Nearing the coast</i>", "<i>Holding at two thousand</i>", "<i>Turning left now</i>", "<i>All clear</i>"]
     assert srt.italic_songs(italic_film(texts)) == set()
 
 
