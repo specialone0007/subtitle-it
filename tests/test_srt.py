@@ -302,7 +302,7 @@ def test_fit_takes_a_file_whose_extra_lines_sit_on_silence():
 
 def test_fit_refuses_extras_when_its_lines_sit_half_off_speech():
     # The same extras, and one line in eight timed so that most of it falls
-    # in the pause after it: a file timed wrong.
+    # in the pause after it: a badly timed file.
     timing = _film()
     late = {c.n for i, c in enumerate(timing[:-1]) if i % 8 == 0 and timing[i + 1].start - c.end >= c.duration}
     moved = [_cue(c.n, c.start + c.duration * 6 // 10, c.end + c.duration * 6 // 10) if c.n in late else c for c in timing]
