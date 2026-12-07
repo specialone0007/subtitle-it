@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
 <title id="t">The cast</title><desc id="d">Three groups do the work. The scripts are plain Python and do everything with one right answer. The local models listen to the audio on your machine. Claude does the language work as nine kinds of agent.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1;transform:scaleX(1)}2.86%{opacity:0;transform:scaleX(1)}3.1%{opacity:0;transform:scaleX(0)}3.33%{opacity:1;transform:scaleX(0)}6.19%{opacity:1;transform:scaleX(0)}8.57%,100%{opacity:1;transform:scaleX(1)}}.m0{animation:m0 21s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:left center}@keyframes m1{0%{opacity:1;stroke-dashoffset:0}2.86%{opacity:0;stroke-dashoffset:0}3.1%{opacity:0;stroke-dashoffset:320}3.33%{opacity:1;stroke-dashoffset:320}7.62%{opacity:1;stroke-dashoffset:320}9.52%,100%{opacity:1;stroke-dashoffset:0}}.m1{animation:m1 21s ease-out -0.6s infinite both;stroke-dasharray:320}@keyframes m2{0%{opacity:1}2.86%{opacity:0}10.48%{opacity:0}11.05%,100%{opacity:1}}.m2{animation:m2 21s ease-out -0.6s infinite both;}@keyframes m3{0%{opacity:1}2.86%{opacity:0}12.62%{opacity:0}13.19%,100%{opacity:1}}.m3{animation:m3 21s ease-out -0.6s infinite both;}@keyframes m4{0%{opacity:1}2.86%{opacity:0}14.76%{opacity:0}15.33%,100%{opacity:1}}.m4{animation:m4 21s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}2.86%{opacity:0}16.9%{opacity:0}17.48%,100%{opacity:1}}.m5{animation:m5 21s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1;transform:scaleX(1)}2.86%{opacity:0;transform:scaleX(1)}3.1%{opacity:0;transform:scaleX(0)}3.33%{opacity:1;transform:scaleX(0)}29.38%{opacity:1;transform:scaleX(0)}31.76%,100%{opacity:1;transform:scaleX(1)}}.m6{animation:m6 21s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:left center}@keyframes m7{0%{opacity:1;stroke-dashoffset:0}2.86%{opacity:0;stroke-dashoffset:0}3.1%{opacity:0;stroke-dashoffset:320}3.33%{opacity:1;stroke-dashoffset:320}30.81%{opacity:1;stroke-dashoffset:320}32.71%,100%{opacity:1;stroke-dashoffset:0}}.m7{animation:m7 21s ease-out -0.6s infinite both;stroke-dasharray:320}@keyframes m8{0%{opacity:1}2.86%{opacity:0}33.67%{opacity:0}34.24%,100%{opacity:1}}.m8{animation:m8 21s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1}2.86%{opacity:0}35.81%{opacity:0}36.38%,100%{opacity:1}}.m9{animation:m9 21s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1}2.86%{opacity:0}37.95%{opacity:0}38.52%,100%{opacity:1}}.m10{animation:m10 21s ease-out -0.6s infinite both;}@keyframes m11{0%{opacity:1}2.86%{opacity:0}40.1%{opacity:0}40.67%,100%{opacity:1}}.m11{animation:m11 21s ease-out -0.6s infinite both;}@keyframes m12{0%{opacity:1;transform:scaleX(1)}2.86%{opacity:0;transform:scaleX(1)}3.1%{opacity:0;transform:scaleX(0)}3.33%{opacity:1;transform:scaleX(0)}52.57%{opacity:1;transform:scaleX(0)}54.95%,100%{opacity:1;transform:scaleX(1)}}.m12{animation:m12 21s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:left center}@keyframes m13{0%{opacity:1;stroke-dashoffset:0}2.86%{opacity:0;stroke-dashoffset:0}3.1%{opacity:0;stroke-dashoffset:320}3.33%{opacity:1;stroke-dashoffset:320}54%{opacity:1;stroke-dashoffset:320}55.9%,100%{opacity:1;stroke-dashoffset:0}}.m13{animation:m13 21s ease-out -0.6s infinite both;stroke-dasharray:320}@keyframes m14{0%{opacity:1}2.86%{opacity:0}56.86%{opacity:0}57.43%,100%{opacity:1}}.m14{animation:m14 21s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1}2.86%{opacity:0}59%{opacity:0}59.57%,100%{opacity:1}}.m15{animation:m15 21s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}2.86%{opacity:0}61.14%{opacity:0}61.71%,100%{opacity:1}}.m16{animation:m16 21s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}2.86%{opacity:0}63.29%{opacity:0}63.86%,100%{opacity:1}}.m17{animation:m17 21s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}2.86%{opacity:0.3}3.81%{opacity:0.3}6.19%,100%{opacity:1}}.m18{animation:m18 21s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1}2.86%{opacity:0.5}3.81%{opacity:0.5}6.19%,100%{opacity:1}}.m19{animation:m19 21s ease-out -0.6s infinite both;}@keyframes m20{0%{opacity:1}2.86%{opacity:0.3}27%{opacity:0.3}29.38%,100%{opacity:1}}.m20{animation:m20 21s ease-out -0.6s infinite both;}@keyframes m21{0%{opacity:1}2.86%{opacity:0.5}27%{opacity:0.5}29.38%,100%{opacity:1}}.m21{animation:m21 21s ease-out -0.6s infinite both;}@keyframes m22{0%{opacity:1}2.86%{opacity:0.3}50.19%{opacity:0.3}52.57%,100%{opacity:1}}.m22{animation:m22 21s ease-out -0.6s infinite both;}@keyframes m23{0%{opacity:1}2.86%{opacity:0.5}50.19%{opacity:0.5}52.57%,100%{opacity:1}}.m23{animation:m23 21s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="420" fill="#0b0b0d"/>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -26,7 +29,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -52,42 +58,91 @@
 <rect x="1080" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="386" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" letter-spacing="8" fill="#c9a227">THE CAST</text>
+<g class="m18">
 <rect x="40" y="96" width="376" height="264" rx="6" fill="#141418" stroke="#2a2a31"/>
-<rect x="40" y="96" width="376" height="6" rx="3" fill="#4a90d9"/>
+<rect class="m0" x="40" y="96" width="376" height="6" rx="3" fill="#4a90d9"/>
+</g>
+<g class="m19">
 <text x="68" y="152" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="30" fill="#f4efe1">The scripts</text>
 <text x="68" y="180" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#4a90d9">as the crew</text>
-<line x1="68" y1="200" x2="388" y2="200" stroke="#2a2a31"/>
-<text x="68" y="232" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Plain Python, no model.</text>
+</g>
+<g class="m18">
+<line class="m1" x1="68" y1="200" x2="388" y2="200" stroke="#2a2a31"/>
+</g>
+<g class="m19">
+<text class="m2" x="68" y="232" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Plain Python, no model.</text>
+</g>
+<g class="m18">
+<g class="m3">
 <circle cx="73" cy="263" r="2.5" fill="#4a90d9"/>
 <text x="86" y="268" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Read subtitle files and match timings.</text>
+</g>
+<g class="m4">
 <circle cx="73" cy="289" r="2.5" fill="#4a90d9"/>
 <text x="86" y="294" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Cut the film into chunks.</text>
+</g>
+<g class="m5">
 <circle cx="73" cy="315" r="2.5" fill="#4a90d9"/>
 <text x="86" y="320" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Check every cue, then write the .srt.</text>
+</g>
+</g>
+<g class="m20">
 <rect x="452" y="96" width="376" height="264" rx="6" fill="#141418" stroke="#2a2a31"/>
-<rect x="452" y="96" width="376" height="6" rx="3" fill="#3fb27f"/>
+<rect class="m6" x="452" y="96" width="376" height="6" rx="3" fill="#3fb27f"/>
+</g>
+<g class="m21">
 <text x="480" y="152" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="30" fill="#f4efe1">The local models</text>
 <text x="480" y="180" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#3fb27f">as the sound department</text>
-<line x1="480" y1="200" x2="800" y2="200" stroke="#2a2a31"/>
-<text x="480" y="232" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">pyannote and Whisper, on your machine.</text>
+</g>
+<g class="m20">
+<line class="m7" x1="480" y1="200" x2="800" y2="200" stroke="#2a2a31"/>
+</g>
+<g class="m21">
+<text class="m8" x="480" y="232" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">pyannote and Whisper, on your machine.</text>
+</g>
+<g class="m20">
+<g class="m9">
 <circle cx="485" cy="263" r="2.5" fill="#3fb27f"/>
 <text x="498" y="268" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Hear which voice speaks each line.</text>
+</g>
+<g class="m10">
 <circle cx="485" cy="289" r="2.5" fill="#3fb27f"/>
 <text x="498" y="294" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Check the subtitles are in sync.</text>
+</g>
+<g class="m11">
 <circle cx="485" cy="315" r="2.5" fill="#3fb27f"/>
 <text x="498" y="320" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Write subtitles from speech if none exist.</text>
+</g>
+</g>
+<g class="m22">
 <rect x="864" y="96" width="376" height="264" rx="6" fill="#141418" stroke="#2a2a31"/>
-<rect x="864" y="96" width="376" height="6" rx="3" fill="#d9534f"/>
+<rect class="m12" x="864" y="96" width="376" height="6" rx="3" fill="#d9534f"/>
+</g>
+<g class="m23">
 <text x="892" y="152" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="30" fill="#f4efe1">Claude</text>
 <text x="892" y="180" text-anchor="start" font-family="Georgia, 'Times New Roman', Times, serif" font-size="18" font-style="italic" fill="#d9534f">as the writers' room</text>
-<line x1="892" y1="200" x2="1212" y2="200" stroke="#2a2a31"/>
-<text x="892" y="232" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Nine kinds of agent.</text>
+</g>
+<g class="m22">
+<line class="m13" x1="892" y1="200" x2="1212" y2="200" stroke="#2a2a31"/>
+</g>
+<g class="m23">
+<text class="m14" x="892" y="232" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Nine kinds of agent.</text>
+</g>
+<g class="m22">
+<g class="m15">
 <circle cx="897" cy="263" r="2.5" fill="#d9534f"/>
 <text x="910" y="268" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Bible writer, second reader and judge.</text>
+</g>
+<g class="m16">
 <circle cx="897" cy="289" r="2.5" fill="#d9534f"/>
 <text x="910" y="294" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Voice mapper, screen readers, translators.</text>
+</g>
+<g class="m17">
 <circle cx="897" cy="315" r="2.5" fill="#d9534f"/>
 <text x="910" y="320" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#8a8578">Polish fixer, reviewers, listeners.</text>
+</g>
+</g>
 </svg>

@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="t d">
 <title id="t">Act 2 in four frames</title><desc id="d">Four film frames, one for each part of act 2. Step 3, audio hints: a local model hears which voice speaks each line, such as voice 1 for the line You're late, Joe. It is optional and runs on your machine. Step 4, film bible: one agent reads the film once and writes the shared decisions, such as Mara says sen to Joe, Joe says siz to the Captain, and the watch is nöbet. Step 5, a second reader answers the same questions without seeing the bible. Step 5, a judge reads the cited cues where the two differ, and decides.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}2.61%{opacity:0}6.52%{opacity:0}7.04%,100%{opacity:1}}.m0{animation:m0 23s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2.61%{opacity:0}8.48%{opacity:0}9%,100%{opacity:1}}.m1{animation:m1 23s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}10.43%{opacity:0;transform:scale(.7)}11.96%,100%{opacity:1;transform:scale(1)}}.m2{animation:m2 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m3{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}12.39%{opacity:0;transform:scale(.7)}13.91%,100%{opacity:1;transform:scale(1)}}.m3{animation:m3 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m4{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}26.09%{opacity:0;transform:scale(.7)}27.61%,100%{opacity:1;transform:scale(1)}}.m4{animation:m4 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m5{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}28.04%{opacity:0;transform:scale(.7)}29.57%,100%{opacity:1;transform:scale(1)}}.m5{animation:m5 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m6{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}30%{opacity:0;transform:scale(.7)}31.52%,100%{opacity:1;transform:scale(1)}}.m6{animation:m6 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m7{0%{opacity:1}2.61%{opacity:0}43.7%{opacity:0}44.22%,100%{opacity:1}}.m7{animation:m7 23s ease-out -0.6s infinite both;}@keyframes m8{0%{opacity:1}2.61%{opacity:0}45.65%{opacity:0}46.17%,100%{opacity:1}}.m8{animation:m8 23s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}47.61%{opacity:0;transform:scale(.7)}49.13%,100%{opacity:1;transform:scale(1)}}.m9{animation:m9 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m10{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}61.3%{opacity:0;transform:scale(.7)}62.83%,100%{opacity:1;transform:scale(1)}}.m10{animation:m10 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m11{0%{opacity:1;transform:scale(1)}2.61%{opacity:0;transform:scale(1)}2.83%{opacity:0;transform:scale(.7)}63.26%{opacity:0;transform:scale(.7)}64.78%,100%{opacity:1;transform:scale(1)}}.m11{animation:m11 23s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m12{0%{opacity:1}2.61%{opacity:0}65.22%{opacity:0}65.74%,100%{opacity:1}}.m12{animation:m12 23s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1}2.61%{opacity:0.3}3.48%{opacity:0.3}5.65%,100%{opacity:1}}.m13{animation:m13 23s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1}2.61%{opacity:0.5}3.48%{opacity:0.5}5.65%,100%{opacity:1}}.m14{animation:m14 23s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1}2.61%{opacity:0.3}23.04%{opacity:0.3}25.22%,100%{opacity:1}}.m15{animation:m15 23s ease-out -0.6s infinite both;}@keyframes m16{0%{opacity:1}2.61%{opacity:0.5}23.04%{opacity:0.5}25.22%,100%{opacity:1}}.m16{animation:m16 23s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}2.61%{opacity:0.3}40.65%{opacity:0.3}42.83%,100%{opacity:1}}.m17{animation:m17 23s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1}2.61%{opacity:0.5}40.65%{opacity:0.5}42.83%,100%{opacity:1}}.m18{animation:m18 23s ease-out -0.6s infinite both;}@keyframes m19{0%{opacity:1}2.61%{opacity:0.3}58.26%{opacity:0.3}60.43%,100%{opacity:1}}.m19{animation:m19 23s ease-out -0.6s infinite both;}@keyframes m20{0%{opacity:1}2.61%{opacity:0.5}58.26%{opacity:0.5}60.43%,100%{opacity:1}}.m20{animation:m20 23s ease-out -0.6s infinite both;}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="440" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,7 +30,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -53,27 +59,41 @@
 <rect x="1080" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="406" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">ACT 2  ·  THE STORYBOARD</text>
+<g class="m13">
 <rect x="40" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="124" cy="162" r="20" fill="#34343f"/>
 <path d="M82 224 q42 -68 84 0 z" fill="#34343f"/>
 <circle cx="246" cy="162" r="20" fill="#22222b"/>
 <path d="M204 224 q42 -68 84 0 z" fill="#22222b"/>
+<g class="m1">
 <circle cx="124" cy="162" r="24" fill="none" stroke="#3fb27f" stroke-width="2"/>
 <path d="M158 153 q9 9 0 18" fill="none" stroke="#3fb27f" stroke-width="2.5" stroke-linecap="round"/>
 <path d="M166 147 q15 15 0 30" fill="none" stroke="#3fb27f" stroke-width="2.5" stroke-linecap="round"/>
+</g>
+<g class="m2">
 <rect x="82.44999999999999" y="109" width="83.10000000000001" height="25" rx="12.5" fill="#0b0b0d" stroke="#3fb27f" stroke-width="1.2"/>
 <text x="124" y="127" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#3fb27f">voice 1</text>
+</g>
+<g class="m3">
 <rect x="204.45" y="109" width="83.10000000000001" height="25" rx="12.5" fill="#0b0b0d" stroke="#8a8578" stroke-width="1.2"/>
 <text x="246" y="127" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#8a8578">voice 2</text>
+</g>
+<g class="m0">
 <rect x="41" y="224" width="283" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="182.5" y="254" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#f4efe1">You're late, Joe.</text>
+</g>
 <rect x="40" y="100" width="285" height="6" rx="3" fill="#3fb27f"/>
+</g>
+<g class="m14">
 <text x="42" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#3fb27f">STEP 3 · LOCAL MODEL</text>
 <text x="42" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Audio hints</text>
 <text x="42" y="358" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Which voice speaks each line.</text>
 <text x="42" y="381" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Optional, on your machine.</text>
+</g>
+<g class="m15">
 <rect x="345" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <clipPath id="arm365120"><rect x="365" y="120" width="245" height="16" rx="4"/></clipPath>
 <g clip-path="url(#arm365120)"><rect x="365" y="120" width="245" height="16" fill="#f4efe1"/>
@@ -84,19 +104,29 @@
 </g>
 <text x="369" y="162" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#c9a227">FILM BIBLE</text>
 <text x="369" y="192" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">Mara → Joe</text>
+<g class="m4">
 <rect x="560.0999999999999" y="174" width="45.900000000000006" height="25" rx="12.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="583.05" y="192" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">sen</text>
+</g>
 <text x="369" y="222" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#f4efe1">Joe → the Captain</text>
+<g class="m5">
 <rect x="560.0999999999999" y="204" width="45.900000000000006" height="25" rx="12.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="583.05" y="222" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">siz</text>
+</g>
 <text x="369" y="252" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#8a8578">the watch</text>
+<g class="m6">
 <rect x="504.29999999999995" y="234" width="101.7" height="25" rx="12.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="555.15" y="252" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">nöbet</text>
+</g>
 <rect x="345" y="100" width="285" height="6" rx="3" fill="#d9534f"/>
+</g>
+<g class="m16">
 <text x="347" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#d9534f">STEP 4 · CLAUDE</text>
 <text x="347" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Film bible</text>
 <text x="347" y="358" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">One agent reads the film once</text>
 <text x="347" y="381" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">and writes the shared decisions.</text>
+</g>
+<g class="m17">
 <rect x="650" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <rect x="676" y="126" width="104" height="100" rx="5" fill="#23232d" stroke="#cfc8b4" stroke-width="1.5"/>
 <rect x="688" y="146" width="30" height="6" rx="3" fill="#cfc8b4" opacity="0.7"/>
@@ -105,18 +135,28 @@
 <rect x="726" y="168" width="42" height="18" rx="3" fill="#0b0b0d" stroke="#8a8578"/>
 <rect x="688" y="202" width="30" height="6" rx="3" fill="#cfc8b4" opacity="0.7"/>
 <rect x="726" y="196" width="42" height="18" rx="3" fill="#0b0b0d" stroke="#8a8578"/>
+<g class="m7">
 <text x="728" y="252" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#cfc8b4">answers hidden</text>
+</g>
 <circle cx="846" cy="207" r="20" fill="#34343f"/>
 <path d="M804 269 q42 -68 84 0 z" fill="#34343f"/>
+<g class="m8">
 <rect x="824" y="201" width="44" height="9" rx="2" fill="#c9a227"/>
 <path d="M868 205 l10 -6 M868 206 l11 5" stroke="#c9a227" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g class="m9">
 <rect x="868.12" y="133" width="47.76" height="26" rx="13.0" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="892" y="152" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#c9a227">sen</text>
+</g>
 <rect x="650" y="100" width="285" height="6" rx="3" fill="#d9534f"/>
+</g>
+<g class="m18">
 <text x="652" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#d9534f">STEP 5 · CLAUDE</text>
 <text x="652" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">A second reader</text>
 <text x="652" y="358" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Answers the same questions</text>
 <text x="652" y="381" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">without seeing the bible.</text>
+</g>
+<g class="m19">
 <rect x="955" y="100" width="285" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <line x1="1097.5" y1="136" x2="1097.5" y2="222" stroke="#8a8578" stroke-width="4"/>
 <rect x="1071.5" y="220" width="52" height="6" rx="3" fill="#8a8578"/>
@@ -124,14 +164,23 @@
 <circle cx="1097.5" cy="144" r="5" fill="#c9a227"/>
 <line x1="1025.5" y1="152" x2="1025.5" y2="170" stroke="#cfc8b4" stroke-width="1.5"/>
 <line x1="1169.5" y1="136" x2="1169.5" y2="154" stroke="#cfc8b4" stroke-width="1.5"/>
+<g class="m10">
 <rect x="1000.69" y="172" width="49.62" height="27" rx="13.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <text x="1025.5" y="192" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#c9a227">sen</text>
+</g>
+<g class="m11">
 <rect x="1144.69" y="156" width="49.62" height="27" rx="13.5" fill="#0b0b0d" stroke="#8a8578" stroke-width="1.2"/>
 <text x="1169.5" y="176" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#8a8578">siz</text>
+</g>
+<g class="m12">
 <text x="1097.5" y="252" text-anchor="middle" font-family="Georgia, 'Times New Roman', Times, serif" font-size="16" font-style="italic" fill="#cfc8b4">decided from the cited cues</text>
+</g>
 <rect x="955" y="100" width="285" height="6" rx="3" fill="#d9534f"/>
+</g>
+<g class="m20">
 <text x="957" y="302" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" letter-spacing="3" fill="#d9534f">STEP 5 · CLAUDE</text>
 <text x="957" y="332" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">A judge</text>
 <text x="957" y="358" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Reads the cited cues where the</text>
 <text x="957" y="381" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">two differ, and decides.</text>
+</g>
 </svg>

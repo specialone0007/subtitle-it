@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 710" width="1280" height="710" role="img" aria-labelledby="t d">
 <title id="t">A hard fail and a warning, before and after</title><desc id="d">Four pairs of film frames with invented cues. Hard fails go back to the translator. Square brackets: the cue [kapı çalar] Kim o? fails, and Kim o? passes. Line-join slash: - Geliyor musun? / - Evet. on one line fails, and the same two speakers on two lines pass. Warnings go to the reviewers. Spelling: Sağol, Kaptan. gets a warning, and Sağ ol, Kaptan. does not. Sen or siz: Sen bilirsin, Kaptan. gets a warning because the bible gives siz for that pair, and Siz bilirsiniz, Kaptan. does not.</desc>
+<style id="motion">@keyframes m0{0%{opacity:1}2%{opacity:0.3}2.67%{opacity:0.3}4.33%,100%{opacity:1}}.m0{animation:m0 30s ease-out -0.6s infinite both;}@keyframes m1{0%{opacity:1}2%{opacity:0.5}2.67%{opacity:0.5}4.33%,100%{opacity:1}}.m1{animation:m1 30s ease-out -0.6s infinite both;}@keyframes m2{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}5%{opacity:0;transform:scale(.7)}6.17%,100%{opacity:1;transform:scale(1)}}.m2{animation:m2 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m3{0%{opacity:1;stroke-dashoffset:0}2%{opacity:0;stroke-dashoffset:0}2.17%{opacity:0;stroke-dashoffset:14}2.33%{opacity:1;stroke-dashoffset:14}12.83%{opacity:1;stroke-dashoffset:14}13.83%,100%{opacity:1;stroke-dashoffset:0}}.m3{animation:m3 30s ease-out -0.6s infinite both;stroke-dasharray:14}@keyframes m4{0%{opacity:1}2%{opacity:0}13.67%{opacity:0}14.07%,100%{opacity:1}}.m4{animation:m4 30s ease-out -0.6s infinite both;}@keyframes m5{0%{opacity:1}2%{opacity:0.3}14.33%{opacity:0.3}16%,100%{opacity:1}}.m5{animation:m5 30s ease-out -0.6s infinite both;}@keyframes m6{0%{opacity:1}2%{opacity:0}16%{opacity:0}16.4%,100%{opacity:1}}.m6{animation:m6 30s ease-out -0.6s infinite both;}@keyframes m7{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}17.5%{opacity:0;transform:scale(.7)}18.67%,100%{opacity:1;transform:scale(1)}}.m7{animation:m7 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m8{0%{opacity:1}2%{opacity:0.3}22%{opacity:0.3}23.67%,100%{opacity:1}}.m8{animation:m8 30s ease-out -0.6s infinite both;}@keyframes m9{0%{opacity:1}2%{opacity:0.5}22%{opacity:0.5}23.67%,100%{opacity:1}}.m9{animation:m9 30s ease-out -0.6s infinite both;}@keyframes m10{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}24.33%{opacity:0;transform:scale(.7)}25.5%,100%{opacity:1;transform:scale(1)}}.m10{animation:m10 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m11{0%{opacity:1;stroke-dashoffset:0}2%{opacity:0;stroke-dashoffset:0}2.17%{opacity:0;stroke-dashoffset:14}2.33%{opacity:1;stroke-dashoffset:14}32.17%{opacity:1;stroke-dashoffset:14}33.17%,100%{opacity:1;stroke-dashoffset:0}}.m11{animation:m11 30s ease-out -0.6s infinite both;stroke-dasharray:14}@keyframes m12{0%{opacity:1}2%{opacity:0}33%{opacity:0}33.4%,100%{opacity:1}}.m12{animation:m12 30s ease-out -0.6s infinite both;}@keyframes m13{0%{opacity:1}2%{opacity:0.3}33.67%{opacity:0.3}35.33%,100%{opacity:1}}.m13{animation:m13 30s ease-out -0.6s infinite both;}@keyframes m14{0%{opacity:1}2%{opacity:0}35.33%{opacity:0}35.73%,100%{opacity:1}}.m14{animation:m14 30s ease-out -0.6s infinite both;}@keyframes m15{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}36.83%{opacity:0;transform:scale(.7)}38%,100%{opacity:1;transform:scale(1)}}.m15{animation:m15 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m16{0%{opacity:1}2%{opacity:0.5}41.33%{opacity:0.5}43%,100%{opacity:1}}.m16{animation:m16 30s ease-out -0.6s infinite both;}@keyframes m17{0%{opacity:1}2%{opacity:0.3}41.33%{opacity:0.3}43%,100%{opacity:1}}.m17{animation:m17 30s ease-out -0.6s infinite both;}@keyframes m18{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}43.67%{opacity:0;transform:scale(.7)}44.83%,100%{opacity:1;transform:scale(1)}}.m18{animation:m18 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m19{0%{opacity:1;stroke-dashoffset:0}2%{opacity:0;stroke-dashoffset:0}2.17%{opacity:0;stroke-dashoffset:14}2.33%{opacity:1;stroke-dashoffset:14}51.5%{opacity:1;stroke-dashoffset:14}52.5%,100%{opacity:1;stroke-dashoffset:0}}.m19{animation:m19 30s ease-out -0.6s infinite both;stroke-dasharray:14}@keyframes m20{0%{opacity:1}2%{opacity:0}52.33%{opacity:0}52.73%,100%{opacity:1}}.m20{animation:m20 30s ease-out -0.6s infinite both;}@keyframes m21{0%{opacity:1}2%{opacity:0.3}53%{opacity:0.3}54.67%,100%{opacity:1}}.m21{animation:m21 30s ease-out -0.6s infinite both;}@keyframes m22{0%{opacity:1}2%{opacity:0}54.67%{opacity:0}55.07%,100%{opacity:1}}.m22{animation:m22 30s ease-out -0.6s infinite both;}@keyframes m23{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}56.17%{opacity:0;transform:scale(.7)}57.33%,100%{opacity:1;transform:scale(1)}}.m23{animation:m23 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m24{0%{opacity:1}2%{opacity:0.3}60.67%{opacity:0.3}62.33%,100%{opacity:1}}.m24{animation:m24 30s ease-out -0.6s infinite both;}@keyframes m25{0%{opacity:1}2%{opacity:0.5}60.67%{opacity:0.5}62.33%,100%{opacity:1}}.m25{animation:m25 30s ease-out -0.6s infinite both;}@keyframes m26{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}63%{opacity:0;transform:scale(.7)}64.17%,100%{opacity:1;transform:scale(1)}}.m26{animation:m26 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes m27{0%{opacity:1;stroke-dashoffset:0}2%{opacity:0;stroke-dashoffset:0}2.17%{opacity:0;stroke-dashoffset:14}2.33%{opacity:1;stroke-dashoffset:14}70.83%{opacity:1;stroke-dashoffset:14}71.83%,100%{opacity:1;stroke-dashoffset:0}}.m27{animation:m27 30s ease-out -0.6s infinite both;stroke-dasharray:14}@keyframes m28{0%{opacity:1}2%{opacity:0}71.67%{opacity:0}72.07%,100%{opacity:1}}.m28{animation:m28 30s ease-out -0.6s infinite both;}@keyframes m29{0%{opacity:1}2%{opacity:0.3}72.33%{opacity:0.3}74%,100%{opacity:1}}.m29{animation:m29 30s ease-out -0.6s infinite both;}@keyframes m30{0%{opacity:1}2%{opacity:0}74%{opacity:0}74.4%,100%{opacity:1}}.m30{animation:m30 30s ease-out -0.6s infinite both;}@keyframes m31{0%{opacity:1;transform:scale(1)}2%{opacity:0;transform:scale(1)}2.17%{opacity:0;transform:scale(.7)}75.5%{opacity:0;transform:scale(.7)}76.67%,100%{opacity:1;transform:scale(1)}}.m31{animation:m31 30s ease-out -0.6s infinite both;transform-box:fill-box;transform-origin:center}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="710" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -27,7 +30,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -53,8 +59,10 @@
 <rect x="1080" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="676" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <text x="40" y="78" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#c9a227">HARD FAIL · GOES BACK TO THE TRANSLATOR</text>
+<g class="m0">
 <rect x="40" y="98" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="182" cy="160" r="20" fill="#22222b"/>
 <path d="M140 222 q42 -68 84 0 z" fill="#22222b"/>
@@ -63,48 +71,72 @@
 <rect x="41" y="222" width="268" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="175.0" y="252" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" xml:space="preserve"><tspan fill="#e7b3b0">[kapı çalar] </tspan><tspan fill="#f4efe1">Kim o?</tspan></text>
 <rect x="40" y="98" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m2">
 <rect x="54" y="110" width="116.7" height="27" rx="13.5" fill="#0b0b0d" stroke="#e7b3b0" stroke-width="1.2"/>
 <path d="M66.5 119.0 l9 9 M75.5 119.0 l-9 9" fill="none" stroke="#e7b3b0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="84" y="129" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e7b3b0">hard fail</text>
-<line x1="318" y1="183.0" x2="332" y2="183.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M330 174.0 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+</g>
+<line class="m3" x1="318" y1="183.0" x2="332" y2="183.0" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m4" d="M330 174.0 l14 9 l-14 9 z" fill="#8a8578"/>
+<g class="m5">
 <rect x="350" y="98" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="492" cy="160" r="20" fill="#22222b"/>
 <path d="M450 222 q42 -68 84 0 z" fill="#22222b"/>
 <rect x="554" y="128" width="46" height="94" rx="2" fill="#23232d"/>
 <circle cx="563" cy="180" r="3" fill="#4a4a58"/>
 <rect x="351" y="222" width="268" height="45" fill="#0c0c10" opacity="0.85"/>
+<g class="m6">
 <text x="485.0" y="252" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" xml:space="preserve"><tspan fill="#f4efe1">Kim o?</tspan></text>
+</g>
 <rect x="350" y="98" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m7">
 <rect x="364" y="110" width="91.80000000000001" height="27" rx="13.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <path d="M375.5 123.5 l4 4.5 l7.5 -9" fill="none" stroke="#c9a227" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="394" y="129" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">passes</text>
+</g>
+</g>
+<g class="m1">
 <text x="42" y="304" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Square brackets</text>
 <text x="42" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">With tags removed, no [ or ] in the Turkish.</text>
+</g>
+<g class="m8">
 <rect x="660" y="98" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <g transform="translate(820 202) scale(0.85)"><circle cx="0" cy="-62" r="20" fill="#22222b"/><path d="M-42 0 q42 -68 84 0 z" fill="#22222b"/></g>
 <g transform="translate(888 202) scale(0.85)"><circle cx="0" cy="-62" r="20" fill="#22222b"/><path d="M-42 0 q42 -68 84 0 z" fill="#22222b"/></g>
 <rect x="661" y="202" width="268" height="65" fill="#0c0c10" opacity="0.85"/>
 <text x="795.0" y="241" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" xml:space="preserve"><tspan fill="#f4efe1">- Geliyor musun?</tspan><tspan fill="#e7b3b0"> / </tspan><tspan fill="#f4efe1">- Evet.</tspan></text>
 <rect x="660" y="98" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m10">
 <rect x="674" y="110" width="116.7" height="27" rx="13.5" fill="#0b0b0d" stroke="#e7b3b0" stroke-width="1.2"/>
 <path d="M686.5 119.0 l9 9 M695.5 119.0 l-9 9" fill="none" stroke="#e7b3b0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="704" y="129" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e7b3b0">hard fail</text>
-<line x1="938" y1="183.0" x2="952" y2="183.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M950 174.0 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+</g>
+<line class="m11" x1="938" y1="183.0" x2="952" y2="183.0" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m12" d="M950 174.0 l14 9 l-14 9 z" fill="#8a8578"/>
+<g class="m13">
 <rect x="970" y="98" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <g transform="translate(1130 202) scale(0.85)"><circle cx="0" cy="-62" r="20" fill="#22222b"/><path d="M-42 0 q42 -68 84 0 z" fill="#22222b"/></g>
 <g transform="translate(1198 202) scale(0.85)"><circle cx="0" cy="-62" r="20" fill="#22222b"/><path d="M-42 0 q42 -68 84 0 z" fill="#22222b"/></g>
 <rect x="971" y="202" width="268" height="65" fill="#0c0c10" opacity="0.85"/>
+<g class="m14">
 <text x="1105.0" y="229" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" xml:space="preserve"><tspan fill="#f4efe1">- Geliyor musun?</tspan></text>
 <text x="1105.0" y="253" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" xml:space="preserve"><tspan fill="#f4efe1">- Evet.</tspan></text>
+</g>
 <rect x="970" y="98" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m15">
 <rect x="984" y="110" width="91.80000000000001" height="27" rx="13.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <path d="M995.5 123.5 l4 4.5 l7.5 -9" fill="none" stroke="#c9a227" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1014" y="129" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">passes</text>
+</g>
+</g>
+<g class="m9">
 <text x="662" y="304" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Line-join slash</text>
 <text x="662" y="330" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A copied “ / ” means a line break.</text>
-<text x="40" y="392" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#c9a227">WARNING · GOES TO THE REVIEWERS</text>
+</g>
+<text class="m16" x="40" y="392" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="3" fill="#c9a227">WARNING · GOES TO THE REVIEWERS</text>
+<g class="m17">
 <rect x="40" y="412" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="236" cy="474" r="20" fill="#22222b"/>
 <path d="M194 536 q42 -68 84 0 z" fill="#22222b"/>
@@ -114,11 +146,15 @@
 <rect x="41" y="536" width="268" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="175.0" y="566" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" xml:space="preserve"><tspan fill="#e7b3b0">Sağol</tspan><tspan fill="#f4efe1">, Kaptan.</tspan></text>
 <rect x="40" y="412" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m18">
 <rect x="54" y="424" width="100.10000000000001" height="27" rx="13.5" fill="#0b0b0d" stroke="#e7b3b0" stroke-width="1.2"/>
 <path d="M71 431.0 v7.5 M71 443.0 v0.5" fill="none" stroke="#e7b3b0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="84" y="443" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e7b3b0">warning</text>
-<line x1="318" y1="497.0" x2="332" y2="497.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M330 488.0 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+</g>
+<line class="m19" x1="318" y1="497.0" x2="332" y2="497.0" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m20" d="M330 488.0 l14 9 l-14 9 z" fill="#8a8578"/>
+<g class="m21">
 <rect x="350" y="412" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="546" cy="474" r="20" fill="#22222b"/>
 <path d="M504 536 q42 -68 84 0 z" fill="#22222b"/>
@@ -126,13 +162,21 @@
 <line x1="418.0" y1="462" x2="418.0" y2="526" stroke="#15151b" stroke-width="3"/>
 <line x1="390" y1="494.0" x2="446" y2="494.0" stroke="#15151b" stroke-width="3"/>
 <rect x="351" y="536" width="268" height="45" fill="#0c0c10" opacity="0.85"/>
+<g class="m22">
 <text x="485.0" y="566" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" xml:space="preserve"><tspan fill="#f4efe1">Sağ ol, Kaptan.</tspan></text>
+</g>
 <rect x="350" y="412" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m23">
 <rect x="364" y="424" width="125.0" height="27" rx="13.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <path d="M375.5 437.5 l4 4.5 l7.5 -9" fill="none" stroke="#c9a227" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="394" y="443" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">no warning</text>
+</g>
+</g>
+<g class="m16">
 <text x="42" y="618" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Spelling</text>
 <text x="42" y="644" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">A slip against the TDK's spelling.</text>
+</g>
+<g class="m24">
 <rect x="660" y="412" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="810" cy="474" r="20" fill="#22222b"/>
 <path d="M768 536 q42 -68 84 0 z" fill="#22222b"/>
@@ -143,11 +187,15 @@
 <rect x="661" y="536" width="268" height="45" fill="#0c0c10" opacity="0.85"/>
 <text x="795.0" y="566" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" xml:space="preserve"><tspan fill="#e7b3b0">Sen bilirsin</tspan><tspan fill="#f4efe1">, Kaptan.</tspan></text>
 <rect x="660" y="412" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m26">
 <rect x="674" y="424" width="100.10000000000001" height="27" rx="13.5" fill="#0b0b0d" stroke="#e7b3b0" stroke-width="1.2"/>
 <path d="M691 431.0 v7.5 M691 443.0 v0.5" fill="none" stroke="#e7b3b0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="704" y="443" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#e7b3b0">warning</text>
-<line x1="938" y1="497.0" x2="952" y2="497.0" stroke="#8a8578" stroke-width="2.5"/>
-<path d="M950 488.0 l14 9 l-14 9 z" fill="#8a8578"/>
+</g>
+</g>
+<line class="m27" x1="938" y1="497.0" x2="952" y2="497.0" stroke="#8a8578" stroke-width="2.5"/>
+<path class="m28" d="M950 488.0 l14 9 l-14 9 z" fill="#8a8578"/>
+<g class="m29">
 <rect x="970" y="412" width="270" height="170" rx="6" fill="url(#sky)" stroke="#2a2a31"/>
 <circle cx="1120" cy="474" r="20" fill="#22222b"/>
 <path d="M1078 536 q42 -68 84 0 z" fill="#22222b"/>
@@ -156,11 +204,18 @@
 <rect x="1123.5" y="425" width="111.0" height="25" rx="12.5" fill="#0b0b0d" stroke="#cfc8b4" stroke-width="1.2"/>
 <text x="1179" y="443" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#cfc8b4">bible: siz</text>
 <rect x="971" y="536" width="268" height="45" fill="#0c0c10" opacity="0.85"/>
+<g class="m30">
 <text x="1105.0" y="566" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" xml:space="preserve"><tspan fill="#f4efe1">Siz bilirsiniz, Kaptan.</tspan></text>
+</g>
 <rect x="970" y="412" width="270" height="6" rx="3" fill="#4a90d9"/>
+<g class="m31">
 <rect x="984" y="424" width="125.0" height="27" rx="13.5" fill="#0b0b0d" stroke="#c9a227" stroke-width="1.2"/>
 <path d="M995.5 437.5 l4 4.5 l7.5 -9" fill="none" stroke="#c9a227" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="1014" y="443" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#c9a227">no warning</text>
+</g>
+</g>
+<g class="m25">
 <text x="662" y="618" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="600" fill="#f4efe1">Sen or siz</text>
 <text x="662" y="644" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#cfc8b4">Another form than the bible gives for that pair.</text>
+</g>
 </svg>

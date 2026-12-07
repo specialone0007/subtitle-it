@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 482" width="1280" height="482" role="img" aria-labelledby="t d">
 <title id="t">The timing file against the speech</title><desc id="d">Three lines of an invented film on a timeline: You came back. I said I would. Cast off. The top track is the speech as a local model hears it. Before, every subtitle cue starts a little late. After, one shift has moved every cue under its words. How: a local model transcribes 6 stretches of the film, 3 minutes each. A script looks for each cue's first 3 words near where the cue starts. When the cues are off by more than 300 ms, and by a steady amount through the film, every cue moves.</desc>
-<style id="motion">@keyframes shift{0%{opacity:1;transform:none}3.53%{opacity:0;transform:none}3.82%,5.29%{opacity:0;transform:translateX(56px)}6%,11.76%{opacity:1;transform:translateX(56px)}17.65%,100%{opacity:1;transform:none}}.shift{animation:shift 17s ease-in-out -0.6s infinite both}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<style id="motion">@keyframes shift{0%{opacity:1;transform:none}6%{opacity:0;transform:none}6.5%,8%{opacity:0;transform:translateX(56px)}9.2%,18%{opacity:1;transform:translateX(56px)}28%,100%{opacity:1;transform:none}}.shift{animation:shift 10s ease-in-out -0.6s infinite both}@keyframes roll{to{transform:translateX(48px)}}.roll{animation:roll 1.6s linear -0.6s infinite}@keyframes come{0%,50%{opacity:0}100%{opacity:1}}.come{animation:come 1.6s linear -0.6s infinite}@keyframes go{0%{opacity:1}50%,100%{opacity:0}}.go{animation:go 1.6s linear -0.6s infinite}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <rect width="1280" height="482" fill="#0b0b0d"/>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1c25"/><stop offset="1" stop-color="#0f0f13"/></linearGradient></defs>
+<g class="roll">
+<rect class="come" x="-24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -28,7 +30,10 @@
 <rect x="1080" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="14" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
+<g class="roll">
+<rect class="come" x="-24" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="24" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="72" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="120" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
@@ -54,7 +59,8 @@
 <rect x="1080" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1128" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
 <rect x="1176" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
-<rect x="1224" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
+<rect class="go" x="1224" y="448" width="22" height="20" rx="4" fill="#1d1d22"/>
+</g>
 <text x="640.0" y="70" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" letter-spacing="4" fill="#c9a227">DOES EACH LINE SIT UNDER ITS WORDS?</text>
 <text x="40" y="142" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" letter-spacing="3" fill="#3fb27f">THE SPEECH</text>
 <text x="40" y="167" text-anchor="start" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#cfc8b4">what the model hears</text>
