@@ -546,7 +546,7 @@ def test_a_source_that_marks_its_songs_with_italics_keeps_its_speech(tmp_path: P
     # The source marks its songs only with italics, so it marks lyrics:
     # its plain line stays speech under a timing cue marked with ♪. A sound
     # description with a ♪ in it changes nothing.
-    song = ["Down by the water", "where the boats go", "under the morning light", "over the nets and out to sea"]
+    song = ["Down by the water", "Where the boats go", "Under the morning light", "Over the nets and out to sea"]
     source = tmp_path / "film.de.srt"
     srt.write(source, italic_film([*(f"<i>{t}</i>" for t in song), "Mach das aus!", *sound]))
     timing = tmp_path / "film.en.srt"
@@ -628,10 +628,10 @@ def test_italic_songs_finds_a_run_of_italic_lines_that_end_no_sentence():
         [
             "<i>The town was quiet that year.</i>",  # narration: a sentence
             "<i>Down by the water</i>",
-            "<i>where the boats go</i>",
-            "<i>will you wait for me?</i>",  # a sung question inside the song
-            "<i>under the morning light</i>",
-            "<i>over the nets and out to sea</i>",
+            "<i>Where the boats go</i>",
+            "<i>Will you wait for me?</i>",  # a sung question inside the song
+            "<i>Under the morning light</i>",
+            "<i>Over the nets and out to sea</i>",
             "Who's singing?",
             "<i>I keep thinking of her.</i>",  # a voice-over afterwards
         ]
@@ -664,9 +664,9 @@ def test_a_song_under_a_fight_is_found_between_the_shouts():
         [
             "Understood.",
             "SINGER: (SINGING)\n<i>Down by the harbour lights</i>",  # 2
-            "<i>the boats come rolling in</i>",
-            "<i>and Nell was standing waiting</i>",
-            '<i>my father told me, "Son..."</i>',  # 5: a quote left hanging
+            "<i>The boats come rolling in</i>",
+            "<i>And Nell was standing waiting</i>",
+            '<i>My father told me, "Son..."</i>',  # 5: a quote left hanging
             "Get off me!",
             "-(SCREAMING)\n-What was that?",
             '<i>"Never sail at night"</i>',  # 8
@@ -676,10 +676,10 @@ def test_a_song_under_a_fight_is_found_between_the_shouts():
         + [
             "<i>Down by the harbour lights</i>",  # 16: the song again
             "Let go!",
-            "<i>the boats come rolling in</i>",
+            "<i>The boats come rolling in</i>",
             "(GROANS)",
-            "<i>and Nell was standing waiting</i>",
-            "<i>under the morning light</i>",
+            "<i>And Nell was standing waiting</i>",
+            "<i>Under the morning light</i>",
             "Cheers.",
             "<i>I know it's late,</i>",  # 23: someone talking
             "<i>but I made you this.</i>",
@@ -701,6 +701,57 @@ def test_italic_voices_between_interviews_are_no_song():
     assert srt.italic_songs(italic_film(texts)) == set()
 
 
+def test_one_sentence_carried_over_italic_cues_is_speech_not_a_song():
+    # A TV news report in italics: one sentence over five cues, each
+    # going on in small letters. Taken for a song, it was left out.
+    news = [
+        "<i>The harbour festival returns next week.</i>",
+        "<i>With the mayor's blessing,\nthe old stone bridge</i>",
+        "<i>at the edge of\nthe fishing quarter</i>",
+        "<i>will reopen to walkers,</i>",
+        "<i>a plan first drawn up\nby the town council</i>",
+        "<i>after the storms of\nlast winter</i>",
+        "<i>a fresh start for the harbour.</i>",
+        "So we just walk across?",
+    ]
+    cues = italic_film(news)
+    for c in cues:
+        c.lines[:] = c.lines[0].split("\n")
+    assert srt.italic_songs(cues) == set()
+    # A narrator: two of three cues after the first go on in small letters.
+    voice = [
+        "<i>Herons wade</i>",
+        "<i>at the edge of the reeds</i>",
+        "<i>-for hours at a time,</i>",
+        "<i>Waiting</i>",
+        "<i>until a fish comes near.</i>",
+    ]
+    assert srt.italic_songs(italic_film(voice)) == set()
+    # A song that starts each line with a capital is still a song.
+    song = ["<i>Down by the water</i>", "<i>Where the boats go</i>", "<i>Under the light</i>", "<i>Over the nets</i>", "Stop."]
+    assert srt.italic_songs(italic_film(song)) == {1, 2, 3, 4}
+    # A singing label says it is a song, even in small letters.
+    sung = ["(SINGING)\n<i>down by the water</i>", "<i>where the boats go</i>", "<i>under the light</i>", "<i>over the nets</i>"]
+    cues = italic_film([*sung, "Stop."])
+    for c in cues:
+        c.lines[:] = c.lines[0].split("\n")
+    assert srt.italic_songs(cues) == {1, 2, 3, 4}
+
+
+@pytest.mark.parametrize(
+    ("lines", "small"),
+    [
+        (["<i>the old bridge</i>"], True),
+        (['<i>-"...and then</i>'], True),
+        (["<i>Where the boats go</i>"], False),
+        (["<i>港の灯り</i>"], False),
+        (["SINGER: (SINGING)", "<i>under the light</i>"], True),
+    ],
+)
+def test_starts_small(lines, small):
+    assert srt._starts_small(srt.Cue(1, 0, 1000, "", lines)) is small
+
+
 def test_a_file_that_marks_its_songs_has_no_italic_songs():
     texts = ["<i>Down by the water</i>", "<i>where the boats go</i>", "<i>under the light</i>", "<i>far away</i>", "♪ La la ♪"]
     assert srt.italic_songs(italic_film(texts)) == set()
@@ -710,9 +761,9 @@ def test_build_marks_italic_songs_and_leaves_italic_speech_alone(tmp_path: Path)
     texts = [
         "<i>The town was quiet that year.</i>",
         "<i>Down by the water</i>",
-        "<i>where the boats go</i>",
-        "<i>under the morning light</i>",
-        "<i>over the nets and out to sea</i>",
+        "<i>Where the boats go</i>",
+        "<i>Under the morning light</i>",
+        "<i>Over the nets and out to sea</i>",
         "Who's singing?",
     ]
     src = tmp_path / "film.en.srt"
