@@ -1049,9 +1049,25 @@ def lyric_lines(lines: list[str]) -> list[bool]:
 # a song: a singing label or tag, or a line of a song already found. In
 # one test film a song ran under a fight, its lines between the shouts; in
 # a documentary, italic voice-overs between interviews stay speech.
+#
+# A song file starts each lyric line with a capital letter; one sentence
+# of speech carried over several cues goes on in small letters ("With
+# the mayor's blessing," / "the old bridge" / "will reopen"). So a run in
+# which at least half the cues after the first start with a small letter
+# is speech, such as a news report or a narrator. In 22 italic songs
+# across five test films no lyric line after the first started small. A
+# singing label or tag in the run keeps it a song all the same. A file
+# that writes its lyrics all in small letters loses its italic songs.
 ITALIC_SONG_MIN_RUN = 4
 ITALIC_SONG_MAX_GAP_MS = 15_000
 SENTENCE_END_RE = re.compile(r"[.!?…]$")
+
+
+def _starts_small(cue: Cue) -> bool:
+    """The cue's first letter, past tags, dashes, quotes and dots, is a
+    small letter. A script with no capitals (Japanese, Arabic) never is."""
+    m = re.search(r"[^\W\d_]", strip_tags(" ".join(strip_hi(cue.lines, True)[0])))
+    return bool(m) and m.group().islower()
 
 
 def whole_italic(lines: list[str]) -> bool:
@@ -1089,11 +1105,11 @@ def italic_songs(cues: list[Cue]) -> set[int]:
             if quoted and bare.endswith(("...", "…"))
             else "end"
         )
-    out = {cues[i].n for run in _italic_runs(cues, kinds, False) for i in run}
+    out = {cues[i].n for run in _italic_runs(cues, kinds, sings, False) for i in run}
     # A loose run joins with a singing tag, or with a line of a song found
     # elsewhere in the film, sung again; each song found can show another.
     keys = [_words_key(strip_hi(c.lines, True)[0]) for c in cues]
-    todo = _italic_runs(cues, kinds, True)
+    todo = _italic_runs(cues, kinds, sings, True)
     while True:
         found: dict[str, set[int]] = {}
         for i, c in enumerate(cues):
@@ -1116,9 +1132,10 @@ def _words_key(lines: list[str]) -> str:
     return " ".join(re.findall(r"\w+", strip_tags(" ".join(lines)).casefold()))
 
 
-def _italic_runs(cues: list[Cue], kinds: list[str | None], loose: bool) -> list[list[int]]:
+def _italic_runs(cues: list[Cue], kinds: list[str | None], sings: list[bool], loose: bool) -> list[list[int]]:
     """Runs of ITALIC_SONG_MIN_RUN or more lyric-like italic cues, as
-    indexes. With `loose`, cues not in italics are passed over."""
+    indexes. With `loose`, cues not in italics are passed over. `sings`
+    says which cues carry a singing label or tag."""
     kinds = list(kinds)
     # A sung question or a quote left hanging stays in the song when the
     # italic lines on both sides of it are lyrics.
@@ -1134,7 +1151,11 @@ def _italic_runs(cues: list[Cue], kinds: list[str | None], loose: bool) -> list[
         # someone talking ("I know it is my birthday," / "but here...").
         if loose and run and run[-1] + 1 < len(kinds) and kinds[run[-1] + 1] == "end":
             run.pop()
-        if len(run) >= ITALIC_SONG_MIN_RUN:
+        # The small-letter rule judges only a run of italics alone: a loose
+        # run is kept only by a singing tag or a line of a song found.
+        if len(run) >= ITALIC_SONG_MIN_RUN and (
+            loose or any(sings[i] for i in run) or 2 * sum(_starts_small(cues[i]) for i in run[1:]) < len(run) - 1
+        ):
             runs.append(list(run))
         run.clear()
 
