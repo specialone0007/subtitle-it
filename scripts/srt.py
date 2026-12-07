@@ -959,7 +959,7 @@ FIT_MIN_ON_SPEECH = 0.9  # share of the other file's spoken cues that land on ti
 # FIT_MIN_ON_SPEECH_WITH_EXTRAS of its lines land on speech and at most
 # FIT_MAX_HALF_OFF sit only partly on it: a line half off speech is a line
 # timed wrong. The 7% sits between the files held back only by their
-# extras and a camera-recorded file; CHANGELOG 0.17.1 has the measurements.
+# extras and a badly timed file; CHANGELOG 0.17.1 has the measurements.
 FIT_MIN_ON_SPEECH_WITH_EXTRAS = 0.8
 FIT_MAX_HALF_OFF = 0.07
 FIT_MIN_WINDOW = 0.7  # the worst 10-minute window; a lower one means a different cut or drift
