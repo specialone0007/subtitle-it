@@ -81,6 +81,7 @@ English habits that give a translation away, one per line:
 ## Grammar traps
 
 - Commands stay commands: "Come." → "Gel.", "Stop!" → "Dur!", "Let's go." → "Hadi gidelim." Never the -mak/-mek form ("Gelmek.").
+- A bare "Shall we?" stays a question with the verb the scene gives ("Oturalım mı?", "Gidelim mi?", "Dans edelim mi?"), never one it does not call for. A bare "Do you?" or "Can you?" asks back: "Öyle mi?" or the verb of the line before.
 - Fillers by meaning, never by dictionary:
   - "Well..." → "Şey..." or "Peki..." (never "Kuyu")
   - "So..." → "Yani..." or "Eee..." (not "Bu yüzden" unless it really means "therefore")

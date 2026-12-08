@@ -256,8 +256,37 @@ def stem(word: str) -> str:
     return w[:-1] if len(w) >= 4 and w[-1] in "pçtkaeıioöuü" else w
 
 
+# Verbs whose last "t" turns to "d" before a vowel ("gitmek", "gidiyor"),
+# and the stems of etmek's compounds ("hissetmek", "hissediyor").
+SOFTENING_VERBS = {"git", "tat", "güt", "et"}
+SOFTENING_ET_FROM = 5
+# Verbs whose "e" turns to "i" before -yor ("demek", "diyor").
+NARROWING_VERBS = {"de": "di", "ye": "yi"}
+
+
+def _verb_stems(word: str) -> list[str]:
+    """The other stems a verb's tenses use, for an infinitive: the last "a"
+    or "e" dropped before -iyor ("beklemek", "bekliyor") where three
+    letters or more are left, so "aramak" does not match "araba"; "de" and
+    "ye" as "di" and "yi"; and a last "t" softened to "d"."""
+    w = lower(word)
+    if len(w) < 5 or not w.endswith(("mek", "mak")):
+        return []
+    s = w[:-3]
+    out = []
+    if s in NARROWING_VERBS:
+        out.append(NARROWING_VERBS[s])
+    elif s[-1] in "ae" and len(s) - 1 >= 3:
+        out.append(s[:-1])
+    if s in SOFTENING_VERBS or (len(s) >= SOFTENING_ET_FROM and s.endswith("et")):
+        out.append(s[:-1] + "d")
+    return out
+
+
 def _word_stems(word: str) -> list[str]:
-    out = [stem(word)]
+    # A verb in its dictionary form matches each of its tenses: the bible
+    # gives a repeated line's changing verb so ("gelgit beklemek").
+    out = [stem(word), *_verb_stems(word)]
     # The last word of a compound name carries a possessive ending that
     # another ending replaces: "Fener Mahallesi", "Mahallelerinden".
     if len(word) >= 7 and lower(word).endswith(POSSESSIVE_ENDINGS):
@@ -276,3 +305,42 @@ def has_rendering(text: str, answer: str, every: bool = False) -> bool:
     words = [lower(w) for w in WORD_RE.findall(TAG_RE.sub("", text))]
     found = [any(w.startswith(s) for s in stems for w in words) for stems in wanted]
     return not wanted or (all(found) if every else any(found))
+
+
+# --- questions ----------------------------------------------------------------
+
+# "değil mi" asks, whatever comes after it.
+ISNT_IT_RE = re.compile(r"\bdeğil mi\b")
+# A particle followed by "diye" reports a question ("gelir mi diye sordu")
+# and is not one.
+REPORTED_RE = re.compile(r"\s+diye\b")
+# "Otursana.", "Gelsene.": a command a question often becomes in Turkish.
+COMMAND_RE = re.compile(r"\w+(?:sana|sene|sanıza|senize)\b")
+# Words that end like that command and are not one.
+NOT_COMMANDS = {"insana", "masana", "kasana", "hasana"}
+WHY_RE = re.compile(r"\b(?:neden|niye|niçin|ne diye)\b")
+
+
+def asks_with_a_word(text: str) -> bool:
+    """The Turkish asks with a word: a question particle (mı, mi, mu, mü
+    with their endings, "misin", "mıydı") that no "diye" follows, or
+    "değil mi". "Müdür burada." asks nothing."""
+    t = lower(TAG_RE.sub("", text))
+    if ISNT_IT_RE.search(t):
+        return True
+    for m in WORD_RE.finditer(t):
+        w = m.group()
+        if w not in NOT_PARTICLES and QUESTION_RE.fullmatch(w) and not REPORTED_RE.match(t, m.end()):
+            return True
+    return False
+
+
+def is_a_suggestion(text: str) -> bool:
+    """The Turkish is a friendly command, as a question often becomes
+    ("Why don't you sit?" → "Otursana.")."""
+    return any(m.group() not in NOT_COMMANDS for m in COMMAND_RE.finditer(lower(TAG_RE.sub("", text))))
+
+
+def asks_why(text: str) -> bool:
+    """The Turkish says "why": neden, niye, niçin, ne diye."""
+    return bool(WHY_RE.search(lower(TAG_RE.sub("", text))))

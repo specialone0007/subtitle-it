@@ -453,6 +453,19 @@ def test_repeat_drift_keeps_apart_a_line_that_runs_on(tmp_path: Path):
         ("Balıkçı gemisine binen ekipler.", "balıkçı tekneleri", False),
         ("Kıyı ötesi HSB'yi kısarsak", "kıyı ötesi HSB", True),
         ("Açık denizdeki HSB'yi kısarsak", "kıyı ötesi HSB", False),
+        # A verb in its dictionary form holds for each of its tenses, the
+        # sound changes of -iyor and of a softened "t" included.
+        ("Gelgit bekliyor.", "gelgit beklemek", True),
+        ("Gelgit beklemedi.", "gelgit beklemek", True),
+        ("Eve gidiyor.", "eve gitmek", True),
+        ("Bunu hissediyorum.", "bunu hissetmek", True),
+        ("Hep böyle diyor.", "böyle demek", True),
+        ("Balık yiyor.", "balık yemek", True),
+        ("Taşı atıyor.", "taşı atmak", True),
+        ("Gelgit gidiyor.", "gelgit beklemek", False),
+        # Never a stem so short that other words start with it: "ar" would
+        # match "arkada".
+        ("Arkadaşını arkada bıraktı.", "arkadaşını aramak", False),
     ],
 )
 def test_has_rendering_with_every_word(text, answer, found):
@@ -802,9 +815,9 @@ def test_a_line_that_comes_back_with_a_word_changed_is_a_bible_echo(tmp_path: Pa
     got = repeated(w)
     assert sorted(got) == [4, 5] and {x["check"] for x in got.values()} == {"bible echo"}
     assert got[5]["detail"] == (
-        '"Uzak iskeleye kürek çekmek ne uzun yol." at cue 2, here over cues 4-5 together: '
-        "the bible says this line comes back; say what the two share in these words"
+        f'"Uzak iskeleye kürek çekmek ne uzun yol." at cue 2, here over cues 4-5 together: {assemble.BIBLE_ECHO_ASK}'
     )
+    assert "tense, person and mood this cue's source means" in assemble.BIBLE_ECHO_ASK
     # The fixer copies a wording; only the reviewer weighs a changed word.
     polish.flags(w)
     assert "bible echo" not in (w / polish.FLAG_FILE).read_text(encoding="utf-8")
@@ -823,6 +836,30 @@ def test_a_bible_echo_is_quiet_where_each_place_holds_the_bibles_turkish(tmp_pat
     got = repeated(w)
     assert sorted(got) == [2] and "ref" not in got[2]
     assert got[2]["detail"].startswith('"uzak iskeleye kürek çekmek" in the bible: the bible says this line comes back')
+
+
+TIDE_ENGLISH = ["Hello there.", "The tide won't wait.", "Hold on.", "The tide didn't wait.", "Okay.", "The tide isn't waiting."]
+TIDE_TR = ["Merhaba.", "Gelgit beklemez.", "Dur.", "Gelgit beklemedi.", "Peki.", "Gelgit bekliyor."]
+
+
+def test_the_bible_gives_a_changing_verb_in_its_dictionary_form(tmp_path: Path):
+    w = tmp_path / "w"
+    w.mkdir()
+    entry = '"the tide won\'t wait" (300; 910, said in the past) → "gelgit beklemek", the verb in each place\'s own tense'
+    (w / "bible.md").write_text(f"## Repeated lines\n- {entry}\n", encoding="utf-8")
+    assert bible.same_word_lines(w) == [{"places": [[300], [910]], "turkish": "gelgit beklemek"}]
+
+
+def test_a_repeated_line_keeps_each_places_own_tense(tmp_path: Path):
+    w = make_work(tmp_path, TIDE_ENGLISH, TIDE_TR)
+    entry = '"the tide won\'t wait" (2; 4; 6, said in the past and now) → "gelgit beklemek"'
+    (w / "bible.md").write_text(f"## Repeated lines\n- {entry}\n", encoding="utf-8")
+    # The verb in its dictionary form: each place says it in its own tense.
+    assert repeated(w) == {}
+    # A finite verb in the bible holds for its own tense only, so the places
+    # in another tense are told to match it.
+    (w / "bible.md").write_text('## Repeated lines\n- "the tide won\'t wait" (2; 4; 6) → "gelgit beklemez"\n', encoding="utf-8")
+    assert sorted(repeated(w)) == [4, 6]
 
 
 def repeat_work(tmp_path: Path) -> Path:

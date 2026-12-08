@@ -98,7 +98,10 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # one line per case: the pack is no longer than it was before them,
     # save one sentence that points to the reviewer's exception for a line
     # above the ceiling. The exception itself is in the reviewer's brief.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_510
+    # One grammar trap came after them: a bare "Shall we?" kept as a
+    # question with the scene's verb, which two delivered human lines got
+    # wrong in 46 films (about 240 characters).
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_750
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():

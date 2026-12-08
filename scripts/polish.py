@@ -77,7 +77,8 @@ SOFT_FIX_FILE = "fix_soft.txt"
 # match copied one wording over all of them. A `bible repeat`, a line the
 # bible says is said word for word, is no stock phrase: the fixer gets it.
 # A `bible echo` comes back with a word changed, which only a reader weighs.
-REVIEWER_ONLY = {"reading speed", "ve opening", "repeat drift", "bible echo"}
+# So does a `question lost`: a statement is often what the line means.
+REVIEWER_ONLY = {"reading speed", "ve opening", "repeat drift", "bible echo", "question lost"}
 # Text for a sound-only cue is never delivered: nothing for the fixer to do.
 # The human file's sen and siz are the evidence in a polish run: a seeded
 # line keeps its form unless the English itself shows the other one, which

@@ -86,6 +86,7 @@ copies.
 | `assemble.py` | Join, check, cut review and listen parts, deliver |
 | `layout.py` | Lay out each cue as it is shown: lines, splits, time on screen |
 | `turkish.py` | Turkish rules as code: where a line may break, spelling, name suffixes |
+| `questions.py` | Find a question the Turkish no longer asks |
 | `learn.py` | Find the lines you edited, for learn mode |
 | `compare.py` | Blind side-by-side comparison of two or three delivered files |
 | `usage.py` | Record the run's time per step and each agent's tokens |
@@ -376,6 +377,7 @@ fail.
 | `ve opening` | A line opens with "Ve" |
 | `stray italics` | The Turkish keeps italics on a single word beside plain ones |
 | `infinitive command` | A one-line cue is a bare infinitive, such as "Durmak." |
+| `question lost` | The source asks and the Turkish has no "?". A tag ("..., right?"), a suggestion, a name called out or a "?" moved to the cue next to it is left out, unless the Turkish still asks with "mı" |
 | `caps` | A line writes "TAMAM" or "HAYIR" in capitals |
 | `bare name` | On-screen text opens with a name in capitals and no colon, then ordinary text: "MARA Limanda buluşalım." The pack writes it "Mara: Limanda buluşalım." |
 

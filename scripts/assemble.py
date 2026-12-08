@@ -99,6 +99,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bible  # noqa: E402
 import layout  # noqa: E402
 import prepare  # noqa: E402
+import questions  # noqa: E402
 import result  # noqa: E402
 import sources  # noqa: E402
 import srt  # noqa: E402
@@ -1099,7 +1100,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         if x["same"]:
             kind, ask = "bible repeat", "the bible says this line is said word for word; write it so here"
         else:
-            kind, ask = "bible echo", "the bible says this line comes back; say what the two share in these words"
+            kind, ask = "bible echo", BIBLE_ECHO_ASK
         # `refs` is every cue of the place to match: each keeps its wording.
         extra = {} if ref is None else {"ref": ref, "refs": x["at"]}
         for n in x["cues"]:
@@ -1117,6 +1118,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             )
             for n in group:
                 w(n, "split sentence", detail)
+
+    # The source asks and the Turkish no longer does (`questions`).
+    songs = {n for n in order if song_cue(rows[n])}
+    for n in questions.lost(order, drafted, rows, songs):
+        w(n, "question lost", QUESTION_LOST_ASK)
 
     warn += bible.address_warnings(work, texts, rows)
     # A polish run keeps the human file's sen or siz unless a fix gives its
@@ -1205,6 +1211,12 @@ NOTE_CHARS = 100
 REPEAT_NOTE_CHARS = 250
 # A repeated line written two ways: the note names the cue to match (`ref`).
 REPEAT_CHECKS = {"repeat drift", "bible repeat", "bible echo"}
+# What a `bible echo` note asks: the shared words, never the other place's
+# tense ("didn't wait" stays past where the other place says "won't wait").
+BIBLE_ECHO_ASK = "the bible says this line comes back; share its words, in the tense, person and mood this cue's source means"
+# What a `question lost` note asks; under NOTE_CHARS, so a part file shows
+# it whole.
+QUESTION_LOST_ASK = 'the source asks; the Turkish has no "?": add it or ask, unless a statement is meant'
 FLAG_LINE_RE = re.compile(r"^(\d+)(?:\s*-\s*(\d+))?\s*:\s*(.+)$")
 
 
