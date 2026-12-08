@@ -687,8 +687,10 @@ def on_screen(
     pic = picture or {}
     story = set(pic.get("story", ()))
     entries = []
-    # What is to be placed, in time order: (start, order, group or reading).
-    place: list[tuple[int, int, list[Found] | dict]] = []
+    # What is to be placed, in time order: (start, order, item). The item is
+    # a track group, a picture reading, or a human-only line as (HUMAN, its
+    # cue, its lines, heard).
+    place: list[tuple[int, int, list[Found] | dict | tuple[str, srt.Cue, list[str], bool]]] = []
     for g in _group(found[SONG_LINE]):
         if _id(g) in story:
             place.append((g[0][3].start, len(place), g))
