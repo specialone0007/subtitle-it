@@ -589,3 +589,25 @@ def test_relisten_with_no_human_only_line_transcribes_nothing(tmp_path: Path, mo
     r = transcribe.relisten(tmp_path / "v.mkv", w, "en", "small")
     assert (r["entries"], r["candidates"], r["skipped"], r["audio"]) == (0, 0, 0, None)
     assert json.loads((w / prepare.HEARD_FILE).read_text(encoding="utf-8"))["candidates"] == []
+
+
+def test_the_cli_relistens_with_the_given_language_and_model(tmp_path: Path, monkeypatch):
+    w = _relisten_work(tmp_path)
+    seen = {}
+
+    def fake_span_words(video, spans, model_name, language, how=None, vad=True):
+        seen.update(video=video, model=model_name, language=language)
+        return [[] for _ in spans], "cpu"
+
+    monkeypatch.setattr(transcribe, "dialogue_input", lambda video: (["-ac", "1"], "mono mix"))
+    monkeypatch.setattr(transcribe, "span_words", fake_span_words)
+    out_path = tmp_path / "out.json"
+    video = tmp_path / "v.mkv"
+    transcribe.main(
+        ["--result", str(out_path), "relisten", "--video", str(video), "--work", str(w), "--language", "en", "--model", "small"]
+    )
+    out = json.loads(out_path.read_text(encoding="utf-8"))
+    assert (out["heard"], out["entries"], out["candidates"], out["audio"]) == (str(w / prepare.HEARD_FILE), 3, 0, "mono mix")
+    assert seen == {"video": video, "model": "small", "language": "en"}
+    data = json.loads((w / prepare.HEARD_FILE).read_text(encoding="utf-8"))
+    assert (data["model"], data["candidates"]) == ("small", [])
