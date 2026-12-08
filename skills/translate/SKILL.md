@@ -459,7 +459,8 @@ Mark `hints_bible` with this step's first command.
    - `sync.verdict` starting `subtitles are` (more than 300 ms off; with
      `sync.agrees_with_tracks` true, the audio and the other tracks agreed
      on it, so say so in the report): move the
-     subtitles to the audio. Shift every file you passed to `build` by minus
+     subtitles to the audio. Shift every file you passed to `build`, and in
+     a polish run the fitted Turkish file, by minus
      `sync.median_offset_ms`, with
      `srt.py shift '<file>' 'WORK/sources/<name>_shifted.srt' --ms <minus median_offset_ms>`;
      run `prepare.py build --work WORK --timing <shifted> [--source <shifted>] [--en <shifted>] --hi <the same> --keep-bible-check --shift-ms <minus median_offset_ms>`
@@ -504,7 +505,7 @@ questions without seeing the bible, and a judge settles any difference
 from the cited cues.
 
 1. The second reader: one `subtitle-it:second-reader` subagent with the paths (WORK, `WORK/questions.json`) and the film facts, started in item 3 above. It writes `WORK/second.json`. With voices, the voice round from item 5 writes `WORK/second.voices.json`.
-2. When the second reader is done, and with voices also the voice round and `bible.py voices`, run `bible.py compare --work WORK`. It reads both answer files and writes `WORK/compare.json`. In a polish run, run `polish.py seed --work WORK --tr <the fitted Turkish file>` first, in the same Bash call: the human file is the evidence for sen and siz, so `compare` counts its sen and siz lines per pair for the judge, and sends a pair to the judge when 3 or more of the human file's lines use another form than both readers give; the judge then weighs the counts. Step 6–7 seeds again. If `bible.py voices` gave up in item 5, delete `WORK/second.voices.json` first, after the voice round is done, so the judge is not handed every voice.
+2. When the second reader is done, and with voices also the voice round and `bible.py voices`, run `bible.py compare --work WORK`. It reads both answer files and writes `WORK/compare.json`. In a polish run, run `polish.py seed --work WORK --tr <the fitted Turkish file, or its _shifted.srt copy when step 3–5 shifted the files>` first, in the same Bash call: the human file is the evidence for sen and siz, so `compare` counts its sen and siz lines per pair for the judge, and sends a pair to the judge when 3 or more of the human file's lines use another form than both readers give; the judge then weighs the counts. Step 6–7 seeds again. If `bible.py voices` gave up in item 5, delete `WORK/second.voices.json` first, after the voice round is done, so the judge is not handed every voice.
    When `unanswered` lists question ids, the second reader skipped them. Start the same `subtitle-it:second-reader` once more with the same paths and the line `Answer these questions you left out, keeping your other answers in the file: <ids>` (for a `voice:` id, point it at `WORK/second.voices.json` and `WORK/questions.voices.json` instead), then run `compare` again. Once only: questions still unanswered go to the judge as before; name them in the report.
 3. If `to_judge` is above 0, start one `subtitle-it:bible-judge` subagent with the paths (WORK, `WORK/compare.json`) and this command for reading cues, with the paths filled in: `uv run 'SCRIPTS/bible.py' --result '${CLAUDE_PLUGIN_DATA}/results/bible-cues.json' cues --work 'WORK' --cues <numbers>`, and the note that it must read the result file, not the printed output. It writes `WORK/judged.json` and updates `bible.md`.
 4. Run `bible.py apply --work WORK`. Keep its `ties` for the report. Its `term_conflicts` lists generic entries that give a family word ("brother") another rendering than a pair's family-word decision ("abi"); the checks follow the pair's decision, so name them in the report and go on.
@@ -535,7 +536,7 @@ error, asking it to fix only that file, then run it again. Once only: if
 it still fails, run it with `--mode skip` and say so in the report.
 
 In a polish run, start no translators. Run
-`polish.py seed --work WORK --tr <the fitted Turkish file>`, then
+`polish.py seed --work WORK --tr <the fitted Turkish file, or its _shifted.srt copy when step 3–5 shifted the files>`, then
 `polish.py flags --work WORK`, then `assemble.py reviewparts --work WORK`,
 in one Bash call. Where the human file says two or three short cues as
 one line, `seed` keeps them as one cue for the whole run: the earliest
