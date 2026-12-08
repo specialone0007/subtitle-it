@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.18.0 (2026-12-08)
+
+Polishing a human Turkish subtitle now loses fewer of its lines. A line
+only the human file has, such as a sign, a caption or a short line the
+timing file leaves out, is looked for in the picture and heard again in
+the audio, and added where it is really shown or said. When a run moves
+the subtitles to fit the speech, the human Turkish file now moves with
+them, so its lines are no longer placed at the old times.
+
+Two fixes to the Turkish itself: a line said again later keeps the tense
+its own scene needs, and a question that loses its question mark is
+pointed out to the reviewer. All four were found on one 2004 film's
+polish run.
+
+- `prepare.py build --human` makes each human line that lands on no
+  timing cue and under no track's line an entry of its own, left out as
+  "only in the human Turkish file", and writes every human line to
+  `human_lines.json`. `screen.py frames` gives those entries frames after
+  the unsure ones and lists the human lines near each frame.
+- The build with `--screen` adds such a line only when a story reading
+  names it. The fixer keeps only the Turkish of what the frame shows, and
+  neither the fixer nor the reviewer adds a human line as a new cue or
+  joins it onto a neighbour.
+- `transcribe.py relisten` hears the lines still left out again from the
+  dialogue channel and writes `heard.json`; line timing now also takes
+  the centre channel of a surround mix. A new speech checker agent judges
+  whether the words no timing line covers say the Turkish line, and
+  `build --heard` adds each confirmed line as a cue whose source is the
+  heard words. The fixer keeps its human Turkish, and `deliver` lists
+  those lines under `heard`.
+- A `--shift-ms` rebuild in a polish run shifts the fitted Turkish file
+  too, and both seed calls read the shifted copy.
+- A repeated line's bible entry gives a verb that changes in its
+  dictionary form, and each place takes its own tense, person and mood.
+  The stem match learns the sound changes of -iyor and a softened t, so
+  the echo check passes those forms.
+- A cue whose source asks and whose Turkish has no question mark gets a
+  `question lost` note for the reviewer, unless it is a tag, a
+  suggestion, a name called out, an exclamation or a song, or the
+  Turkish still asks with a particle. The fixer never gets it, and a fix
+  round's gate never stops on it.
+
 ## 0.17.1 (2026-12-02)
 
 A subtitle file in the film's own language is no longer turned down for
