@@ -41,9 +41,15 @@ whatever the count, since tracks caption text in the picture that way; each unsu
 entry outside the head and the tail gets 5 frames across its time widened by
 2 s on each side, since the sync shift is not known yet. At most 300
 frames: the unsure entries' frames are thinned first, down to 1 each,
-then dropped latest first; the head and the tail never are. It writes
+then dropped latest first; the head and the tail never are. In a polish
+run (`build --human`), the human Turkish lines no cue holds (`evidence:
+human`) get frames the same way from what the unsure entries leave, and
+frames.json lists them in `human`; they never take an unsure entry's
+frame. It writes
 the frames to W/screen/frames/, W/screen/frames.json (each frame's file,
-time, why it was picked and the texts of the entries within 3 s of it)
+time, why it was picked and the texts of the entries within 3 s of it,
+and of the human file's other lines, W/human_lines.json, so a reader can
+say a caption is a line the timing file already says)
 and one batch file of 20 frames at a time, W/screen/batch_NN.json, with
 the file the reader writes its lines to; `readers` gives each reader's
 batches, one reader per 40 frames.
@@ -240,12 +246,12 @@ def unsure_ids(entries: list[dict], other_languages: list[str]) -> list[str]:
     languages, whatever the count, and with exactly one other language its
     one-language entries. A one-language entry a track places at the top of
     the screen is unsure whatever the count. An entry an earlier run marked
-    unsure stays so."""
+    unsure stays so. A human line (`evidence: human`) never is: human_ids."""
     one = other_languages[0] if len(other_languages) == 1 else None
     out = []
     for e in entries:
         state, reason = e.get("state"), e.get("reason")
-        if state not in ("unsure", "left_out"):
+        if state not in ("unsure", "left_out") or e.get("evidence") == prepare.HUMAN:
             continue
         langs = srt.other_languages(e.get("texts", {}), None)
         if reason == prepare.FEW_LANGUAGES or (state == "unsure" and len(langs) >= 2):
@@ -257,6 +263,40 @@ def unsure_ids(entries: list[dict], other_languages: list[str]) -> list[str]:
     return out
 
 
+def human_ids(entries: list[dict]) -> list[str]:
+    """The human Turkish lines no cue holds, in a polish run: the picture
+    may show them, after the unsure entries."""
+    return [e["id"] for e in entries if e.get("evidence") == prepare.HUMAN and e.get("state") != "cue"]
+
+
+def _share(mid: list[dict], budget: int, what: str) -> tuple[dict[str, int], list[str]]:
+    """Frames per entry of `mid` (in time order) within `budget`:
+    FRAMES_PER_UNSURE each, else thinned evenly down to 1, then the latest
+    get none. The notes say which."""
+    counts = {e["id"]: FRAMES_PER_UNSURE for e in mid}
+    notes = []
+    if FRAMES_PER_UNSURE * len(mid) > budget:
+        if budget >= len(mid):
+            per, extra = divmod(budget, len(mid))
+            for k, e in enumerate(mid):
+                counts[e["id"]] = per + (1 if k < extra else 0)
+            notes.append(
+                f"frame cap {MAX_FRAMES}: the frames of {len(mid)} {what} were thinned to {per}"
+                + (f" or {per + 1}" if extra else "")
+                + " each"
+            )
+        else:
+            keep = max(budget, 0)
+            for k, e in enumerate(mid):
+                counts[e["id"]] = 1 if k < keep else 0
+            dropped = [e["id"] for e in mid[keep:]]
+            notes.append(
+                f"frame cap {MAX_FRAMES}: {len(mid)} {what} thinned to 1 frame each and the "
+                f"{len(dropped)} latest got none: {', '.join(dropped)}"
+            )
+    return counts, notes
+
+
 def _spread(a: int, b: int, k: int) -> list[int]:
     """k times across a..b, both ends included; the middle for one."""
     if k == 1:
@@ -266,7 +306,9 @@ def _spread(a: int, b: int, k: int) -> list[int]:
 
 def plan_frames(rows: list[dict], entries: list[dict], other_languages: list[str], duration_ms: int | None) -> dict:
     """Which frames to save, and why: no ffmpeg here. Returns the windows,
-    the unsure ids, the frame list (ms, why) in time order and notes."""
+    the unsure ids, the human ids (human_ids), the frame list (ms, why) in
+    time order and notes. The human lines share what the unsure entries
+    leave of MAX_FRAMES."""
     spoken = spoken_spans(rows)
     if not spoken:
         return {"error": "no spoken cue: nothing marks the head or the tail"}
@@ -286,28 +328,14 @@ def plan_frames(rows: list[dict], entries: list[dict], other_languages: list[str
         return any(min(e["end"], b) > max(e["start"], a) for a, b in (head, tail) if b > a)
 
     mid = sorted((by_id[i] for i in unsure if not in_ends(by_id[i])), key=lambda e: (e["start"], e["id"]))
-    budget = MAX_FRAMES - len(picks)
-    notes = []
-    counts = {e["id"]: FRAMES_PER_UNSURE for e in mid}
-    if FRAMES_PER_UNSURE * len(mid) > budget:
-        if budget >= len(mid):
-            per, extra = divmod(budget, len(mid))
-            for k, e in enumerate(mid):
-                counts[e["id"]] = per + (1 if k < extra else 0)
-            notes.append(
-                f"frame cap {MAX_FRAMES}: the frames of {len(mid)} unsure entries were thinned to {per}"
-                + (f" or {per + 1}" if extra else "")
-                + " each"
-            )
-        else:
-            keep = max(budget, 0)
-            for k, e in enumerate(mid):
-                counts[e["id"]] = 1 if k < keep else 0
-            dropped = [e["id"] for e in mid[keep:]]
-            notes.append(
-                f"frame cap {MAX_FRAMES}: {len(mid)} unsure entries thinned to 1 frame each and the "
-                f"{len(dropped)} latest got none: {', '.join(dropped)}"
-            )
+    counts, notes = _share(mid, MAX_FRAMES - len(picks), "unsure entries")
+    human = human_ids(entries)
+    them = sorted((by_id[i] for i in human if not in_ends(by_id[i])), key=lambda e: (e["start"], e["id"]))
+    if them:
+        more, why = _share(them, MAX_FRAMES - len(picks) - sum(counts.values()), "human-only lines")
+        counts.update(more)
+        notes += why
+        mid = sorted(mid + them, key=lambda e: (e["start"], e["id"]))
     for e in mid:
         a = max(e["start"] - UNSURE_WIDEN_MS, 0)
         b = e["end"] + UNSURE_WIDEN_MS
@@ -322,19 +350,28 @@ def plan_frames(rows: list[dict], entries: list[dict], other_languages: list[str
         "first_spoken_ms": first,
         "story_end_ms": end,
         "unsure": unsure,
+        "human": human,
         "picks": picks,
         "notes": notes,
     }
 
 
-def near(entries: list[dict], ms: int) -> list[dict]:
+def near(entries: list[dict], ms: int, human: list[dict] = ()) -> list[dict]:
     """The entries within 3 s of a frame, with their texts on one line each,
-    so the reader can say which one the frame shows."""
+    so the reader can say which one the frame shows; then the lines of
+    W/human_lines.json (`human`) that are no entry, so a reading that is a
+    line the timing file says names it and adds nothing."""
+    ids = {e["id"] for e in entries}
     return [
         {"id": e["id"], "texts": {k: prepare._one_line(v) for k, v in e.get("texts", {}).items()}}
-        for e in entries
+        for e in [*entries, *(x for x in human if x["id"] not in ids)]
         if e["start"] - NEAR_MS <= ms <= e["end"] + NEAR_MS
     ]
+
+
+def _human_lines(work: Path) -> list[dict]:
+    path = work / prepare.HUMAN_LINES_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
 
 
 def _probe(exe: str, video: Path) -> tuple[int | None, bool]:
@@ -491,7 +528,7 @@ def _clear_reading(work: Path) -> None:
     (work / READINGS_FILE).unlink(missing_ok=True)
 
 
-def _already_saved(work: Path, video: Path, plan: dict, entries: list[dict]) -> dict | None:
+def _already_saved(work: Path, video: Path, plan: dict, entries: list[dict], human: list[dict] = ()) -> dict | None:
     """The frames.json an earlier `frames` run left in this work folder,
     when this run would save the very same frames: the same video and
     picks, each frame near the same entries, and every file in place."""
@@ -503,7 +540,7 @@ def _already_saved(work: Path, video: Path, plan: dict, entries: list[dict]) -> 
         return None
     # What this run would list for each frame: the frame read for a held
     # picture also lists the entries near the frames marked `same_as` it.
-    now = [{"file": f["file"], "entries": near(entries, f["ms"])} for f in old["frames"]]
+    now = [{"file": f["file"], "entries": near(entries, f["ms"], human)} for f in old["frames"]]
     at = {f["file"]: k for k, f in enumerate(now)}
     mark_reads(now, [DARK if f.get("dark") else at.get(f.get("same_as")) for f in old["frames"]])
     if any(n["entries"] != f["entries"] or not Path(f["path"]).exists() for n, f in zip(now, old["frames"])):
@@ -576,6 +613,7 @@ def _frames_result(work: Path, data: dict, began: float) -> dict:
         "head": sum(1 for f in listed if f["why"] == "head"),
         "tail": sum(1 for f in listed if f["why"] == "tail"),
         "unsure": len(set(data["unsure"])),
+        "human": len(set(data.get("human", []))),
         "readers": data["readers"],
         "hdr": data["hdr"],
         "tone_mapped": data["tone_mapped"],
@@ -605,11 +643,12 @@ def frames(work: Path, video: Path) -> dict:
     if "error" in plan:
         _clear_reading(work)
         return {"frames": None, "error": plan["error"]}
-    old = _already_saved(work, video, plan, entries)
+    human = _human_lines(work)
+    old = _already_saved(work, video, plan, entries, human)
     if old is not None:
         # The windows and the unsure entries are this build's; the frames,
         # the batches and the readers' lines are as they were.
-        keys = ("head", "tail", "first_spoken_ms", "story_end_ms", "unsure")
+        keys = ("head", "tail", "first_spoken_ms", "story_end_ms", "unsure", "human")
         data = {**old, **{k: plan[k] for k in keys}, "other_languages": others}
         _mark_unsure(entries_path, entries, set(plan["unsure"]))
         _write_json(work / prepare.FRAMES_FILE, data)
@@ -671,7 +710,7 @@ def frames(work: Path, video: Path) -> dict:
                 "ms": f["ms"],
                 "at": srt.fmt_ms(f["ms"]),
                 "why": f["why"],
-                "entries": near(entries, f["ms"]),
+                "entries": near(entries, f["ms"], human),
             }
         )
     for leftover in out_dir.glob("*.jpg"):
@@ -707,6 +746,7 @@ def frames(work: Path, video: Path) -> dict:
         "story_end_ms": plan["story_end_ms"],
         "other_languages": others,
         "unsure": plan["unsure"],
+        "human": plan["human"],
         "hdr": hdr,
         "tone_mapped": tone_mapped,
         "notes": notes,

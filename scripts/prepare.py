@@ -6,7 +6,7 @@
 
     uv run prepare.py build  --work W --timing T [--source S] [--en E] [--keep-bible-check] [--hi remove|keep]
                              [--track LANG=PATH ...] [--forced-track LANG=PATH ...] [--timing-language L]
-                             [--retime W/retime.json] [--keep-screen]
+                             [--retime W/retime.json] [--keep-screen] [--human T [--heard W/heard.json]]
                              [--shift-ms N | --screen W/screen/readings.json]
     uv run prepare.py songs  --work W [--mode story|skip|all]
     uv run prepare.py chunks --work W [--target 250]
@@ -105,6 +105,28 @@ out, one with room is shown at its own time, even before a cue with a lower
 number, and one with no room at its own time is left out (NO_ROOM_SHIFT).
 So its number can sit out of time order; whatever is shown or measured in
 time reads the cues in `time_order`.
+
+`--human T` is for a polish run with a video: T is the human Turkish file,
+fitted to the timing file. Its lines go to W/human_lines.json (`screen.py
+frames` lists them by the frames), and each line that lands on no timing
+cue and under no track's line is an entry of its own (`evidence: human`),
+left out as HUMAN_ONLY: a card the tracks lack, or speech the timing file
+lacks. With `--screen` one a story reading names is added, with the
+reader's text as its source, less what the timing cue next to it says
+(SAID_NEXT_TO); its Turkish is the human line. One the picture did not show
+is left out like an unsure entry. Human lines never prove a track's line.
+A `--shift-ms` rebuild moves human_lines.json with the entries; a build
+without `--human` deletes it.
+
+`--heard W/heard.json` goes with `--human`: what `transcribe.py relisten`
+heard at the human-only lines, and the speech checker's verdicts in the
+file its `out` names. Each line the checker confirmed is placed like a
+picture's, at its own time where there is room, and wins over the picture.
+Its row is marked `heard`: its source is the words heard there that no
+spoken cue holds, and its Turkish comes from the human line. It is speech,
+so never on-screen text, a song or a sound. A verdicts file that cannot be
+read adds nothing, with a warning, and a build without `--heard` or
+`--shift-ms` deletes both files.
 """
 
 from __future__ import annotations
@@ -181,6 +203,24 @@ NOT_CHECKED = "not checked by the picture"
 NO_ROOM_SHIFT = "no room after the timing shift"
 # A story text only the picture shows, under a line of the timing file.
 UNDER_TIMING = "under a line of the timing file"
+# In a polish run for a video, a line of the human Turkish file that lands
+# on no timing cue and under no track's line (`--human`): the picture
+# places it when a story reading names it, and a later step may hear it.
+HUMAN = "human"
+HUMAN_ONLY = "only in the human Turkish file"
+# What the reader saw there is the timing cue's own words, just before or
+# after it: a caption burnt into the picture for speech, not text to add.
+SAID_NEXT_TO = "said by the cue next to it"
+# Every line of the human Turkish file, by id and time, for `screen.py`.
+HUMAN_LINES_FILE = "human_lines.json"
+# `build --heard`: what `transcribe.py relisten` heard at the human-only
+# lines, and the speech checker's verdicts on them.
+HEARD_FILE = "heard.json"
+HEARD_OUT = "heard_checked.jsonl"
+HEARD = "heard"
+# The chunk line and the review column of a cue added from the audio.
+HEARD_NOTE = "no timing line here; src was heard from the audio and may be misheard"
+HEARD_MARK = "heard from the audio"
 ON_SCREEN_REASONS = (
     ONE_LANGUAGE,
     FEW_LANGUAGES,
@@ -192,6 +232,8 @@ ON_SCREEN_REASONS = (
     NOT_CHECKED,
     NO_ROOM_SHIFT,
     UNDER_TIMING,
+    HUMAN_ONLY,
+    SAID_NEXT_TO,
 )
 # What the reader agent says a frame shows. A story reading is one the film
 # wants read, of a kind that is not credits, a logo, a promo or the
@@ -416,6 +458,128 @@ def picture_outcome(eid: str, picture: dict) -> str | None:
     return None
 
 
+def read_human(path: Path, remove: bool) -> list[srt.Cue]:
+    """The human Turkish file's lines that may be text on screen or a line
+    the timing file lacks, each with its number in the file. Cleaned as
+    `polish.py seed` cleans it (with `remove`, sound descriptions, and
+    labels when it is a hearing-impaired file; a subtitler's credit always),
+    then without lyrics, bare sounds and lines with no letter: none of those
+    is a card or a line worth adding."""
+    cues, _ = srt.parse(path)
+    if remove:
+        hi = srt.hearing_impaired(cues)["hearing_impaired"]
+        for c in cues:
+            c.lines = srt.strip_hi(c.lines, hi)[0]
+    return [
+        c
+        for c in cues
+        if c.lines
+        and not CREDIT_RE.search(c.plain)
+        and not srt.is_lyric(c.lines)
+        and not srt.is_bare_sound(c.lines)
+        and re.search(r"[^\W\d_]", c.plain)
+    ]
+
+
+def human_lines(cues: list[srt.Cue]) -> list[dict]:
+    """W/human_lines.json: each line of read_human with its id, its times
+    and the times as read (`found`), which a sync rebuild moves from."""
+    return [
+        {"id": f"{HUMAN}:{c.n}", "start": c.start, "end": c.end, "found": [c.start, c.end], "texts": {"tr": list(c.lines)}}
+        for c in cues
+    ]
+
+
+def human_only(
+    timing: list[srt.Cue], came_with: dict[int, tuple[int, int]], human: list[srt.Cue], track_lines: list[srt.Cue]
+) -> list[srt.Cue]:
+    """The human lines that land on no timing cue, as `polish.py seed` pairs
+    them, and overlap no track's line by SAME_LINE_SHARE of the shorter:
+    such a line is that entry's Turkish."""
+    order = by_start(human)
+    pairs = srt.pair(pairing_view(timing, came_with, order), order)
+    used = {id(o) for v in pairs.values() for o in v}
+
+    def under_track(c: srt.Cue) -> bool:
+        share = SAME_LINE_SHARE
+        return any(min(c.end, t.end) - max(c.start, t.start) >= share * min(c.duration, t.duration) for t in track_lines)
+
+    return [c for c in order if id(c) not in used and not under_track(c)]
+
+
+def _human_entry(
+    c: srt.Cue,
+    state: str,
+    reason: str | None = None,
+    start: int | None = None,
+    end: int | None = None,
+    lines: list[str] | None = None,
+    heard: bool = False,
+) -> dict:
+    """An entry for a line only the human Turkish file has. Left out, its
+    lines are the Turkish; added, they are what the picture shows
+    (`lines`), and `texts` holds both, so the chunk shows the Turkish on an
+    `also:` line. With `heard`, `lines` are the words the speech checker
+    confirmed (read_heard) and the entry is speech, not text on screen."""
+    tr = list(c.lines)
+    entry = {
+        "id": f"{HUMAN}:{c.n}",
+        "n": None,
+        "start": c.start if start is None else start,
+        "end": c.end if end is None else end,
+        "lines": list(lines) if lines else tr,
+        "texts": {HEARD if heard else PICTURE: list(lines), "tr": tr} if lines else {"tr": tr},
+        "evidence": HUMAN,
+        "state": state,
+    }
+    if heard:
+        entry["heard"] = True
+    if reason:
+        entry["reason"] = reason
+    return entry
+
+
+def read_heard(path: Path) -> tuple[dict[str, list[str]], list[str]]:
+    """The human-only lines the speech checker confirmed, by id, each with
+    the words heard in its time that no spoken cue holds, wrapped as a
+    cue's lines: from W/heard.json (`transcribe.py relisten`) and the
+    verdicts file its `out` names. Verdicts that cannot be read confirm
+    none, and the second value says so."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        words = {
+            c["id"]: [w["word"] for w in c["heard_words_in_line_time"] if w["outside_every_cue"]] for c in data["candidates"]
+        }
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise SystemExit(f"{path} cannot be read ({type(e).__name__}): run transcribe.py relisten again") from e
+    if not words:
+        return {}, []
+    out = Path(data.get("out") or path.with_name(HEARD_OUT))
+    try:
+        verdicts = [json.loads(ln) for ln in out.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        confirmed = {v["id"] for v in verdicts if v["add"] is True}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        why = f"the speech checker's verdicts in {out} cannot be read ({type(e).__name__})"
+        return {}, [f"{why}: no line heard in the audio was added"]
+    return {i: srt.wrap(" ".join(words[i])) for i in sorted(confirmed & words.keys()) if words[i]}, []
+
+
+SENTENCE_END_RE = re.compile(r"(?<=[.!?…])\s+")
+
+
+def trim_said(lines: list[str], near: list[srt.Cue]) -> list[str]:
+    """The reader's lines without each sentence whose words are all said by
+    a timing cue in `near` (the one just before and the one just after):
+    a caption burnt into the picture for speech, not text to add."""
+    said = [set(_words(c.lines)) for c in near]
+    out = []
+    for ln in lines:
+        kept = [x for x in SENTENCE_END_RE.split(ln.strip()) if x.strip() and not any(set(_words([x])) <= w for w in said)]
+        if kept:
+            out.append(" ".join(kept))
+    return out
+
+
 def on_screen(
     timing: list[srt.Cue],
     tracks: list[tuple[str, Path]],
@@ -423,6 +587,8 @@ def on_screen(
     picture: dict | None = None,
     timing_language: str | None = None,
     came_with: dict[int, tuple[int, int]] | None = None,
+    human: list[srt.Cue] | None = None,
+    heard: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict], dict]:
     """Lines the other tracks show where the timing file shows nothing.
 
@@ -453,7 +619,16 @@ def on_screen(
     the tracks left unsure (one language alone, or too few languages), `story` the ids a story reading named,
     `named` those any reading named, `looked` those a frame listed,
     `checked` those whose frames were all read, and `readings` the story
-    readings that named no entry.
+    readings that named no entry, `text_of` the text of the longest story
+    reading that names each id, and `with_track` the human ids named by a
+    story reading that also names another entry.
+
+    `human` (read_human) is the human Turkish file's lines, in a polish
+    run: each one human_only leaves is an entry of its own, which only a
+    story reading adds (see the module docstring). It never joins a group
+    or counts as a language. `heard` (read_heard) holds the ones the speech
+    checker confirmed, with the words heard: those are added as speech,
+    whatever the picture showed.
 
     With SHARE_FROM or more other languages among the tracks that fit
     (the timing file's own language and `und` left out), a line needs
@@ -512,8 +687,10 @@ def on_screen(
     pic = picture or {}
     story = set(pic.get("story", ()))
     entries = []
-    # What is to be placed, in time order: (start, order, group or reading).
-    place: list[tuple[int, int, list[Found] | dict]] = []
+    # What is to be placed, in time order: (start, order, item). The item is
+    # a track group, a picture reading, or a human-only line as (HUMAN, its
+    # cue, its lines, heard).
+    place: list[tuple[int, int, list[Found] | dict | tuple[str, srt.Cue, list[str], bool]]] = []
     for g in _group(found[SONG_LINE]):
         if _id(g) in story:
             place.append((g[0][3].start, len(place), g))
@@ -557,10 +734,37 @@ def on_screen(
             entries.append(_picture_entry(r, "left_out", UNDER_TIMING))
             continue
         place.append((a, len(place), r))
+    # A line only the human file has: speech the checker heard there, or a
+    # story reading that names it and no track's entry, which carries the
+    # card itself, places it. Its state comes from what the frames did,
+    # never from the tracks.
+    track_lines = [f[3] for v in found.values() for f in v]
+    for c in human_only(timing, came_with or {}, human or [], track_lines):
+        eid = f"{HUMAN}:{c.n}"
+        if eid in (heard or {}):
+            place.append((c.start, len(place), (HUMAN, c, heard[eid], True)))
+        elif eid in story and eid not in pic.get("with_track", ()):
+            i = bisect.bisect_left(starts, c.start)
+            near = [timing[j] for j in (i - 1, i) if 0 <= j < len(timing)]
+            lines = trim_said([x.strip() for x in pic.get("text_of", {}).get(eid, "").split(" / ") if x.strip()], near)
+            if lines:
+                place.append((c.start, len(place), (HUMAN, c, lines, False)))
+            else:
+                entries.append(_human_entry(c, "left_out", SAID_NEXT_TO))
+        elif eid in story or eid in pic.get("checked", ()):
+            entries.append(_human_entry(c, "left_out", NOT_CONFIRMED))
+        elif eid in pic.get("looked", ()):
+            entries.append(_human_entry(c, "left_out", NOT_CHECKED))
+        else:
+            entries.append(_human_entry(c, "left_out", HUMAN_ONLY))
     place.sort(key=lambda x: (x[0], x[1]))
     last_end = 0
     for k, (_, _, item) in enumerate(place):
-        if isinstance(item, dict):
+        if isinstance(item, tuple):
+            _, c, lines, by_ear = item
+            lead_start, lead_end = c.start, c.end
+            make = partial(_human_entry, c, lines=lines, heard=by_ear)
+        elif isinstance(item, dict):
             lead_start, seen_end = picture_span(item)
             # It stays up after its last frame, but never past where the
             # next item to place starts, so it pushes none into no room.
@@ -686,14 +890,24 @@ def tracks_offset(tracks: list[dict], timing_language: str | None = None) -> dic
 
 
 def on_screen_counts(entries: list[dict]) -> dict:
-    """The entries added as cues, and the count per state and per reason."""
+    """The entries added as cues of on-screen text, and the count per
+    state and per reason. Lines added from the audio are speech: `heard`
+    counts them, and `added` leaves them out."""
     states: dict[str, int] = {}
     reasons: dict[str, int] = {}
     for e in entries:
         states[e["state"]] = states.get(e["state"], 0) + 1
         if e.get("reason"):
             reasons[e["reason"]] = reasons.get(e["reason"], 0) + 1
-    return {"added": states.get("cue", 0), "states": states, "reasons": reasons}
+    heard = sum(1 for e in entries if e.get("heard") and e["state"] == "cue")
+    out = {"added": states.get("cue", 0) - heard, "states": states, "reasons": reasons}
+    humans = [e for e in entries if e.get("evidence") == HUMAN]
+    if humans:
+        # In a polish run: the human Turkish lines no cue holds yet.
+        out["human_only"] = sum(1 for e in humans if e["state"] != "cue")
+    if heard:
+        out["heard"] = heard
+    return out
 
 
 def read_picture(work: Path, readings_path: Path) -> dict:
@@ -713,6 +927,8 @@ def read_picture(work: Path, readings_path: Path) -> dict:
             listing.setdefault(item["id"], []).append(f["file"])
     story: set[str] = set()
     named: set[str] = set()
+    text_of: dict[str, str] = {}
+    with_track: set[str] = set()
     new = []
     for r in readings.get("readings", []):
         ids = set(r.get("shows_entry") or [])
@@ -723,6 +939,12 @@ def read_picture(work: Path, readings_path: Path) -> dict:
             story |= ids
             if not ids:
                 new.append(r)
+            for i in ids:
+                if len(r.get("text") or "") > len(text_of.get(i, "")):
+                    text_of[i] = r.get("text") or ""
+            humans = {i for i in ids if i.startswith(f"{HUMAN}:")}
+            if humans and ids - humans:
+                with_track |= humans
     info = {
         "frames": len(frames.get("frames", [])),
         "frames_not_read": sorted(missing),
@@ -737,6 +959,8 @@ def read_picture(work: Path, readings_path: Path) -> dict:
         "story": story,
         "named": named,
         "readings": new,
+        "text_of": text_of,
+        "with_track": with_track,
         "info": info,
     }
 
@@ -926,6 +1150,8 @@ def build(
     screen_path: Path | None = None,
     retime_path: Path | None = None,
     keep_screen: bool = False,
+    human_path: Path | None = None,
+    heard_path: Path | None = None,
 ) -> dict:
     """Write the work folder. `retime_path` is the plan of `retime.py plan`
     for this timing file (retimed). `shift_ms` is for the sync rebuild: the same
@@ -937,15 +1163,23 @@ def build(
     own time when it has room there. `screen_path` is the readings file
     of `screen.py collect`: the entries are found again with what the
     picture showed (read_picture). `keep_screen` leaves W/screen/ as it
-    is, for `screen.py frames` to judge against this build's cues."""
+    is, for `screen.py frames` to judge against this build's cues.
+    `human_path` is the human Turkish file of a polish run (read_human),
+    and `heard_path` W/heard.json of `transcribe.py relisten` (read_heard)."""
     if hi not in HI_MODES:
         raise SystemExit(f"--hi is one of {', '.join(HI_MODES)}")
     if shift_ms is not None and screen_path is not None:
         raise SystemExit("--screen is for the build of step 2; a --shift-ms rebuild keeps what it found")
     if shift_ms is not None and retime_path is not None:
         raise SystemExit("--retime is a plan for one timing file; for shifted files, plan again and build without --shift-ms")
+    if shift_ms is not None and (human_path is not None or heard_path is not None):
+        raise SystemExit("--human and --heard are for the builds of step 2; a --shift-ms rebuild keeps what they found")
+    if heard_path is not None and human_path is None:
+        raise SystemExit("--heard places lines of the human Turkish file: give --human too")
     picture = read_picture(work, screen_path) if screen_path is not None else None
     remove = hi == "remove"
+    human = read_human(human_path, remove) if human_path is not None else None
+    heard, heard_warnings = read_heard(heard_path) if heard_path is not None else ({}, [])
     work.mkdir(parents=True, exist_ok=True)
     # Read before anything is deleted: the rebuild repeats this build's
     # on-screen entries.
@@ -973,6 +1207,11 @@ def build(
     stale = ("draft.tr.srt", "checks.json", "speakers.json") + (() if keep_bible_check else BIBLE_CHECK_FILES)
     for name in stale:
         (work / name).unlink(missing_ok=True)
+    if shift_ms is None and heard_path is None:
+        # What `relisten` heard was heard for the build before it: a later
+        # build reads it only through --heard, and a sync rebuild keeps it.
+        for name in (HEARD_FILE, HEARD_OUT):
+            (work / name).unlink(missing_ok=True)
     # Faults the parser put right in each file read: a cue with no blank line
     # before it, or text cut off from its cue by a stray blank line.
     repairs: dict[str, list[str]] = {"timing": []}
@@ -1033,8 +1272,8 @@ def build(
             # no longer holds.
             screen_summary.pop("tracks_offset", None)
             dropped_under = list(screen_summary.get("dropped_timing_cues", []))
-    elif tracks or forced or picture is not None:
-        entries, screen_summary = on_screen(kept, tracks or [], forced or [], picture, timing_language, came_with)
+    elif tracks or forced or picture is not None or human:
+        entries, screen_summary = on_screen(kept, tracks or [], forced or [], picture, timing_language, came_with, human, heard)
         if timing_language:
             # Which other languages the tracks hold, as `sources.py others`
             # counts them: `screen.py frames` reads this.
@@ -1104,7 +1343,7 @@ def build(
         screen_summary["cues"] = [
             {"n": n, "ts": srt.fmt_ms(e["start"]), "texts": {k: _one_line(v) for k, v in e["texts"].items()}}
             for n, e in screen.items()
-            if e["state"] == "cue"
+            if e["state"] == "cue" and not e.get("heard")
         ]
 
     src_pairs = None
@@ -1177,10 +1416,13 @@ def build(
         # to lose its parentheses.
         src_sounds = src_pairs is not None and bool(src_raw) and not src_lines and f2
         timing_said = bool(timing_lines) and not (src_sounds and not srt.strip_hi(timing_lines, True)[0])
-        # Text on screen is never a song, a sound or a bare sound, whatever
-        # the source file has at its time: it is delivered.
-        card = c.n in screen
-        sound_only = remove and (f1 or f2) and not timing_said and not src_lines and not card
+        # Text on screen, and speech heard where the timing file has no
+        # line, is never a song, a sound or a bare sound, whatever the source
+        # file has at its time: it is delivered.
+        placed = c.n in screen
+        by_ear = placed and bool(screen[c.n].get("heard"))
+        card = placed and not by_ear
+        sound_only = remove and (f1 or f2) and not timing_said and not src_lines and not placed
         shown[c.n] = timing_lines
         said = src_lines or timing_lines
         row = {
@@ -1211,6 +1453,14 @@ def build(
                 row["source"] = timing_lines
             if not en_lines:
                 row["en"] = None
+        elif by_ear:
+            # Words heard where the timing file has no line (read_heard);
+            # its Turkish comes from the human file.
+            row[HEARD] = True
+            if not src_lines:
+                row["source"] = timing_lines
+            if not en_lines:
+                row["en"] = None
         if f1 or f2 or f3:
             # The check reads this: a label or a description in parentheses
             # in the Turkish is a fail only where the source had tags.
@@ -1218,7 +1468,7 @@ def build(
         if sound_only:
             row["sound_only"] = True
             dropped += 1
-        elif not card and (
+        elif not placed and (
             srt.is_lyric(said)
             or (
                 srt.whole_italic(said)
@@ -1239,7 +1489,7 @@ def build(
             row["song"] = True
             songs += 1
         elif (
-            not card
+            not placed
             and srt.is_bare_sound(said)
             and (not en_lines or srt.is_bare_sound(en_lines))
             and not (srt.is_answer_sound(said) and asked)
@@ -1250,7 +1500,7 @@ def build(
             # stays. "Uh-huh" right after a question is an answer and stays.
             row["left_out"] = "sound"
             sounds += 1
-        elif not card and (turn := srt.sound_turn(said, timing_lines, en_lines, asked, prev_said)):
+        elif not placed and (turn := srt.sound_turn(said, timing_lines, en_lines, asked, prev_said)):
             # One speaker's turn is only a sound ("- Hartley! / - Ah."): the
             # translation leaves it out unless the line before or after
             # needs it. `srt.sound_turn` says when a sound is never marked.
@@ -1281,6 +1531,12 @@ def build(
     (work / "speakers.json").write_text(json.dumps(speakers, ensure_ascii=False, indent=1), encoding="utf-8")
     # Empty when no track was given, so no earlier run's entries survive.
     (work / ON_SCREEN_FILE).write_text(json.dumps(entries, ensure_ascii=False, indent=1), encoding="utf-8")
+    _write_human_lines(work, human, shift_ms)
+    warnings = [
+        f"the {name} file is malformed; repairs made while reading it: {len(found)} (first: {found[0]})"
+        for name, found in repairs.items()
+        if found
+    ]
     for name, p in (("timing", timing_path), ("source", source_path), ("en", en_path)):
         if p:
             dest = work / "sources" / f"{name}{p.suffix}"
@@ -1307,14 +1563,28 @@ def build(
         "sound_turn_cues": sound_turns,
         "on_screen": screen_summary,
         "repairs": {name: len(found) for name, found in repairs.items()},
-        "warnings": [
-            f"the {name} file is malformed; repairs made while reading it: {len(found)} (first: {found[0]})"
-            for name, found in repairs.items()
-            if found
-        ],
+        "warnings": warnings + heard_warnings,
     }
     (work / "build.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return summary
+
+
+def _write_human_lines(work: Path, human: list[srt.Cue] | None, shift_ms: int | None) -> None:
+    """W/human_lines.json for this build: written from `human`, moved from
+    the times as read (`found`) in a sync rebuild, deleted otherwise, so
+    `screen.py` never lists an earlier run's lines."""
+    path = work / HUMAN_LINES_FILE
+    if human is not None:
+        data = human_lines(human)
+    elif shift_ms is not None and path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for x in data:
+            a, b = x["found"]
+            x["start"], x["end"] = max(a + shift_ms, 0), max(b + shift_ms, 0)
+    else:
+        path.unlink(missing_ok=True)
+        return
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _fit_picture_entries(merged: list[tuple[srt.Cue | None, dict | None]], refit: bool, spoken: set[int]) -> None:
@@ -1441,9 +1711,9 @@ LYRIC_LEFT_OUT = "lyric_left_out"
 def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
     """Mark the cues in the `sung` ranges as songs, `song_by: "bible"`, after
     taking back the marks an earlier run made, so running it again
-    recomputes them. On-screen text, a cue the build already left out (only
-    sounds, a bare sound) and a song the build found stay as they are.
-    Returns how many cues it marked."""
+    recomputes them. On-screen text, a line heard from the audio, a cue the
+    build already left out (only sounds, a bare sound) and a song the build
+    found stay as they are. Returns how many cues it marked."""
     for r in rows:
         if r.get("song_by") == SONG_BY_BIBLE:
             r.pop("song", None)
@@ -1452,7 +1722,7 @@ def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
                 r.pop("left_out")
     marked = 0
     for r in rows:
-        if r.get("song") or r.get("on_screen") or r.get("sound_only") or r.get("left_out"):
+        if r.get("song") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only") or r.get("left_out"):
             continue
         if any(a <= r["n"] <= b for a, b in sung):
             r["song"] = True
@@ -1533,7 +1803,7 @@ def songs(work: Path, mode: str) -> dict:
     mixed = 0
     for i, r in enumerate(rows):
         r.pop(LYRIC_LEFT_OUT, None)
-        if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get("sound_only"):
+        if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only"):
             continue
         if not any(srt.lyric_lines(r["timing_lines"])):
             continue
@@ -1599,6 +1869,8 @@ def chunks(work: Path, target: int) -> list[dict]:
                         f.write(f"also: {lang}: " + _one_line(lines) + "\n")
                 if r.get("sound_turn"):
                     f.write(f"{SOUND_TURN_MARK}: {r['sound_turn']}\n")
+                if r.get(HEARD):
+                    f.write(f"{HEARD}: {HEARD_NOTE}\n")
                 f.write("\n")
         _swap(tmp, path)
         cue_numbers = [r["n"] for r in rows[first - 1 : last] if not left_out(r)]
@@ -1676,6 +1948,16 @@ def main(argv: list[str] | None = None) -> None:
         type=result.path,
         help="W/screen/readings.json from `screen.py collect`: build again with what the picture showed",
     )
+    b.add_argument(
+        "--human",
+        type=result.path,
+        help="a polish run's human Turkish file, fitted to the timing file: its lines no cue holds become entries",
+    )
+    b.add_argument(
+        "--heard",
+        type=result.path,
+        help="W/heard.json from `transcribe.py relisten`: add the human-only lines the speech checker confirmed",
+    )
     g = sub.add_parser("songs")
     g.add_argument("--work", type=result.path, required=True)
     g.add_argument("--mode", choices=SONG_MODES, default="story")
@@ -1699,6 +1981,8 @@ def main(argv: list[str] | None = None) -> None:
             a.screen,
             a.retime,
             a.keep_screen,
+            a.human,
+            a.heard,
         )
         result.emit(summary, a.result)
     elif a.cmd == "songs":

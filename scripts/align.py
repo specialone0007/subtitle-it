@@ -220,17 +220,8 @@ def read_lines(em, labels: dict[str, int], cues: list[srt.Cue]) -> dict[int, tup
 
 def dialogue_audio(video: Path, dest: Path) -> str:
     """Write the film's dialogue as 16 kHz mono to `dest` and say what it
-    was taken from. A surround mix keeps speech in its centre channel,
-    apart from most of the music and noise; anything else is mixed down."""
-    probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", str(video)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    found = probe.stdout.strip().split(",")[0]
-    centre = found.isdigit() and int(found) >= 6
-    how = ["-af", "pan=mono|c0=FC"] if centre else ["-ac", "1"]
+    was taken from (transcribe.dialogue_input)."""
+    how, said = transcribe.dialogue_input(video)
     subprocess.run(
         [
             "ffmpeg",
@@ -251,7 +242,7 @@ def dialogue_audio(video: Path, dest: Path) -> str:
         ],
         check=True,
     )
-    return "centre channel" if centre else "mono mix"
+    return said
 
 
 def pieces(samples: int) -> list[tuple[int, int, int, int]]:

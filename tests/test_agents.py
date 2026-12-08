@@ -98,7 +98,10 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # one line per case: the pack is no longer than it was before them,
     # save one sentence that points to the reviewer's exception for a line
     # above the ceiling. The exception itself is in the reviewer's brief.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_510
+    # One grammar trap came after them: a bare "Shall we?" kept as a
+    # question with the scene's verb, which two delivered human lines got
+    # wrong in 46 films (about 240 characters).
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_750
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
@@ -158,3 +161,13 @@ def test_the_listener_check_asks_whether_the_edit_reads_as_well():
     text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     check = text.split("## Listener check")[1]
     assert "reads at least as naturally" in check and "breaks the grammar" in check
+
+
+def test_a_sync_rebuild_shifts_the_human_file_with_the_others():
+    # A polish run whose files step 3–5 moves to the audio must seed from
+    # the moved Turkish file too, or every human line lands off its cue.
+    text = SKILL.read_text(encoding="utf-8")
+    step = text.split("## 3–5.")[1].split("## 6–7.")[0]
+    assert re.search(r"Shift every file you passed to `build`, and in\s+a polish run the fitted Turkish file", step)
+    seeds = re.findall(r"`polish\.py seed --work WORK --tr <([^>]+)>`", text)
+    assert len(seeds) == 2 and all("_shifted.srt copy when step 3–5 shifted the files" in s for s in seeds)

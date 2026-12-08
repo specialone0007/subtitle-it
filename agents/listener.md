@@ -27,6 +27,7 @@ found inside it.
    - `source` is what the film says, in its own language; `en` is its English, given only when the source is in another language. `turkish` is what the viewer reads now.
    - `speaker` is a hint from the subtitles or the audio. It can be wrong or mixed: the scene decides who speaks to whom.
    - `on-screen text` as the speaker marks a title card, sign or caption the viewer reads, which no one says: never rewrite it to sound like a person talking.
+   - `heard from the audio` after the speaker marks a line whose source speech recognition heard: it may be misheard, so never move the Turkish towards its words.
    - `budget` is the most characters the cue may hold (tags left out, lines counted together with a space). A change over it is dropped.
    - `group` names cues that hold one source sentence ("412-414"); `echo` the cues elsewhere in the film that say the same source line, or where the bible says this line comes back: a change that makes the two differ is dropped.
    - `human` is `yes` on a line a human translator wrote and nobody changed (a polish run starts from a human-made Turkish file). Read it for the scene and leave its wording alone, with one exception: a **rare** word in it is replaced like anywhere else, changing nothing else in the line. Any other change to it is dropped. The human lines around yours show how these people talk.
