@@ -38,7 +38,7 @@ test for every line: say it out loud as this character, in this scene, to
 these people. If a Turkish viewer would notice that someone translated it,
 rewrite it, keeping everything said. Three principles:
 
-1. **Say what the scene means, from where the speaker stands**: who is where, who moves towards whom, what is happening. "Shoot! I forgot the keys." → "Hay aksi! Anahtarları unuttum.", not "Ateş et!".
+1. **Say what the scene means, from where the speaker stands**: who is where, who moves towards whom, what is happening. "Shoot! I forgot the keys." → "Hay aksi! Anahtarları unuttum.", not "Ateş et!". Only as far as the lines show it: where they leave it open, so does the Turkish ("Go!" → "Hadi!", true at the wheel and on foot, not "Bas!").
 2. **Keep what the speaker does with the line**: the stance, the attitude, who it is aimed at. "Nice of you to show up." (to someone late) → "Nihayet gelebildin.", not "Gelmen çok hoş."
 3. **Say a known thing the known way**: fixed word pairs, sayings, everyday names, how people answer a call. "Better late than never." → "Geç olsun, güç olmasın."
 
@@ -80,8 +80,7 @@ English habits that give a translation away, one per line:
 
 ## Grammar traps
 
-- Commands stay commands: "Come." → "Gel.", "Stop!" → "Dur!", "Let's go." → "Hadi gidelim." Never the -mak/-mek form ("Gelmek.").
-- A bare "Shall we?" stays a question with the verb the scene gives ("Oturalım mı?", "Gidelim mi?", "Dans edelim mi?"), never one it does not call for. A bare "Do you?" or "Can you?" asks back: "Öyle mi?" or the verb of the line before.
+- Commands stay commands and questions stay questions, with the verb the scene gives: "Stop!" → "Dur!", "Shall we?" at a set table → "Oturalım mı?", "I can swim." "Can you?" → "Yüzebilir misin?". Never the -mak/-mek form ("Gelmek.").
 - Fillers by meaning, never by dictionary:
   - "Well..." → "Şey..." or "Peki..." (never "Kuyu")
   - "So..." → "Yani..." or "Eee..." (not "Bu yüzden" unless it really means "therefore")
