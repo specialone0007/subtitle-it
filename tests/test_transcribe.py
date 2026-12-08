@@ -366,28 +366,34 @@ def test_sync_spans_spread_over_the_film_or_cover_a_short_one():
 
 def _fake_whisper(monkeypatch, said, fail_on_cuda=False):
     """A fake faster_whisper whose model says `said[i]` (start s, text) for
-    the i-th audio it is given; the audio is the stretch index."""
+    the i-th audio it is given; the audio is the stretch index. It keeps
+    each device tried, each cut's `how` and each transcribe call's options."""
     import sys
     import types
 
-    devices = []
+    seen = types.SimpleNamespace(devices=[], hows=[], options=[])
 
     class FakeModel:
         def __init__(self, name, device, compute_type):
-            devices.append(device)
+            seen.devices.append(device)
             self.device = device
 
         def transcribe(self, audio, **kw):
             if fail_on_cuda and self.device == "cuda":
                 raise RuntimeError("Library cublas64_12.dll is not found")
+            seen.options.append(kw)
             ws = [types.SimpleNamespace(start=t, end=t + 0.2, word=w) for t, w in said[audio]]
             return iter([types.SimpleNamespace(words=ws)]), None
 
+    def fake_cut(video, a, b, dest, how=None):
+        seen.hows.append(how)
+        return dest
+
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
     cut = iter(range(len(said)))
-    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest, how=None: dest)
+    monkeypatch.setattr(transcribe, "_cut", fake_cut)
     monkeypatch.setattr(transcribe.speakers, "read_wav", lambda wav: next(cut))
-    return devices
+    return seen
 
 
 def test_window_words_puts_words_in_film_time_and_drops_those_near_a_cut(tmp_path: Path, monkeypatch):
@@ -396,11 +402,27 @@ def test_window_words_puts_words_in_film_time_and_drops_those_near_a_cut(tmp_pat
         [(1.0, " early"), (10.0, " one"), (179.0, " late")],
         [(0.5, " early"), (20.25, " two"), (178.5, " edge")],
     ]
-    _fake_whisper(monkeypatch, said)
+    seen = _fake_whisper(monkeypatch, said)
     monkeypatch.setattr(transcribe.speakers, "_device", lambda: "cpu")
     words, device = transcribe.window_words(tmp_path / "v.mkv", spans, "small", "en")
     assert device == "cpu"
     assert [(w.start, w.text) for w in words] == [(110.0, " one"), (520.25, " two")]
+    # Line timing mixes every stream down and keeps Whisper's speech filter.
+    assert seen.hows == [None, None] and [kw["vad_filter"] for kw in seen.options] == [True, True]
+
+
+def test_span_words_takes_the_given_audio_and_can_turn_the_speech_filter_off(tmp_path: Path, monkeypatch):
+    # Relisten's call: the dialogue channel, and no speech filter, which
+    # can drop a quiet line from a short cut.
+    seen = _fake_whisper(monkeypatch, [[(1.0, " Did")], [(2.5, " sail")]])
+    monkeypatch.setattr(transcribe.speakers, "_device", lambda: "cpu")
+    centre = ["-af", "pan=mono|c0=FC"]
+    spans = [(12_000, 17_500), (22_000, 27_000)]
+    per, device = transcribe.span_words(tmp_path / "v.mkv", spans, "small", "en", how=centre, vad=False)
+    assert device == "cpu"
+    assert [[(w.start, w.text) for w in ws] for ws in per] == [[(13.0, " Did")], [(24.5, " sail")]]
+    assert seen.hows == [centre, centre]
+    assert [(kw["vad_filter"], kw["language"]) for kw in seen.options] == [(False, "en"), (False, "en")]
 
 
 def test_window_words_keeps_every_word_of_a_single_stretch(tmp_path: Path, monkeypatch):
@@ -411,10 +433,10 @@ def test_window_words_keeps_every_word_of_a_single_stretch(tmp_path: Path, monke
 
 
 def test_window_words_falls_back_to_the_cpu_on_a_gpu_library_error(tmp_path: Path, monkeypatch):
-    devices = _fake_whisper(monkeypatch, [[(10.0, " hi")]], fail_on_cuda=True)
+    seen = _fake_whisper(monkeypatch, [[(10.0, " hi")]], fail_on_cuda=True)
     monkeypatch.setattr(transcribe.speakers, "_device", lambda: "cuda")
     words, device = transcribe.window_words(tmp_path / "v.mkv", [(0, 60_000)], "small", None)
-    assert devices == ["cuda", "cpu"] and device == "cpu" and [w.text for w in words] == [" hi"]
+    assert seen.devices == ["cuda", "cpu"] and device == "cpu" and [w.text for w in words] == [" hi"]
 
 
 def test_sync_transcribes_spread_stretches_and_reports_the_offset(tmp_path: Path, monkeypatch):

@@ -24,8 +24,8 @@ polish run.
   neither the fixer nor the reviewer adds a human line as a new cue or
   joins it onto a neighbour.
 - `transcribe.py relisten` hears the lines still left out again from the
-  dialogue channel and writes `heard.json`; line timing now also takes
-  the centre channel of a surround mix. A new speech checker agent judges
+  dialogue channel, the centre channel of a surround mix as line timing
+  takes it, and writes `heard.json`. A new speech checker agent judges
   whether the words no timing line covers say the Turkish line, and
   `build --heard` adds each confirmed line as a cue whose source is the
   heard words. The fixer keeps its human Turkish, and `deliver` lists
@@ -37,10 +37,10 @@ polish run.
   The stem match learns the sound changes of -iyor and a softened t, so
   the echo check passes those forms.
 - A cue whose source asks and whose Turkish has no question mark gets a
-  `question lost` note for the reviewer, unless it is a tag, a
-  suggestion, a name called out, an exclamation or a song, or the
-  Turkish still asks with a particle. The fixer never gets it, and a fix
-  round's gate never stops on it.
+  `question lost` note for the reviewer. A tag, a suggestion, a name
+  called out, an exclamation or a song gets none, but a Turkish line that
+  still asks with a particle such as "mı" always gets it. The fixer never
+  gets the note, and a fix round's gate never stops on it.
 
 ## 0.17.1 (2026-12-02)
 

@@ -267,7 +267,7 @@ NARROWING_VERBS = {"de": "di", "ye": "yi"}
 def _verb_stems(word: str) -> list[str]:
     """The other stems a verb's tenses use, for an infinitive: the last "a"
     or "e" dropped before -iyor ("beklemek", "bekliyor") where three
-    letters or more are left, so "aramak" does not match "araba"; "de" and
+    letters or more are left, so "aramak" does not match "arkada"; "de" and
     "ye" as "di" and "yi"; and a last "t" softened to "d"."""
     w = lower(word)
     if len(w) < 5 or not w.endswith(("mek", "mak")):
