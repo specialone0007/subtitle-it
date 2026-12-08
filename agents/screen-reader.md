@@ -9,7 +9,8 @@ omitClaudeMd: true
 # Brief: screen reader
 
 Frames have been saved from a film's video: from its opening, from its
-last minutes, and around a few lines that only one subtitle track shows.
+last minutes, and around a few lines that only one subtitle track, or
+only a Turkish subtitle file, shows.
 You read what text each frame shows and say whether the film wants the
 viewer to read it. You do not translate anything. Code does the
 bookkeeping afterwards; you are the eyes, and the judge of what is story
@@ -29,7 +30,9 @@ them one at a time, in order. Each holds:
   to open with Read), `at` (its time in the film), `why` (picked from the
   film's `head`, its `tail`, or for one `entry`), and `entries`: the
   on-screen texts that subtitle tracks show within 3 seconds of this frame,
-  each with an `id` and its `texts` per language (`fr`, `es`, ...).
+  each with an `id` and its `texts` per language (`fr`, `es`, ...). An
+  entry with only `tr` is a line of a Turkish subtitle file: a Turkish
+  translation of what may be on screen, or of what is said there.
 
 For each batch: Read the batch file, then Read each frame's image in turn,
 then write the batch's `out` file in one go before the next batch. Never
@@ -65,7 +68,9 @@ and nothing else in the file. Each line begins with the frame's file name:
   the camera dwells on it, it is framed to be read, the scene depends on
   it. A sign glimpsed in passing, set dressing and credits are false.
 - `shows_entry`: the `id` of the listed entry whose text this frame shows,
-  in any of its languages, or `null`. Name an entry only when the frame
+  in any of its languages, or `null`. A `tr` entry is shown when the frame
+  shows that text in any language: a card in English that says what its
+  Turkish line says. Name an entry only when the frame
   shows that same text; being close in time is not enough. A dedication
   a second after a title card is its own text. Only an `id` listed for
   this frame can be named. When the text shows more than one listed

@@ -208,7 +208,9 @@ on the line below.
 
 Line timing transcribes the whole film on your computer, so it takes as
 long as speech-to-text does. Its first run downloads one or two more
-speech models, about 1.2 GB each.
+speech models, about 1.2 GB each. When you polish a human Turkish file,
+it also listens again where that file has a line the timing file lacks,
+and adds each line a check confirms is said there.
 
 ## Files and privacy
 
@@ -231,7 +233,8 @@ to report a security problem.
 | Download requests, with no key or token | Hugging Face, PyPI, download.pytorch.org, dl.fbaipublicfiles.com | The first time a script or a model is needed. uv may also download a Python build |
 
 The frames come from the film's opening, its last minutes and around
-each unsure on-screen text. The last row has one exception, a Hugging
+each unsure on-screen text, and in a polish run around the human
+subtitle's lines that the timing file lacks. The last row has one exception, a Hugging
 Face login already set up on your machine, which
 [SECURITY.md](SECURITY.md#the-speech-model-and-your-hugging-face-login)
 explains.

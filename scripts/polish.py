@@ -91,6 +91,13 @@ NOT_FOR_FIXER = REVIEWER_ONLY | {"sound-only cue", "carried cue", "address form"
 # least this share of the empty cue's time.
 CARRY_SHARE = 0.3
 MISSING_FLAG = "cue count: missing: this cue has no Turkish yet; write it, translated from en: or src:"
+# A cue `build --human` added for a line only the human file has, because a
+# story reading of the picture names it: src is what the frame shows. Short
+# enough to reach a review part file whole after "fixer: ".
+PICTURE_FLAG = "placement: text read from the picture; keep only the Turkish of src"
+# A cue `build --heard` added: the timing file has no line there, and src is
+# what Whisper heard, which the speech checker found the human line says.
+HEARD_FLAG = "heard: src was heard from the audio and may be misheard; keep the human Turkish"
 NO_TURKISH = "<none: write this cue>"
 WORD_RE = re.compile(r"[^\W\d_]+")
 # Professional Turkish files often tone down crude and sexual lines, which
@@ -388,6 +395,9 @@ def flags(work: Path) -> dict:
             for n in dict.fromkeys(holder_of.get(m, m) for m in item["near"]):
                 if n in rows:
                     reasons.setdefault(n, []).append(f"placement: a Turkish line nearby landed on no cue: {item['text']}")
+    for e in assemble.on_screen_entries(work):
+        if e.get("evidence") == prepare.HUMAN and e.get("state") == "cue" and e.get("n") in rows:
+            reasons.setdefault(holder_of.get(e["n"], e["n"]), []).append(HEARD_FLAG if e.get("heard") else PICTURE_FLAG)
     by_check: dict[str, int] = {}
     for labels in reasons.values():
         for label in {lab.split(":")[0] for lab in labels}:

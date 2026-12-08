@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+import prepare
 import srt
 import transcribe
 from transcribe import Word
@@ -384,7 +385,7 @@ def _fake_whisper(monkeypatch, said, fail_on_cuda=False):
 
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
     cut = iter(range(len(said)))
-    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest: dest)
+    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest, how=None: dest)
     monkeypatch.setattr(transcribe.speakers, "read_wav", lambda wav: next(cut))
     return devices
 
@@ -436,3 +437,133 @@ def test_sync_transcribes_spread_stretches_and_reports_the_offset(tmp_path: Path
     assert r["matches"] == 80 and r["words"] == 80 * 5
     assert r["offset_ms"] == 800 - transcribe.WHISPER_LEAD_MS and r["shift_ms"] == -r["offset_ms"]
     assert r["verdict"] == f"subtitles are {r['offset_ms']} ms late"
+
+
+# --- listening again at a polish run's human-only lines ---------------------
+
+
+def test_the_dialogue_comes_from_the_centre_channel_of_a_surround_mix(tmp_path: Path, monkeypatch):
+    calls = []
+    channels = "6"
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return type("Done", (), {"stdout": f"{channels}\n"})()
+
+    monkeypatch.setattr(transcribe.subprocess, "run", fake_run)
+    assert transcribe.dialogue_input(tmp_path / "v.mkv") == (["-af", "pan=mono|c0=FC"], "centre channel")
+    channels = "2"
+    assert transcribe.dialogue_input(tmp_path / "v.mkv") == (["-ac", "1"], "mono mix")
+    # A cut takes the first audio stream as the probe chose, or mixes all.
+    transcribe._cut(tmp_path / "v.mkv", 1_000, 3_500, tmp_path / "c.wav", ["-af", "pan=mono|c0=FC"])
+    assert calls[-1][calls[-1].index("-map") + 1] == "0:a:0" and "pan=mono|c0=FC" in calls[-1] and "-ac" not in calls[-1]
+    transcribe._cut(tmp_path / "v.mkv", 1_000, 3_500, tmp_path / "c.wav")
+    assert "-map" not in calls[-1] and calls[-1][calls[-1].index("-ac") + 1] == "1"
+
+
+def test_is_speech_leaves_out_what_whisper_writes_for_a_sound():
+    assert all(transcribe.is_speech(w) for w in (" boat", "don't", " 1985", "sail?"))
+    assert not any(transcribe.is_speech(w) for w in (" [Music]", "(laughs)", "(laughs).", " ♪", "#", "..."))
+
+
+def test_line_words_takes_the_line_s_time_and_marks_the_words_no_cue_covers():
+    words = [
+        Word(9.5, 9.6, " early"),  # its middle is 450 ms before the line
+        Word(9.75, 9.85, " edge"),
+        Word(10.2, 10.4, " Did"),
+        Word(10.5, 10.7, " [Music]"),
+        Word(11.0, 11.2, " cue"),  # said within a spoken cue's time
+        Word(12.25, 12.35, " late"),
+    ]
+    assert transcribe.line_words(words, 10_000, 12_000, [(10_900, 11_400)]) == [
+        {"at": 9_800, "word": "edge", "outside_every_cue": True},
+        {"at": 10_300, "word": "Did", "outside_every_cue": True},
+        {"at": 11_100, "word": "cue", "outside_every_cue": False},
+        {"at": 12_300, "word": "late", "outside_every_cue": True},
+    ]
+
+
+def _relisten_work(tmp: Path) -> Path:
+    w = tmp / "work"
+    w.mkdir()
+    rows = [
+        {"n": 1, "ts": "", "start": 10_000, "end": 12_000, "timing_lines": ["Where is the boat?"]},
+        {"n": 2, "ts": "", "start": 20_000, "end": 22_000, "timing_lines": ["It left at dawn."]},
+        {"n": 3, "ts": "", "start": 30_000, "end": 31_000, "timing_lines": ["HARBOUR"], "on_screen": {"fr": ["PORT"]}},
+    ]
+    (w / "cues.json").write_text(json.dumps(rows), encoding="utf-8")
+
+    def entry(n: int, a: int, b: int, state: str = "left_out") -> dict:
+        return {"id": f"human:{n}", "start": a, "end": b, "texts": {"tr": [f"Satır {n}"]}, "evidence": "human", "state": state}
+
+    entries = [entry(3, 1_000, 2_000, "cue"), entry(7, 14_000, 15_500), entry(9, 24_000, 25_000), entry(11, 40_000, 41_000)]
+    (w / prepare.ON_SCREEN_FILE).write_text(json.dumps(entries), encoding="utf-8")
+    lines = [{"id": e["id"], "start": e["start"], "end": e["end"], "texts": e["texts"]} for e in entries]
+    lines.append({"id": "human:8", "start": 18_000, "end": 19_000, "texts": {"tr": ["Bilmiyorum."]}})
+    (w / prepare.HUMAN_LINES_FILE).write_text(json.dumps(lines), encoding="utf-8")
+    return w
+
+
+def test_relisten_hears_each_human_only_line_again_and_lists_the_candidates(tmp_path: Path, monkeypatch):
+    w = _relisten_work(tmp_path)
+    (w / prepare.HEARD_OUT).write_text('{"id": "human:7", "add": true}\n', encoding="utf-8")
+    said = {
+        # Three words no cue covers: a candidate.
+        (12_000, 17_500): [
+            Word(11.8, 11.9, " Uh"),
+            Word(14.1, 14.3, " Did"),
+            Word(14.4, 14.6, " they"),
+            Word(14.7, 15.0, " sail?"),
+            Word(15.1, 15.2, " [Music]"),
+        ],  # fmt: skip
+        # Two: not one.
+        (22_000, 27_000): [Word(21.9, 22.1, " It"), Word(23.8, 23.9, " left"), Word(24.2, 24.4, " dawn")],
+    }
+    seen = {}
+
+    def fake_span_words(video, spans, model_name, language, how=None, vad=True):
+        seen.update(spans=spans, how=how, vad=vad, language=language)
+        return [said[s] for s in spans], "cuda"
+
+    monkeypatch.setattr(transcribe, "RELISTEN_MAX_LINES", 2)
+    monkeypatch.setattr(transcribe, "dialogue_input", lambda video: (["-af", "pan=mono|c0=FC"], "centre channel"))
+    monkeypatch.setattr(transcribe, "span_words", fake_span_words)
+    r = transcribe.relisten(tmp_path / "v.mkv", w, "en", "small")
+    assert (r["entries"], r["candidates"], r["skipped"], r["audio"], r["device"]) == (2, 1, 1, "centre channel", "cuda")
+    # Earliest first, each line with 2 s on either side, no speech filter.
+    assert seen == {
+        "spans": [(12_000, 17_500), (22_000, 27_000)],
+        "how": ["-af", "pan=mono|c0=FC"],
+        "vad": False,
+        "language": "en",
+    }
+    # The checker's verdicts of an earlier run are gone.
+    assert not (w / prepare.HEARD_OUT).exists()
+    data = json.loads((w / prepare.HEARD_FILE).read_text(encoding="utf-8"))
+    assert data["out"] == str(w / prepare.HEARD_OUT) and data["model"] == "small"
+    [c] = data["candidates"]
+    assert (c["id"], c["line_time"], c["human_turkish"], c["uncovered"]) == (
+        "human:7",
+        "00:00:14,000 --> 00:00:15,500",
+        "Satır 7",
+        3,
+    )
+    assert [x["word"] for x in c["heard_words_in_line_time"]] == ["Did", "they", "sail?"]
+    assert c["heard_words_in_line_time"][0] == {"at": "00:00:14,200", "word": "Did", "outside_every_cue": True}
+    assert c["heard_in_window"] == "Uh Did they sail?"
+    # The lines around it, on-screen text left out, the line itself too.
+    assert c["timing_file_lines_nearby"] == [
+        {"at": "00:00:10,000", "text": "Where is the boat?"},
+        {"at": "00:00:20,000", "text": "It left at dawn."},
+    ]
+    assert c["human_turkish_lines_nearby"] == [{"at": "00:00:18,000", "text": "Bilmiyorum."}]
+
+
+def test_relisten_with_no_human_only_line_transcribes_nothing(tmp_path: Path, monkeypatch):
+    w = _relisten_work(tmp_path)
+    (w / prepare.ON_SCREEN_FILE).write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(transcribe, "span_words", lambda *a, **k: pytest.fail("nothing to hear"))
+    monkeypatch.setattr(transcribe, "dialogue_input", lambda video: pytest.fail("nothing to hear"))
+    r = transcribe.relisten(tmp_path / "v.mkv", w, "en", "small")
+    assert (r["entries"], r["candidates"], r["skipped"], r["audio"]) == (0, 0, 0, None)
+    assert json.loads((w / prepare.HEARD_FILE).read_text(encoding="utf-8"))["candidates"] == []

@@ -501,8 +501,9 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
     left out as a bare sound or a song. The build marks them; with `remove`
     the text is cleaned again here, so a cue that an older build kept (a
     description running over two lines) is caught too. Turkish text for
-    these cues is never delivered. A cue that is on-screen text is never
-    taken for a sound by the cleaning."""
+    these cues is never delivered. A cue that is on-screen text, or speech
+    heard where the timing file has no line, is never taken for a sound by
+    the cleaning."""
     marked = {n for n, r in rows.items() if r.get("sound_only") or r.get("left_out")}
     info = _build_info(work)
     if info.get("hearing_impaired_tags", "keep") != "remove":
@@ -511,7 +512,7 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
     hi_timing = flags.get("timing", True)
     hi_source = flags.get("source", hi_timing)
     for n, r in rows.items():
-        if n in marked or r.get("on_screen"):
+        if n in marked or r.get("on_screen") or r.get(prepare.HEARD):
             continue
         timing_left, _, found_timing = srt.strip_hi(r.get("timing_lines") or [], hi_timing)
         source_left, _, found_source = srt.strip_hi(r.get("source") or [], hi_source)
@@ -592,12 +593,14 @@ def _says_name(text: str, name: str) -> bool:
 
 def sentence_groups(kept: list[srt.Cue], rows: dict[int, dict]) -> list[list[int]]:
     """Runs of two or more cues that one source sentence spans, in timing
-    order. Songs are left out: their lines rarely end in punctuation."""
+    order. Songs are left out: their lines rarely end in punctuation. So
+    are lines heard from the audio: words with no punctuation, between two
+    sentences of the timing file."""
     groups: list[list[int]] = []
     run: list[int] = []
     for c in kept:
         row = rows.get(c.n, {})
-        if row.get("song") or "♪" in " ".join(c.lines):
+        if row.get("song") or row.get(prepare.HEARD) or "♪" in " ".join(c.lines):
             run = []
             continue
         run.append(c.n)
@@ -864,8 +867,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         )
     texts = {n: t for n, t in texts.items() if n not in holder_of}
     # A holder keeps the dash count and the italics of the human file's
-    # line for the whole run, whatever its joined source shows.
-    human_form = {n: t for n, t in (polish_seed(work) or {}).items() if rows.get(n, {}).get("carries")}
+    # line for the whole run, whatever its joined source shows; so does a
+    # line heard from the audio, whose source has the recogniser's marks.
+    human_form = {
+        n: t for n, t in (polish_seed(work) or {}).items() if rows.get(n, {}).get("carries") or rows.get(n, {}).get(prepare.HEARD)
+    }
     # Text for a cue that holds only sounds, or that was left out, is
     # rejected: never delivered.
     left_why = left_out_why(rows)
@@ -1295,11 +1301,15 @@ def _who(row: dict, speakers: dict) -> str:
     """The speaker column of the review and listen part files: `on-screen
     text` for a cue that is text on screen (no one says it), else the
     speaker hint. A cue that carries others (`load_film`) shows each of
-    their speakers once, in the order they speak."""
+    their speakers once, in the order they speak. A line heard from the
+    audio says so after its speaker."""
     if row.get("on_screen"):
         return ON_SCREEN_MARK
     hints = [prepare.speaker_hint(speakers.get(str(n), {})) for n in (row["n"], *row.get("carries", []))]
-    return " + ".join(dict.fromkeys(h for h in hints if h))
+    who = " + ".join(dict.fromkeys(h for h in hints if h))
+    if row.get(prepare.HEARD):
+        return f"{who}, {prepare.HEARD_MARK}" if who else prepare.HEARD_MARK
+    return who
 
 
 def _holds_note(row: dict) -> str:
@@ -2423,11 +2433,15 @@ def on_screen_report(work: Path) -> dict | None:
     all. `no_room_after_shift`: every entry read from the picture that the
     timing shift left with no room at its own time, wherever it falls, with its video time
     and text (never counted in the two above). `unplaced_human_lines`, in a polish run: the human Turkish lines
-    that landed on no cue and lie under no entry delivered. `limits`: what
+    that landed on no cue and lie under no entry delivered; an entry for one
+    (`build --human`) that was not added counts in none of the above. `limits`: what
     no run finds. `picture`, when the picture was read (`screen.py frames`):
     every entry it looked at (time, text, state, reason and what the picture
-    showed), the frames saved and not read, and its notes. None for a work
-    folder with no on_screen.json, outside a polish run."""
+    showed), the frames saved and not read, and its notes. `heard`: every
+    line added from the audio (`build --heard`), which is speech and in
+    none of the above, with its delivered numbers, time, the words heard
+    and the Turkish. None for a work folder with no on_screen.json, outside
+    a polish run."""
     entries_file = work / prepare.ON_SCREEN_FILE
     polish = polish_seed(work) is not None
     if not entries_file.exists() and not polish:
@@ -2441,19 +2455,28 @@ def on_screen_report(work: Path) -> dict | None:
     back: dict[int, list[int]] = {}
     for d, info in (read_map(work) or {"cues": {}})["cues"].items():
         back.setdefault(info["cue"], []).append(int(d))
-    delivered, at_ends, rest, after_shift = [], [], Counter(), []
+    delivered, at_ends, rest, after_shift, heard = [], [], Counter(), [], []
+
+    def shown_as(e: dict) -> dict:
+        ds = sorted(back.get(e["n"], []))
+        at = shown[ds[0]].ts[:12] if ds else None
+        return {"cue": ds, "at": at, "turkish": " / ".join(ln for d in ds for ln in shown[d].lines)}
+
     for e in entries:
         text = srt.strip_tags(prepare._one_line(e["lines"]))
-        if e.get("reason") == prepare.NO_ROOM_SHIFT:
+        if e.get("evidence") == prepare.HUMAN and e["state"] != "cue":
+            # A human line no cue holds is listed once, with the others
+            # under `unplaced_human_lines`.
+            continue
+        if e.get("heard"):
+            heard.append({**shown_as(e), "heard": text})
+        elif e.get("reason") == prepare.NO_ROOM_SHIFT:
             # Found in the picture, but after the timing shift the lines
             # leave no room at its own time: listed one by one, at its video
             # time, wherever it falls.
             after_shift.append({"at": srt.fmt_ms(_video_at(e)), "text": text})
         elif e["state"] == "cue":
-            ds = sorted(back.get(e["n"], []))
-            at = shown[ds[0]].ts[:12] if ds else None
-            turkish = " / ".join(ln for d in ds for ln in shown[d].lines)
-            delivered.append({"cue": ds, "at": at, "text": text, "turkish": turkish})
+            delivered.append({**shown_as(e), "text": text})
         elif first is None or _video_at(e) < first or _video_at(e) >= story_end:
             at_ends.append({"at": srt.fmt_ms(_video_at(e)), "text": text, "reason": e.get("reason", e["state"])})
         else:
@@ -2494,6 +2517,7 @@ def on_screen_report(work: Path) -> dict | None:
         "file": str(entries_file) if entries_file.exists() else None,
         "unplaced_human_lines": unplaced,
         "picture": picture,
+        "heard": heard,
         "limits": list(ON_SCREEN_LIMITS),
     }
 
@@ -2515,7 +2539,7 @@ def deliver(
     `credit` adds the opening and closing credit cues (`with_credit`),
     naming `translator` when given; only the delivered file has them, never
     the draft. `on_screen` is the report's on-screen section
-    (`on_screen_report`)."""
+    (`on_screen_report`), and `heard` its lines added from the audio."""
     if credit:
         credit_lines(CREDIT_HELLO, translator)  # a name too long stops before any file moves
     checks = json.loads((work / "checks.json").read_text(encoding="utf-8"))
@@ -2583,6 +2607,8 @@ def deliver(
         (work / DELIVERED_MAP_FILE).write_text(json.dumps(credit_map(cue_map, credits), indent=1), encoding="utf-8")
     else:
         shutil.copyfile(work / MAP_FILE, work / DELIVERED_MAP_FILE)
+    report = on_screen_report(work)
+    heard = report.pop("heard") if report else []
     info = {
         "delivered_to": str(dest),
         # Paths delivered before under another name, still next to the
@@ -2604,7 +2630,9 @@ def deliver(
         # GOODBYE_ON_CARD, GOODBYE_AFTER_LINE, or GOODBYE_NO_ROOM when the
         # video left no room); None with no credit or no cue.
         "goodbye": goodbye,
-        "on_screen": on_screen_report(work),
+        "on_screen": report,
+        # In a polish run: the lines added from the audio (`build --heard`).
+        "heard": heard,
     }
     (work / "delivered.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     shutil.rmtree(work / "chunks", ignore_errors=True)

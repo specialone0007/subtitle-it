@@ -237,14 +237,23 @@ of them must show it, since some tracks also subtitle signs in the
 background. Every text it finds, added or left out, is a
 row of `WORK/on_screen.json` with its time, its text per language and,
 when left out, a reason (one language only, too few languages, no room, a subtitle credit,
-a song line, shown during a song or a sound). From its `on_screen`, keep
+a song line, shown during a song or a sound, only in the human Turkish file). From its `on_screen`, keep
 only the tracks that did not fit for the report: the report's on-screen
 section comes from `deliver` at step 12 alone, so no entry is reported
 twice. With one candidate in all, pass no `--track`.
 
+In a polish run for a video input, every `build` of step 2 also takes
+`--human <the fitted Turkish file>`: the shifted one once item 5 of "The
+picture" shifted the files. A line of it that lands on no timing cue and
+under no track's line is an entry of its own, left out as only in the
+human Turkish file: it may be a card the tracks lack, or a line the timing
+file does not have. Only the picture or the audio adds one (item 8);
+`on_screen`'s `human_only` counts those still left out.
+
 The picture. For a video input, the on-screen text is also read from the
 frames at the two ends of the film and around the lines the tracks leave
-unsure (one language alone, or too few languages). An `.srt` input skips all of this: say in one line
+unsure (one language alone, or too few languages), and in a polish run
+around the human file's lines no cue holds. An `.srt` input skips all of this: say in one line
 of the report that the picture was not read, since the input is a
 subtitle file. In this order:
 
@@ -272,7 +281,9 @@ subtitle file. In this order:
    2.5 minutes from each end, one every 1.5 s, 300 at most) and the batch
    files the readers read. Fully dark frames and repeats of a held
    picture are not sent: `sent` says how many of `frames` the readers
-   get. With an `error`, say it in one line of the
+   get. In a polish run the human file's lines no cue holds get frames
+   after the unsure entries, from what those leave (`human` counts the
+   lines), so there may be one reader more. With an `error`, say it in one line of the
    report and leave items 4, 6 and 7 out: the entries stay as `build` found
    them. Its `notes` go in the report.
 4. Start one `subtitle-it:screen-reader` subagent per item of its
@@ -396,19 +407,44 @@ subtitle file. In this order:
    `redo` is set, start one more `subtitle-it:screen-reader` with the
    `Film:` line and that batch file, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
-8. `prepare.py build` once more, then
+8. Speech the timing file lacks comes first. In a polish run where
+   item 5's line timing ran, and the last build's `on_screen.human_only`
+   is above 0, listen again at those lines. That needs a build with the
+   new times: item 6's, or item 2's when item 5 changed nothing. When
+   item 5 shifted the files or made a plan and item 6 did not run, first
+   run `prepare.py build` with item 6's options, without `--keep-screen`.
+   Then run
+   `transcribe.py relisten --video V --work WORK --language <the timing file's language>`
+   in the background (the Bash tool's `run_in_background`) and wait for
+   its notice: it uses the Whisper model `words` downloaded, about a
+   minute on a GPU. When its `candidates` is above 0, start one
+   `subtitle-it:speech-checker` subagent whose prompt is the path
+   `WORK/heard.json` and nothing else, and wait for it. A failure is one
+   line in the report, and the build below then leaves `--heard` out.
+
+   Then `prepare.py build` once more, then
    `prepare.py chunks --work WORK`, in one Bash call. The build takes the
    options of the last build (item 6's without `--keep-screen`, else
-   item 2's) and `--screen 'WORK/screen/readings.json'`. It joins what
+   item 2's), `--screen 'WORK/screen/readings.json'`, and
+   `--heard 'WORK/heard.json'` when `relisten` found candidates and the
+   checker wrote its file. A line the checker confirmed becomes a cue,
+   with the words heard as its source, and the fixer keeps its human
+   Turkish. It joins what
    the picture showed to the entries: an unsure entry the picture shows
    is added, and a story text that no track and no timing cue holds
-   becomes a cue of its own. Keep its `on_screen.picture` counts for the
+   becomes a cue of its own. In a polish run a human line a story reading
+   names is added too, with what the frame shows as its text, unless that
+   reading also names a track's entry, or the cue just before or after it
+   says those words (said by the cue next to it); the fixer keeps only the
+   Turkish of what the frame shows. Keep its `on_screen.picture` counts for the
    report. When `frames` gave an `error`, in item 3 or in item 6, leave
    `--screen` out: the build takes the shifted files and `--retime` as
-   item 6 lists them, and when item 5 changed nothing, run only `chunks`.
+   item 6 lists them, and when item 5 changed nothing and there is no
+   `--heard`, run only `chunks`.
 
-The readers' usage goes with the `hints_bible` mark, as
-`--agent screen-reader:<tokens>:<ms>`, so the report counts them in the
+The readers' and the speech checker's usage goes with the `hints_bible`
+mark, as `--agent screen-reader:<tokens>:<ms>` and
+`--agent speech-checker:<tokens>:<ms>`, so the report counts them in the
 `find` group.
 
 ## 3–5. Speaker hints, film bible and bible check, side by side
@@ -469,7 +505,7 @@ Mark `hints_bible` with this step's first command.
      finding them again, so every cue keeps its number. It always counts from the files of the first build, so
      running the same rebuild again moves nothing twice. This rebuild never takes `--retime`: line timing went on
      only after step 2's check said `in sync` or shifted the files, and the audio step then ran with
-     `--no-sync-check`. Never pass `--screen` here: an entry read from the picture
+     `--no-sync-check`. Never pass `--screen`, `--human` or `--heard` here: an entry read from the picture
      keeps its video times and its number, and is shown at its own time, or left out, by where the shifted lines now fall around that time; the draft is written in time order. Then run `speakers.py run` once
      more (in the foreground), since the voices were matched on the old
      times. The bible stays: a shift moves times, not cue numbers. Do not
@@ -798,7 +834,7 @@ out, how many bare sounds were left out, the sound turns as the check's
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
 when it had one), the songs (song cues found,
 how many of them the bible writer found when the lyrics were unmarked,
-translated, left out, and the `Songs` mode), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
+translated, left out, and the `Songs` mode), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text, and each line in `deliver`'s `heard` with its time, the words heard and its Turkish, under "Added from the audio"; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
 judged, ties, questions the second reader never answered), in a polish
 run the lines whose sen or siz differs from the human file
 (`address_changes` in `WORK/checks.json`, each with its reason, and those

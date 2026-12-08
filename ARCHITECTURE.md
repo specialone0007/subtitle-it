@@ -39,7 +39,7 @@ session uses.
 Anything with one right answer is a script. Anything that needs a feel
 for language is an agent.
 
-![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as nine kinds of agent](docs/assets/cast.svg)
+![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as ten kinds of agent](docs/assets/cast.svg)
 
 Three things follow from that split:
 
@@ -55,7 +55,7 @@ Three things follow from that split:
 | Folder | What is there |
 | --- | --- |
 | `skills/` | The two commands, `translate` and `learn`, and the Turkish language rules |
-| `agents/` | The nine agent types: their instructions and allowed tools |
+| `agents/` | The ten agent types: their instructions and allowed tools |
 | `scripts/` | The Python scripts, one job each |
 | `tests/` | The pytest suite |
 | `docs/assets/` | The pictures in the README and on this page |
@@ -75,7 +75,7 @@ copies.
 | `sources.py` | Find films, extract subtitle tracks, validate sources |
 | `opensubtitles.py` | OpenSubtitles login, search and download |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
-| `transcribe.py` | Check the timing file against the speech; save the film's words; write subtitles from audio as the last resort |
+| `transcribe.py` | Check the timing file against the speech; save the film's words; listen again where the human Turkish file has a line the timing file lacks; write subtitles from audio as the last resort |
 | `align.py` | Find where in the soundtrack each line's own words are said |
 | `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
@@ -104,6 +104,7 @@ instructions and your `CLAUDE.md` files.
 | Agent | Step | What it does |
 | --- | --- | --- |
 | Screen reader | 2 | Reads the text shown in frames from the video |
+| Speech checker | 2 | Judges whether words heard again in the audio say a line only the human Turkish file has |
 | Bible writer | 4 | Reads the film once and writes the film bible |
 | Voice mapper | 4 | Decides which character each voice is |
 | Second reader | 5 | Answers the bible's questions without seeing the bible |
@@ -245,6 +246,16 @@ Why it is built this way:
   track alone, and the run had missed them all.
 - **Dark and repeated frames are skipped.** On one film that sent 241 of
   300 frames, and the readings were the same.
+- **A human line no cue holds is only a lead.** In a polish run, each
+  line of the human Turkish file that lands on no timing cue and under no
+  track's line gets frames too, after the unsure texts. It becomes a cue
+  only when a reader names it as story text, and the cue holds the
+  frame's words, of which the fixer keeps only the Turkish.
+- **Speech the timing file lacks is heard twice.** When line timing ran,
+  those lines are heard again from the dialogue channel, and words no
+  timing line covers go to a speech checker. A line it confirms becomes a
+  cue with the heard words as its source, and the fixer keeps the human
+  Turkish, since the words may be misheard.
 
 ### Act 2: Understand
 
