@@ -41,6 +41,8 @@ polish run.
   called out, an exclamation or a song gets none, but a Turkish line that
   still asks with a particle such as "mı" always gets it. The fixer never
   gets the note, and a fix round's gate never stops on it.
+- The Turkish pack keeps a bare "Shall we?" a question, with the verb
+  the scene calls for, and has a bare "Do you?" or "Can you?" ask back.
 
 ## 0.17.1 (2026-12-02)
 
