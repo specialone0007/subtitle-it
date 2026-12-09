@@ -29,8 +29,8 @@ is fixed. All four were found on one 2003 test film.
 - `bible.py` term rules give a term written as a label of its own Turkish
   ("lamplighter: fenerci; lamplighting: fenercilik") that Turkish, so a
   map no longer gives every term its first label. On the test film this
-  removed 10 of its 11 term warnings; over every film's bible, 31 of 1858
-  decisions change, all to the Turkish they name.
+  removed 10 of its 11 term warnings; over the bibles of 59 work folders,
+  25 of 1428 term decisions change, all to the Turkish they name.
 - `assemble.py fixround` shows a cue that keeps a human line that line as
   `human:`, and the italics failure says which side has them. The
   translator keeps a `human:` line's dash count and italics.

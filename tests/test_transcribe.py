@@ -439,6 +439,8 @@ def test_speech_held_moves_the_file_as_the_sync_check_says():
     [
         ([(0.106, True), (0.106, True), (0.004, True)], 2),
         ([(0.03, True), (0.015, True)], 0),
+        # Exactly COVER_GAIN less is enough.
+        ([(0.03, True), (0.01, True)], 1),
         ([(0.106, True), (0.004, False)], 0),
         ([(0.106, False), (0.05, True), (0.004, True)], 2),
         ([(None, True), (0.004, True)], 0),

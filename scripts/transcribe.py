@@ -676,7 +676,8 @@ def pick_timing(rows: list[dict]) -> int:
     if first is None or not able:
         return 0
     best = min(able, key=lambda i: (rows[i]["left_out"], i))
-    return best if first - rows[best]["left_out"] >= COVER_GAIN else 0
+    # The shares are rounded, so round the gap too: 0.03 - 0.01 is just under 0.02.
+    return best if round(first - rows[best]["left_out"], 4) >= COVER_GAIN else 0
 
 
 def cover(timings: list[Path], words_path: Path) -> dict:

@@ -524,6 +524,21 @@ def test_the_fixer_keeps_the_human_turkish_of_a_heard_line(tmp_path: Path):
     assert len(f"fixer: {polish.HEARD_FLAG}") <= assemble.NOTE_CHARS
 
 
+def test_a_fix_round_shows_a_heard_line_the_human_file_s_line(tmp_path: Path):
+    w, _, ids = _heard_build(tmp_path, {"Yarın görüşürüz.": ["See", "you", "tomorrow."]}, {"Yarın görüşürüz.": True})
+    n = _entries(w)[ids["Yarın görüşürüz."]]["n"]
+    prepare.chunks(w, 250)
+    polish.seed(w, tmp_path / "tr.srt")
+    # Italics the source does not have fail the heard line and a plain one.
+    fix = f"{n}\n<i>Yarın görüşürüz.</i>\n\n1\n<i>Satır 1, here.</i>\n"
+    (w / "out" / "fix_polish.txt").write_text(fix, encoding="utf-8")
+    assert {(n, "italic tags"), (1, "italic tags")} <= {(x["cue"], x["check"]) for x in assemble.run_checks(w)["hard"]}
+    text = "".join(Path(g["fix_file"]).read_text(encoding="utf-8") for g in assemble.fix_round(w, "r1")["chunks"])
+    # Only the heard line keeps the human file's marks, so only it shows that line.
+    assert "human: Yarın görüşürüz.\nnow:\n<i>Yarın görüşürüz.</i>\n" in text.split(f"#{n}\n")[1]
+    assert "human:" not in text.split("#1\n")[1].split("\n\n")[0]
+
+
 def test_the_cli_takes_the_heard_file(tmp_path: Path):
     w, _, ids = _human_build(tmp_path)
     path = _heard_file(w, {ids["Yarın görüşürüz."]: ["See", "you", "tomorrow."]}, {ids["Yarın görüşürüz."]: True})

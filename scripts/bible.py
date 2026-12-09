@@ -1115,7 +1115,8 @@ def _label_re(term: str) -> re.Pattern:
 
 def _labels(answer: str, terms: list[str]) -> dict[str, set[str]]:
     """The Turkish each term's own label gives it, without its notes in
-    parentheses ("küçük kardeş(im)" gives "küçük kardeş"). A label whose
+    parentheses ("küçük kardeş(im)" gives "küçük kardeş"), each " / "
+    alternative a rendering of its own. A label whose
     Turkish holds another map or label ("breach = opening the door: ...")
     or English words ("Matmazel before a surname") gives nothing."""
     out: dict[str, set[str]] = {}
@@ -1123,7 +1124,7 @@ def _labels(answer: str, terms: list[str]) -> dict[str, set[str]]:
         for m in _label_re(term).finditer(answer):
             value = " ".join(re.sub(r"\([^)]*\)", "", m.group(1) or m.group(2)).split())
             if value and not MAP_RE.search(value) and ":" not in value and not ENGLISH_GLUE_RE.search(value):
-                out.setdefault(term, set()).add(value)
+                out.setdefault(term, set()).update(a.strip() for a in value.split(" / ") if a.strip())
     return out
 
 

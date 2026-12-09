@@ -245,6 +245,8 @@ def test_term_rules_pair_an_answer_that_maps_its_terms_by_their_labels(tmp_path:
             {"tide": "gelgit", "turn, tide": "Dön, ey gelgit"},
         ),
         ('Turkish for "kid sister"?', '"kid sister" -> "küçük kardeş(im)"', {"kid sister": "küçük kardeş"}),
+        # Each " / " alternative of a label is a rendering of its own.
+        ('Turkish for "lamplighter"?', "lamplighter: fenerci / lambacı", {"lamplighter": {"fenerci", "lambacı"}}),
         # A label inside a longer phrase or a quoted line is not the term's.
         ('Turkish for "pier"?', "iskele (old pier: eski iskele)", {"pier": "iskele"}),
         ('Turkish for "God"?', 'Tanrı ("Oh, God" → "Tanrım")', {"god": "Tanrı"}),
@@ -256,7 +258,7 @@ def test_term_rules_pair_an_answer_that_maps_its_terms_by_their_labels(tmp_path:
 )
 def test_term_rules_take_each_terms_own_label(tmp_path: Path, question: str, answer: str, renderings: dict):
     got = rules_by_term(tmp_path, scoped("term:x", question, answer, [5]))
-    assert {t: r["renderings"] for t, r in got.items()} == {t: {r} for t, r in renderings.items()}
+    assert {t: r["renderings"] for t, r in got.items()} == {t: r if isinstance(r, set) else {r} for t, r in renderings.items()}
 
 
 def test_term_rules_keep_a_pair_decision_to_its_evidence(tmp_path: Path):
