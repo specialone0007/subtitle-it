@@ -1095,24 +1095,68 @@ def term_rules(work: Path) -> list[dict]:
     return rules
 
 
+LABEL_SEP = r"\s*(?::|=|->|→)\s*"
+# English words no Turkish rendering holds: a label followed by them is a
+# note on usage, not the Turkish.
+ENGLISH_GLUE_RE = re.compile(r"\b(?:the|and|or|before|after|when|with|for|if|only)\b", re.I)
+
+
+def _label_re(term: str) -> re.Pattern:
+    """A source term written as a label of its own Turkish ("lamplighter:
+    fenerci", '"lead dog" → "lider köpek"'): the term opens the answer or
+    a ";" or "(" part of it, or stands in quotes. "harbour master: liman
+    reisi" labels "harbour master", never "master", and '"Oh, God" →
+    "Tanrım"' labels no "God"."""
+    t = re.escape(term.strip())
+    # The Turkish runs to its closing quote ("Dön, ey gelgit"), or
+    # unquoted to the next ";", ",", "(" or ")".
+    return re.compile(rf"(?:(?:^|[;(])\s*[\"“]?|[\"“]){t}[\"”]?{LABEL_SEP}(?:[\"“]([^\"”]+)[\"”]|([^;(),\"”]+))", re.I)
+
+
+def _labels(answer: str, terms: list[str]) -> dict[str, set[str]]:
+    """The Turkish each term's own label gives it, without its notes in
+    parentheses ("küçük kardeş(im)" gives "küçük kardeş"). A label whose
+    Turkish holds another map or label ("breach = opening the door: ...")
+    or English words ("Matmazel before a surname") gives nothing."""
+    out: dict[str, set[str]] = {}
+    for term in terms:
+        for m in _label_re(term).finditer(answer):
+            value = " ".join(re.sub(r"\([^)]*\)", "", m.group(1) or m.group(2)).split())
+            if value and not MAP_RE.search(value) and ":" not in value and not ENGLISH_GLUE_RE.search(value):
+                out.setdefault(term, set()).add(value)
+    return out
+
+
 def _decision_rules(d: dict, evidence_only: bool = False) -> list[dict]:
     """The rules one term or name decision gives (see `term_rules`).
     `evidence_only` keeps a decision without `applies_to` to its evidence
-    cues, whatever its question says."""
+    cues, whatever its question says. A term the answer labels with its
+    own Turkish ("lamplighter: fenerci; lamplighting: fenercilik") takes
+    that Turkish."""
     answer, exceptions = _rendering_and_exceptions(d["answer"])
-    # A rendering that maps the terms itself ("ma'am = hanımefendi",
-    # "kardeşim -> üvey kardeşi") cannot be paired by position: each term
-    # would get the whole map as its Turkish.
-    if not answer or re.search(r"\bfor\b", answer) or MAP_RE.search(answer):
-        return []
     terms = _quoted_terms(d)
-    parts = [p.strip() for p in answer.split(" / ")]
-    if len(parts) == len(terms):
-        pairs = list(zip(terms, parts))
-    elif len(parts) == 1:
-        pairs = [(t, answer) for t in terms]
-    else:
+    labels = _labels(d["answer"], terms)
+    if any(_label_re(t).match(d["answer"].strip()) for t in terms):
+        # The answer is a map of its terms: only the labelled terms are
+        # checked. In one 2003 test film, two terms of such a map both got
+        # the whole first label as the Turkish to find.
+        pairs = list(labels.items())
+    elif not answer or re.search(r"\bfor\b", answer) or MAP_RE.search(answer):
+        # A rendering that maps by other words ("To Ann: dear = canım",
+        # "kardeşim -> üvey kardeşi") cannot be paired: each term would get
+        # the whole map as its Turkish.
         return []
+    else:
+        parts = [p.strip() for p in answer.split(" / ")]
+        if len(parts) == len(terms):
+            pairs = [(t, {p}) for t, p in zip(terms, parts)]
+        elif len(parts) == 1:
+            pairs = [(t, {answer}) for t in terms]
+        else:
+            pairs = []
+        # A note that gives a term its own Turkish wins over the main
+        # rendering: "domuz çobanı (insult "pig farmer" = "domuzcu")".
+        pairs = [(t, labels.get(t, r)) for t, r in pairs] + [(t, r) for t, r in labels.items() if t not in dict(pairs)]
     evidence = {n for n in d.get("evidence", []) if isinstance(n, int)}
     scope = parse_applies_to(d["applies_to"]) if "applies_to" in d else False
     if scope is False:
@@ -1122,13 +1166,13 @@ def _decision_rules(d: dict, evidence_only: bool = False) -> list[dict]:
             "id": d["id"],
             "term": term.casefold(),
             "key": term_key(term),
-            "renderings": {rendering},
+            "renderings": renderings,
             "cues": scope,
             "except": exceptions,
             "evidence": evidence,
         }
-        for term, rendering in pairs
-        if rendering.casefold() != term.casefold()
+        for term, renderings in pairs
+        if {r.casefold() for r in renderings} != {term.casefold()}
     ]
 
 
