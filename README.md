@@ -43,7 +43,7 @@ The figures below were measured on real runs, on one home PC.
 The finished subtitles are shared on public subtitle sites, where anyone
 can download them.
 
-![Box office: 7,149 downloads of subtitles made with the plugin, across 37 films on 6 subtitle sites, counted on 7 December 2026. A line shows the downloads growing since 22 November](docs/assets/box-office.svg)
+![Box office: 7,846 downloads of subtitles made with the plugin, across 38 films on 6 subtitle sites, counted on 9 December 2026. A line shows the downloads growing since 22 November](docs/assets/box-office.svg)
 
 To get a subtitle like these for a film of your own, you need only the
 first two parts of this page: install the plugin, then translate a film.
