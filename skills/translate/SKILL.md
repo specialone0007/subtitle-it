@@ -162,6 +162,22 @@ did. It reads the file again, and transcribes nothing, when an earlier
 run made it for this video. Say in one line that it runs. When it does
 not run, keep the reason for the report.
 
+The speech each file holds. A file can fit the film and still leave out
+the short lines of a busy scene, and a line the timing file lacks is
+never translated. So when line timing runs and another candidate in the
+timing file's language passed validation (with the same skips as above),
+the choice waits for the transcript: wait for the notice that `words` is
+done, then run
+`transcribe.py cover --words 'WORK/words.json' --timing '<file>'` with
+one `--timing` per such candidate, the timing file picked above first and
+the rest in the same order. When its `changed` is true, its `pick` is the
+timing file from here on, and the text to translate from too when that
+was the timing file; the file it replaced is a candidate like any other,
+for the cross-check too. Say in one line which file it took and how much
+of the speech each left out (`left_out`, `stretches_left_out`), and keep
+its `candidates` for the report. When `words` failed, keep the file
+picked above.
+
 Before pairing another file onto the timing file, run
 `srt.py fit TIMING OTHER`. It finds the one constant shift that lines the
 files up (editions often differ by a logo or intro of several seconds),
@@ -313,28 +329,33 @@ subtitle file. In this order:
    on a CPU; the first time it downloads the Whisper model that
    `transcribe.py run` uses, about 1.6 GB). Either way it matches each
    cue's first words to where they are said. Keep its `offset_ms`,
-   `matches`, `spread_ms` and `verdict` for the report.
-   - `verdict` starting `subtitles are` (more than 300 ms off): shift every
+   `matches`, `spread_ms`, `verdict` and `line_timing` for the report.
+   - `verdict` starting `subtitles are` (more than 300 ms off) or
+     `subtitles drift` (late at one end of the film and early at the
+     other, by an offset that changes steadily): shift every
      file you passed to `build` as `--timing`, `--source`, `--en` or
      `--forced-track`, and in a polish run the fitted Turkish file, by its
-     `shift_ms`:
-     `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms>`.
+     `shift_ms` and `scale`:
+     `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms> --scale <scale>`.
      Do not build here: the builds of items 6 and 8 take the shifted
      files in their places (the `--track` files stay as they are: `build`
      lines them up itself). Nothing cites a cue number yet, so those are
      plain builds, not the `--shift-ms` rebuild of step 3–5. From here on
      the shifted files are the timing, source, English and Turkish files.
-     Say the shift in one line.
+     Say the shift in one line, and the stretch when `scale` is not 1.
    - `in sync`: nothing to change.
    - Any other verdict (too little speech matched, no steady offset, an
      offset that changes through the film) or a failure: say it in one
-     line, change nothing, and let the speakers check of step 3–5 judge.
-     Line timing does not go on: a file that does not fit the film as a
-     whole cannot be read line by line. Say so in the report.
+     line and change nothing. When `line_timing` is true, the offset
+     drifts but every part of the film stays close enough to its speech
+     for each line to be found by its own words: line timing still goes
+     on, and the same line says so. Otherwise let the speakers check of
+     step 3–5 judge. Line timing does not go on: a file this far from the
+     film cannot be read line by line. Say so in the report.
    Never shift on the other tracks' word alone.
 
-   Each line. When line timing runs and the verdict was `in sync` or the
-   files were shifted, first run
+   Each line. When line timing runs and the check's `line_timing` is true
+   (in sync, shifted, or drifting within reach), first run
    `align.py read --video V --work WORK --timing T --language <the timing file's language>`
    in the background (the Bash tool's `run_in_background`: it runs longer
    than a Bash call may), and wait for the notice that it ended. It finds
@@ -470,8 +491,9 @@ Mark `hints_bible` with this step's first command.
    `--result` file as usual. Add `--no-sync-check` when the timing file came
    from the audio (`transcribe.py`): its times are the audio's own, so
    there is nothing to check. Add it too when step 2's check of the timing
-   file against the speech said `in sync` or shifted the files: the audio
-   has been checked already, and more closely. Otherwise, when `build`'s
+   file against the speech said `in sync` or shifted the files, or line
+   timing went on: the audio has been checked already, and more closely,
+   and each line has its own time. Otherwise, when `build`'s
    `on_screen.tracks_offset.check_audio` was true, add
    `--expect-offset-ms <its offset_ms>`: an audio offset near the tracks'
    one is then taken even when it does not stand out on its own.
@@ -504,7 +526,7 @@ Mark `hints_bible` with this step's first command.
      `--shift-ms` is the same number the files were shifted by: `build` moves the on-screen entries by it instead of
      finding them again, so every cue keeps its number. It always counts from the files of the first build, so
      running the same rebuild again moves nothing twice. This rebuild never takes `--retime`: line timing went on
-     only after step 2's check said `in sync` or shifted the files, and the audio step then ran with
+     only when step 2's check gave `line_timing` true, and the audio step then ran with
      `--no-sync-check`. Never pass `--screen`, `--human` or `--heard` here: an entry read from the picture
      keeps its video times and its number, and is shown at its own time, or left out, by where the shifted lines now fall around that time; the draft is written in time order. Then run `speakers.py run` once
      more (in the foreground), since the voices were matched on the old
@@ -630,7 +652,7 @@ Run `assemble.py check --work WORK`, joined after the `check` mark with
 the agents of steps 6–7. Its result has counts and the first hard
 fails.
 
-- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output or, in a polish run, the seed, with every fix file so far applied). For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
+- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output or, in a polish run, the seed, with every fix file so far applied), and, for a cue that keeps the human file's marks, that file's line. For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
 - Still failing after 2 rounds: one more round the same way, with the model set to `opus`.
 - Still failing after that: go on. Step 12 delivers with `--force` and lists the failing cues in the report. If `check` wrote no draft (a cue is missing or a file is malformed), there is nothing to deliver: stop and tell the user which cues are missing (its result's `missing_cues` names every one).
 - Warnings never block. They go to the reviewers.
@@ -807,12 +829,16 @@ a film's lines, not every line), the share of them that start within
 600 ms off (`off`) or cut short before its last word (`cut_short`).
 
 Write `WORK/report.md`: sources and timing confidence (for a file made
-from the audio, say so and name the model and device; in a polish run, the
+from the audio, say so and name the model and device; when
+`transcribe.py cover` took another file, each candidate's `left_out` and
+`stretches_left_out`; in a polish run, the
 Turkish file it started from, how many cues the fixer and the reviewers
 changed, and how many lines are still softer than the source), the check
 of the timing file against the speech (its `offset_ms`, `matches`,
 `spread_ms` and verdict, and whether the files were shifted and by how
-much; or why it did not run), line timing (that it ran, or why not, and the
+much; or why it did not run), line timing (that it ran, or why not; when
+it went on through an offset that drifts, each part's `offset_ms` from the
+check's `windows` and its `part_agreeing`; the
 warning of step 2 when `timing_chained` called for it; from `retime.py plan`
 its `verdict`, how many of the `spoken` lines the soundtrack placed
 (`sound.lines`; or why `align.py read` did not run), how many of the rest the speech could `read`, the

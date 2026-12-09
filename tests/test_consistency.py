@@ -199,7 +199,7 @@ def test_term_rules_without_applies_to_keep_one_sense_to_its_evidence(tmp_path: 
     assert got["harbour safety board"]["cues"] is None
 
 
-def test_term_rules_skip_an_answer_that_maps_its_terms_itself(tmp_path: Path):
+def test_term_rules_pair_an_answer_that_maps_its_terms_by_their_labels(tmp_path: Path):
     # As in one test film: "sir" got the "ma'am" answer as its Turkish, and
     # "Miss" got "Mr. = Bay", so every cue that said them was warned.
     rules_by_term(
@@ -208,14 +208,57 @@ def test_term_rules_skip_an_answer_that_maps_its_terms_itself(tmp_path: Path):
         scoped(
             "name:address", 'How are "ma\'am" and "sir" rendered?', "ma'am = hanımefendi; sir = beyefendi", [3, 9], kind="name"
         ),
+        # A map by other words pairs no term.
         scoped("term:half", 'Turkish for "my sister" and "half sister"?', "kız kardeşim -> üvey kardeşi", [4]),
         # A map in a note leaves the rendering itself to check.
         scoped("term:dance", 'Turkish for "dance"?', 'dans ("see you at the dance" = görüşürüz)', [5]),
         scoped("name:title", 'How is "Captain" rendered?', "Kaptan", [6], kind="name"),
     )
-    got = {r["term"]: r for r in bible.check_rules(tmp_path)}
-    assert set(got) == {"dance", "captain"}
-    assert got["dance"]["renderings"] == {"dans"}
+    got = {r["term"]: r["renderings"] for r in bible.check_rules(tmp_path)}
+    assert got == {"ma'am": {"hanımefendi"}, "sir": {"beyefendi"}, "dance": {"dans"}, "captain": {"Kaptan"}}
+
+
+@pytest.mark.parametrize(
+    ("question", "answer", "renderings"),
+    [
+        # Both terms used to get the whole first label to find.
+        (
+            'Turkish for "lamplighter" / "lamplighting"?',
+            "lamplighter: fenerci; lamplighting: fenercilik",
+            {"lamplighter": "fenerci", "lamplighting": "fenercilik"},
+        ),
+        # A note that gives a term its own Turkish wins over the main one.
+        (
+            'Turkish for "guide dog" / "lead dog"?',
+            'rehber köpek; "lead dog" → "lider köpek"',
+            {"guide dog": "rehber köpek", "lead dog": "lider köpek"},
+        ),
+        (
+            'Turkish for "skipper" / "old salt"?',
+            'kaptan (insult "old salt" = "deniz kurdu")',
+            {"skipper": "kaptan", "old salt": "deniz kurdu"},
+        ),
+        # Quoted Turkish runs to its closing quote; a note in it is dropped.
+        (
+            'Turkish for "tide" / "Turn, tide"?',
+            'gelgit ("Turn, tide" = "Dön, ey gelgit")',
+            {"tide": "gelgit", "turn, tide": "Dön, ey gelgit"},
+        ),
+        ('Turkish for "kid sister"?', '"kid sister" -> "küçük kardeş(im)"', {"kid sister": "küçük kardeş"}),
+        # Each " / " alternative of a label is a rendering of its own.
+        ('Turkish for "lamplighter"?', "lamplighter: fenerci / lambacı", {"lamplighter": {"fenerci", "lambacı"}}),
+        # A label inside a longer phrase or a quoted line is not the term's.
+        ('Turkish for "pier"?', "iskele (old pier: eski iskele)", {"pier": "iskele"}),
+        ('Turkish for "God"?', 'Tanrı ("Oh, God" → "Tanrım")', {"god": "Tanrı"}),
+        # A label followed by an English note gives nothing; the rest stand.
+        ('Turkish for "Mr." / "Miss"?', "Mr. = Bay; Miss = Matmazel before a surname", {"mr.": "Bay"}),
+        # A map that opens with other words pairs nothing.
+        ('Turkish for "mate" / "champ"?', "To Ann: mate = dostum, champ = şampiyon", {}),
+    ],
+)
+def test_term_rules_take_each_terms_own_label(tmp_path: Path, question: str, answer: str, renderings: dict):
+    got = rules_by_term(tmp_path, scoped("term:x", question, answer, [5]))
+    assert {t: r["renderings"] for t, r in got.items()} == {t: r if isinstance(r, set) else {r} for t, r in renderings.items()}
 
 
 def test_term_rules_keep_a_pair_decision_to_its_evidence(tmp_path: Path):

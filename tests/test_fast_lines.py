@@ -210,6 +210,26 @@ def test_a_holder_may_take_one_line_a_speaker_where_the_human_file_put_two_on_on
     assert _warned(assemble.run_checks(w), "dialogue dashes") == {1: "human file 1 (source 2), Turkish 0"}
 
 
+def test_a_fix_round_shows_a_holder_the_human_files_line_and_says_which_way_italics_go(tmp_path: Path):
+    # As in one 2003 test film: the source puts a voice in italics, the
+    # human file's line has none, and three fix rounds kept the italics,
+    # since the fix file showed the source alone.
+    en = "1\n00:00:01,000 --> 00:00:02,000\n<i>Is it true?</i>\n\n2\n00:00:02,100 --> 00:00:03,000\n<i>Every word.</i>\n"
+    tr = "1\n00:00:01,000 --> 00:00:03,000\nDoğru mu?\nHer kelimesi.\n"
+    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
+    (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt")
+    polish.seed(w, tmp_path / "tr.srt")
+    _fix(w, "fix_review_01.txt", "1\n<i>Doğru mu?</i>\n<i>Her kelimesi.</i>\n")
+    assert _warned(assemble.run_checks(w), "italic tags") == {1: "human file has no italics, the Turkish has"}
+    text = Path(assemble.fix_round(w, "r1")["chunks"][0]["fix_file"]).read_text(encoding="utf-8")
+    assert "note: also holds cue 2: one line in the human file; rewrite it only here, with its dash count and italics\n" in text
+    assert "human: Doğru mu? / Her kelimesi.\nnow:\n<i>Doğru mu?</i>\n" in text
+    _fix(w, "fix_review_01.txt", "1\nDoğru mu?\nHer kelimesi.\n")
+    assert not _warned(assemble.run_checks(w), "italic tags")
+
+
 def test_a_rule_that_names_a_carried_cue_is_read_as_its_holders(work: Path):
     # The bible's decision cites cue 5, where "minutes" is said; the line
     # that must hold its Turkish is cue 4's.

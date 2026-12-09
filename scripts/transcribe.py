@@ -22,6 +22,7 @@ subtitle file exists on disk or on OpenSubtitles.
     uv run transcribe.py words --video V --work W [--language xx] [--model NAME]
     uv run transcribe.py sync  --timing T (--video V | --words W/words.json) [--language xx] [--model NAME]
     uv run transcribe.py relisten --video V --work W [--language xx] [--model NAME]
+    uv run transcribe.py cover --words W/words.json --timing A [--timing B ...]
 
 `run` extracts the audio with ffmpeg and transcribes it with faster-whisper
 (default model large-v3-turbo) on the GPU when there is one, else on the
@@ -50,6 +51,11 @@ spread, the number of lines matched, the offset per stretch (one that
 changes means a different cut or drift, which no single shift fixes), a
 verdict, and `shift_ms`, the `srt.py shift` amount that puts the file on
 the speech (0 unless the verdict says the subtitles are late or early).
+An offset that changes steadily gets a small stretch instead: the verdict
+says the subtitles drift, and `scale` goes to `srt.py shift` with
+`shift_ms`. `line_timing` says whether line timing may go on: it is also
+true when the offset drifts but stays within reach of each line's own
+words.
 With --words it reads the whole film's words from that file instead of
 transcribing stretches, and gives an offset for each sixth of the film.
 --language is the timing file's language; the check needs the film's
@@ -66,6 +72,14 @@ RELISTEN_MIN_WORDS of them is a candidate. W/heard.json lists the
 candidates, each with its human line, what was heard and the lines around
 it, for the speech-checker agent, which writes its verdicts to the file
 named in `out`; `prepare.py build --heard` adds the lines it confirmed.
+
+`cover` weighs candidate timing files in the film's spoken language,
+listed most certain first, by the speech each holds: every word in
+W/words.json that no cue saying something holds, once the file is moved
+as the sync check says. It gives each file's verdict, `shift_ms`, `scale`,
+`line_timing`, the share of the words it leaves out and the stretches of
+speech it leaves out, and `pick`: the first file, unless another that line
+timing can follow leaves out COVER_GAIN of the words less.
 
 PyTorch is listed only so that its CUDA libraries are on hand for the GPU;
 it is the same download the audio hints use.
@@ -206,6 +220,25 @@ SYNC_MAX_IN_SYNC_MS = 300
 # A different cut moves lines by seconds.
 SYNC_WINDOW_MIN_MATCHES = 15
 SYNC_MAX_DRIFT_MS = 700
+# An offset that changes steadily through the film (a file timed on a copy
+# that ran a little fast or slow) is fitted by a straight line through the
+# offsets of at least SYNC_STRETCH_MIN_PARTS parts. The file is stretched
+# by that line when it stretches by SYNC_MAX_STRETCH at most (a 24 fps
+# file on a 23.976 fps video is 0.1%) and the file is in sync once
+# stretched. On one 2003 test film the offset fell from +791 to -137 ms
+# through the film, a stretch of 0.02%; once stretched, line timing
+# started 99.5% of the lines it placed by the soundtrack on time, 1 late.
+SYNC_STRETCH_MIN_PARTS = 3
+SYNC_MAX_STRETCH = 0.0015
+# With no stretch that fits, line timing can still read each line where its
+# own words are said (align.py looks 4 s either side of a line), as long as
+# every part's offset lies within SYNC_LINE_REACH_MS of the speech and
+# SYNC_MIN_AGREEING of the lines lie within SYNC_AGREE_MS of their own
+# part's offset. It does less well than a stretch, since it trusts a
+# reading only near the line's own time: on that film, unstretched, 96.2%
+# of those lines started on time and 20 late. Gaps that scatter, or a part
+# moved by seconds, keep it off.
+SYNC_LINE_REACH_MS = 1500
 # Whisper's word starts come a little before a subtitle that starts with
 # the voice. On two films whose timing tracks are in sync, the median
 # gap was 158 and 164 ms. This much is taken off the median gap before it
@@ -253,14 +286,54 @@ def text_offsets(cues: list[srt.Cue], words: list[Word]) -> list[tuple[int, int]
     return out
 
 
-def sync_verdict(pairs: list[tuple[int, int]], spans: list[tuple[int, int]] | None = None, lead_ms: int | None = None) -> dict:
+def stretch_fit(pairs: list[tuple[int, int]], spans: list[tuple[int, int]] | None, lead_ms: int) -> dict | None:
+    """The small stretch that puts a file whose offset changes steadily
+    through the film on the speech: a straight line through the offsets of
+    the spans with enough matches. None unless SYNC_STRETCH_MIN_PARTS spans
+    have one, the line stretches the file by SYNC_MAX_STRETCH at most, and
+    the file is in sync once stretched; else the verdict, and the
+    `shift_ms` and `scale` that `srt.py shift` takes."""
+    points = []
+    for a, b in spans or []:
+        inside = [(s, g) for s, g in pairs if a <= s < b]
+        if len(inside) >= SYNC_WINDOW_MIN_MATCHES:
+            points.append((statistics.median(s for s, _ in inside), statistics.median(g for _, g in inside)))
+    if len(points) < SYNC_STRETCH_MIN_PARTS:
+        return None
+    slope, intercept = statistics.linear_regression([x for x, _ in points], [y for _, y in points])
+    if abs(slope) > SYNC_MAX_STRETCH:
+        return None
+    # The gap at time t is intercept + slope * t, so the cue belongs at
+    # t * (1 - slope) - intercept, plus Whisper's lead.
+    scale = round(1 - slope, 7)
+    shift = round((lead_ms - intercept) / 10) * 10
+    moved = []
+    for s, g in pairs:
+        t = round(s * scale) + shift
+        moved.append((t, g + t - s))
+    if sync_verdict(moved, spans, lead_ms, stretch=False)["verdict"] != "in sync":
+        return None
+    first, last = (round(intercept + slope * s) - lead_ms for s in (min(s for s, _ in pairs), max(s for s, _ in pairs)))
+    return {"shift_ms": shift, "scale": scale, "verdict": f"subtitles drift from {first} to {last} ms through the film"}
+
+
+def sync_verdict(
+    pairs: list[tuple[int, int]], spans: list[tuple[int, int]] | None = None, lead_ms: int | None = None, stretch: bool = True
+) -> dict:
     """Judge the gaps from text_offsets. `spans` are the stretches
     transcribed, as (start, end) ms of the film; each with enough matches
     gets an offset of its own, so one that changes shows. `offset_ms` is
     the median gap less `lead_ms`; positive means the subtitles come late.
     `shift_ms` is what `srt.py shift` should move the file by: minus the
     offset, to the nearest 10 ms, when the verdict says late or early,
-    else 0."""
+    else 0. When the offset does not hold, `stretch` tries stretch_fit:
+    its verdict says the subtitles drift, and `scale` is the stretch
+    `srt.py shift` takes with `shift_ms` (1.0 otherwise). `line_timing`
+    says whether line timing may go on (after that shift): always in sync,
+    shifted or stretched, and through an offset that does not hold only
+    when it stays within reach (SYNC_LINE_REACH_MS). `part_agreeing` is
+    the share of the stretches' lines that lie near their own stretch's
+    offset."""
     lead_ms = WHISPER_LEAD_MS if lead_ms is None else lead_ms
     gaps = [g for _, g in pairs]
     out: dict = {
@@ -269,8 +342,11 @@ def sync_verdict(pairs: list[tuple[int, int]], spans: list[tuple[int, int]] | No
         "offset_ms": None,
         "spread_ms": None,
         "agreeing": None,
+        "part_agreeing": None,
         "windows": [],
         "shift_ms": 0,
+        "scale": 1.0,
+        "line_timing": False,
     }
     if len(gaps) < SYNC_MIN_MATCHES:
         return {**out, "verdict": f"too little speech matched: {len(gaps)} lines (needs {SYNC_MIN_MATCHES})"}
@@ -280,22 +356,36 @@ def sync_verdict(pairs: list[tuple[int, int]], spans: list[tuple[int, int]] | No
     offset = med - lead_ms
     out |= {"median_gap_ms": med, "offset_ms": offset, "spread_ms": round(q[2] - q[0]), "agreeing": round(agreeing, 3)}
     offsets = []
+    near = measured = 0
     for a, b in spans or []:
         inside = [g for s, g in pairs if a <= s < b]
         entry = {"start_ms": a, "matches": len(inside), "offset_ms": None}
         if len(inside) >= SYNC_WINDOW_MIN_MATCHES:
-            entry["offset_ms"] = round(statistics.median(inside)) - lead_ms
+            part = round(statistics.median(inside))
+            entry["offset_ms"] = part - lead_ms
             offsets.append(entry["offset_ms"])
+            near += sum(1 for g in inside if abs(g - part) <= SYNC_AGREE_MS)
+            measured += len(inside)
         out["windows"].append(entry)
+    if measured:
+        out["part_agreeing"] = round(near / measured, 3)
+    within_reach = (
+        len(offsets) >= 2 and max(abs(o) for o in offsets) <= SYNC_LINE_REACH_MS and near / measured >= SYNC_MIN_AGREEING
+    )
+    changes = len(offsets) >= 2 and max(offsets) - min(offsets) > SYNC_MAX_DRIFT_MS
+    if (agreeing < SYNC_MIN_AGREEING or changes) and stretch and (fit := stretch_fit(pairs, spans, lead_ms)):
+        return {**out, **fit, "line_timing": True}
     if agreeing < SYNC_MIN_AGREEING:
-        return {**out, "verdict": f"no steady offset: {round(agreeing * 100)}% of {len(gaps)} lines lie near the median"}
-    if len(offsets) >= 2 and max(offsets) - min(offsets) > SYNC_MAX_DRIFT_MS:
+        verdict = f"no steady offset: {round(agreeing * 100)}% of {len(gaps)} lines lie near the median"
+        return {**out, "line_timing": within_reach, "verdict": verdict}
+    if changes:
         verdict = f"offset changes through the film ({min(offsets)} to {max(offsets)} ms): a different cut or drift"
-        return {**out, "verdict": verdict}
+        return {**out, "line_timing": within_reach, "verdict": verdict}
     if abs(offset) <= SYNC_MAX_IN_SYNC_MS:
-        return {**out, "verdict": "in sync"}
+        return {**out, "line_timing": True, "verdict": "in sync"}
     shift = -round(offset / 10) * 10
-    return {**out, "shift_ms": shift, "verdict": f"subtitles are {abs(offset)} ms {'late' if offset > 0 else 'early'}"}
+    verdict = f"subtitles are {abs(offset)} ms {'late' if offset > 0 else 'early'}"
+    return {**out, "shift_ms": shift, "line_timing": True, "verdict": verdict}
 
 
 T = TypeVar("T")
@@ -494,14 +584,19 @@ def window_words(video: Path, spans: list[tuple[int, int]], model_name: str, lan
 SYNC_PARTS = 6
 
 
+def film_verdict(cues: list[srt.Cue], words: list[Word]) -> dict:
+    """sync_verdict over the whole film, in SYNC_PARTS parts."""
+    end = max([c.end for c in cues] + [round(w.end * 1000) for w in words], default=0)
+    spans = [(end * i // SYNC_PARTS, end * (i + 1) // SYNC_PARTS) for i in range(SYNC_PARTS)]
+    return sync_verdict(text_offsets(cues, words), spans)
+
+
 def sync_from_words(timing: Path, words_path: Path) -> dict:
     """The sync check over the whole film, from the words `words` saved."""
     cues, _ = srt.parse(timing)
     found = json.loads(words_path.read_text(encoding="utf-8"))
     words = [Word(*w) for w in found["words"]]
-    end = max([c.end for c in cues] + [round(w.end * 1000) for w in words], default=0)
-    spans = [(end * i // SYNC_PARTS, end * (i + 1) // SYNC_PARTS) for i in range(SYNC_PARTS)]
-    out = sync_verdict(text_offsets(cues, words), spans)
+    out = film_verdict(cues, words)
     made = {"model": found.get("model"), "device": found.get("device")}
     return {"timing": str(timing), **out, "words": len(words), **made, "whole_film": True}
 
@@ -514,6 +609,91 @@ def sync(video: Path, timing: Path, language: str | None, model_name: str) -> di
     words, device = window_words(video, spans, model_name, language)
     out = sync_verdict(text_offsets(cues, words), spans)
     return {"timing": str(timing), **out, "words": len(words), "model": model_name, "device": device}
+
+
+# Choosing the timing file by the speech it holds (`cover`). A file can fit
+# the film and still leave out the short lines of a busy scene. A word said
+# is held when its middle lies within COVER_NEAR_MS of a cue that says
+# something, once the file is moved as the sync check says. Another file in
+# the same language takes the place of the most certain one when it can be
+# lined up with the speech and leaves out COVER_GAIN of the words less. On
+# one 2003 test film the hash-matched file left out 10.6% of the words said
+# (101 stretches) and a hearing-impaired file 0.4% (2); on 10 other films
+# with two or more files in the film's language, every file left out about
+# as much as the most certain one, so none changed.
+COVER_NEAR_MS = 300
+COVER_GAIN = 0.02
+# Words no cue holds, this many or more in a row with no pause over
+# COVER_PAUSE_MS, are one stretch of speech the file leaves out.
+COVER_RUN_WORDS = 3
+COVER_PAUSE_MS = 1500
+
+
+def speech_held(cues: list[srt.Cue], words: list[Word], shift_ms: int = 0, scale: float = 1.0) -> dict:
+    """How much of the speech the cues hold once moved by `shift_ms` and
+    `scale` as `srt.py shift` would: `left_out`, the share of the words said
+    that no cue saying something holds (COVER_NEAR_MS either side), and
+    `stretches`, the runs of COVER_RUN_WORDS or more such words."""
+    spans = sorted(
+        (round(c.start * scale) + shift_ms - COVER_NEAR_MS, round(c.end * scale) + shift_ms + COVER_NEAR_MS)
+        for c in cues
+        if cue_words(c)
+    )
+    merged: list[list[int]] = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    starts = [a for a, _ in merged]
+    said = sorted(round((w.start + w.end) * 500) for w in words if is_speech(w.text))
+    missed = stretches = run = 0
+    last = None
+    for t in said:
+        i = bisect.bisect_right(starts, t) - 1
+        if i >= 0 and t <= merged[i][1]:
+            stretches += run >= COVER_RUN_WORDS
+            run = 0
+        else:
+            missed += 1
+            if last is not None and run and t - last > COVER_PAUSE_MS:
+                stretches += run >= COVER_RUN_WORDS
+                run = 0
+            run += 1
+            last = t
+    stretches += run >= COVER_RUN_WORDS
+    share = round(missed / len(said), 4) if said else None
+    return {"words_said": len(said), "left_out_words": missed, "left_out": share, "stretches_left_out": stretches}
+
+
+def pick_timing(rows: list[dict]) -> int:
+    """Which of `rows` (the cover rows, most certain timing first) to time
+    from: the first, unless another that line timing can follow
+    (`line_timing`) leaves out COVER_GAIN of the speech less; then the one
+    of those that leaves out least."""
+    first = rows[0]["left_out"]
+    able = [i for i, r in enumerate(rows) if r["line_timing"] and r["left_out"] is not None]
+    if first is None or not able:
+        return 0
+    best = min(able, key=lambda i: (rows[i]["left_out"], i))
+    # The shares are rounded, so round the gap too: 0.03 - 0.01 is just under 0.02.
+    return best if round(first - rows[best]["left_out"], 4) >= COVER_GAIN else 0
+
+
+def cover(timings: list[Path], words_path: Path) -> dict:
+    """Each file's sync verdict and the speech it holds once moved as that
+    verdict says, and the file to time from (pick_timing)."""
+    found = json.loads(words_path.read_text(encoding="utf-8"))
+    words = [Word(*w) for w in found["words"]]
+    rows = []
+    for path in timings:
+        cues, _ = srt.parse(path)
+        check = film_verdict(cues, words)
+        held = speech_held(cues, words, check["shift_ms"], check["scale"])
+        keep = ("verdict", "shift_ms", "scale", "line_timing")
+        rows.append({"timing": str(path), "cues": len(cues), **{k: check[k] for k in keep}, **held})
+    pick = pick_timing(rows)
+    return {"pick": rows[pick]["timing"], "changed": pick != 0, "candidates": rows}
 
 
 # Listening again at a polish run's human-only lines (`relisten`): at most
@@ -646,6 +826,11 @@ def main(argv: list[str] | None = None) -> None:
     y.add_argument("--timing", type=result.path, required=True)
     y.add_argument("--language", help="the timing file's language as a two-letter code")
     y.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default {MODEL})")
+    c = sub.add_parser("cover")
+    c.add_argument("--words", type=result.path, required=True, help="W/words.json from `words`")
+    c.add_argument(
+        "--timing", type=result.path, action="append", required=True, help="a candidate timing file; most certain first"
+    )
     h = sub.add_parser("relisten")
     h.add_argument("--video", type=result.path, required=True)
     h.add_argument("--work", type=result.path, required=True)
@@ -660,6 +845,8 @@ def main(argv: list[str] | None = None) -> None:
         result.emit(found, a.result)
     elif a.cmd == "words":
         result.emit(words_command(a.video, a.work, a.language, a.model), a.result)
+    elif a.cmd == "cover":
+        result.emit(cover(a.timing, a.words), a.result)
     elif a.cmd == "relisten":
         result.emit(relisten(a.video, a.work, a.language, a.model), a.result)
     else:

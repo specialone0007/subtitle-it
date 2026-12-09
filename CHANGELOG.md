@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.18.2 (2026-12-09)
+
+Fewer lines go missing, and fewer show up late. A run now takes the
+subtitle file that holds the most of what is said, not only the one made
+for this exact copy, so the short lines of a busy scene are no longer
+left out. A file that slowly drifts out of step over the film is
+stretched to fit, so each line still starts with its own words.
+
+Two checks got sharper. A glossary answer that gives two terms their own
+Turkish is read term by term, so correct lines are no longer warned, and
+a line that keeps a human subtitle's italics is shown that line when it
+is fixed. All four were found on one 2003 test film.
+
+- `transcribe.py sync` fits a straight line through each part's offset.
+  When a stretch of at most a frame-rate change brings the file in sync,
+  the verdict says `subtitles drift` and gives `shift_ms` and `scale` for
+  `srt.py shift`. When no stretch fits but every part stays near its
+  speech, `line_timing` is still true. On the test film, 99.5% of 753
+  lines then started on time, where 20 had been late.
+- `transcribe.py cover` is new: it weighs the candidate files in the
+  film's language against the whole-film transcript and counts the words
+  no speaking cue holds. Another file replaces the most certain one when
+  line timing can follow it and it leaves out at least 2 points less of
+  the speech. On the test film it took a file that left out 0.4% of the
+  speech over one that left out 10.6%; on 10 other films it kept the file
+  their runs had used.
+- `bible.py` term rules give a term written as a label of its own Turkish
+  ("lamplighter: fenerci; lamplighting: fenercilik") that Turkish, so a
+  map no longer gives every term its first label. On the test film this
+  removed 10 of its 11 term warnings; over the bibles of 59 work folders,
+  25 of 1428 term decisions change, all to the Turkish they name.
+- `assemble.py fixround` shows a cue that keeps a human line that line as
+  `human:`, and the italics failure says which side has them. The
+  translator keeps a `human:` line's dash count and italics.
+
 ## 0.18.1 (2026-12-09)
 
 A song line that two voices sing together now shows once, not twice in a

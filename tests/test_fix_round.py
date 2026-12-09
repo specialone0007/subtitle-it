@@ -123,8 +123,8 @@ def test_fix_round_hands_over_the_current_turkish(work: Path):
     text = Path(group["fix_file"]).read_text(encoding="utf-8")
     # The reviewed wording, not the seed and not a fresh translation.
     assert (
-        "#3\nfail: italic tags (source and Turkish differ)\nsrc: <i>A voice from far away.</i>\nnow:\nTa uzaklardan bir ses.\n"
-        in text
+        "#3\nfail: italic tags (source has italics, the Turkish has none)\n"
+        "src: <i>A voice from far away.</i>\nnow:\nTa uzaklardan bir ses.\n" in text
     )
     assert "#5" not in text and "#1" not in text
     # The file stays out of W/out, so `check` and `deliver` never see it.
