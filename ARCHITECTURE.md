@@ -75,7 +75,7 @@ copies.
 | `sources.py` | Find films, extract subtitle tracks, validate sources |
 | `opensubtitles.py` | OpenSubtitles login, search and download |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
-| `transcribe.py` | Check the timing file against the speech; save the film's words; listen again where the human Turkish file has a line the timing file lacks; write subtitles from audio as the last resort |
+| `transcribe.py` | Check the timing file against the speech; weigh the timing files by the speech they hold; save the film's words; listen again where the human Turkish file has a line the timing file lacks; write subtitles from audio as the last resort |
 | `align.py` | Find where in the soundtrack each line's own words are said |
 | `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
@@ -153,7 +153,10 @@ the speech with Whisper, as the last resort.
 
 **The timing file.** One file gives every cue its time. It is the file
 whose timing is most certain to fit this exact video, and other files
-are paired onto it by time.
+are paired onto it by time. When line timing runs, the transcript also
+weighs the files in the film's language, since a line the timing file
+lacks is never translated: one that leaves out much more of the speech
+gives way to one that holds it.
 
 **The film's own language.** For a film not in English, the run looks
 for a file in the film's language, even when the video has an English

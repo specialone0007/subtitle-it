@@ -410,6 +410,69 @@ def test_sync_needs_a_video_or_saved_words(tmp_path: Path):
         transcribe.main(["sync", "--timing", str(tmp_path / "t.srt")])
 
 
+def test_speech_held_counts_the_words_no_cue_that_speaks_holds():
+    cues = _lines(60)
+    words = _said(cues, 0)
+    assert transcribe.speech_held(cues, words) == {
+        "words_said": 300,
+        "left_out_words": 0,
+        "left_out": 0.0,
+        "stretches_left_out": 0,
+    }
+    sparse = [c for i, c in enumerate(cues) if i % 3]
+    held = transcribe.speech_held(sparse, words)
+    assert held["left_out_words"] == 100 and held["left_out"] == 0.3333 and held["stretches_left_out"] == 20
+    # A cue that only names a sound says nothing, so the words in its time stay left out.
+    sounds = [_cue(c.n, c.start, "[door slams]") if c.n == 5 else c for c in cues]
+    assert transcribe.speech_held(sounds, words)["left_out_words"] == 5
+
+
+def test_speech_held_moves_the_file_as_the_sync_check_says():
+    cues = _lines(60, gap=6000)
+    words = _said(cues, 3000)
+    assert transcribe.speech_held(cues, words)["left_out"] == 1.0
+    assert transcribe.speech_held(cues, words, shift_ms=-3000)["left_out"] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("rows", "pick"),
+    [
+        ([(0.106, True), (0.106, True), (0.004, True)], 2),
+        ([(0.03, True), (0.015, True)], 0),
+        ([(0.106, True), (0.004, False)], 0),
+        ([(0.106, False), (0.05, True), (0.004, True)], 2),
+        ([(None, True), (0.004, True)], 0),
+    ],
+)
+def test_pick_timing_takes_a_fuller_file_only_when_it_holds_clearly_more_speech(rows, pick):
+    rows = [{"left_out": share, "line_timing": able} for share, able in rows]
+    assert transcribe.pick_timing(rows) == pick
+
+
+def test_cover_picks_the_file_that_holds_the_speech_and_says_how_to_move_it(tmp_path: Path):
+    cues = _lines(240, first=1000)
+    words = _said(cues, 0)
+    sparse = [c for i, c in enumerate(cues) if i % 4]
+    late = [srt.Cue(c.n, c.start + 2500, c.end + 2500, "", c.lines) for c in cues]
+    for name, file_cues in (("certain.srt", sparse), ("fuller.srt", late)):
+        numbered = [
+            srt.Cue(i + 1, c.start, c.end, f"{srt.fmt_ms(c.start)} --> {srt.fmt_ms(c.end)}", c.lines)
+            for i, c in enumerate(file_cues)
+        ]
+        srt.write(tmp_path / name, numbered)
+    said = [[w.start, w.end, w.text] for w in words]
+    (tmp_path / "words.json").write_text(json.dumps({"words": said}), encoding="utf-8")
+    out_path = tmp_path / "out.json"
+    timings = ["--timing", str(tmp_path / "certain.srt"), "--timing", str(tmp_path / "fuller.srt")]
+    transcribe.main(["--result", str(out_path), "cover", "--words", str(tmp_path / "words.json"), *timings])
+    out = json.loads(out_path.read_text(encoding="utf-8"))
+    assert out["pick"] == str(tmp_path / "fuller.srt") and out["changed"] is True
+    certain, fuller = out["candidates"]
+    assert certain["left_out"] == 0.25 and certain["stretches_left_out"] == 60 and certain["line_timing"] is True
+    assert fuller["verdict"].startswith("subtitles are") and fuller["shift_ms"] == -2500 + transcribe.WHISPER_LEAD_MS
+    assert fuller["left_out"] == 0.0 and fuller["cues"] == 240
+
+
 def test_sync_verdict_gives_no_offset_to_a_stretch_with_few_matches():
     spans = [(0, 100_000), (100_000, 200_000)]
     few = transcribe.SYNC_WINDOW_MIN_MATCHES - 1

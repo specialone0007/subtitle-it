@@ -162,6 +162,22 @@ did. It reads the file again, and transcribes nothing, when an earlier
 run made it for this video. Say in one line that it runs. When it does
 not run, keep the reason for the report.
 
+The speech each file holds. A file can fit the film and still leave out
+the short lines of a busy scene, and a line the timing file lacks is
+never translated. So when line timing runs and another candidate in the
+timing file's language passed validation (with the same skips as above),
+the choice waits for the transcript: wait for the notice that `words` is
+done, then run
+`transcribe.py cover --words 'WORK/words.json' --timing '<file>'` with
+one `--timing` per such candidate, the timing file picked above first and
+the rest in the same order. When its `changed` is true, its `pick` is the
+timing file from here on, and the text to translate from too when that
+was the timing file; the file it replaced is a candidate like any other,
+for the cross-check too. Say in one line which file it took and how much
+of the speech each left out (`left_out`, `stretches_left_out`), and keep
+its `candidates` for the report. When `words` failed, keep the file
+picked above.
+
 Before pairing another file onto the timing file, run
 `srt.py fit TIMING OTHER`. It finds the one constant shift that lines the
 files up (editions often differ by a logo or intro of several seconds),
@@ -813,12 +829,16 @@ a film's lines, not every line), the share of them that start within
 600 ms off (`off`) or cut short before its last word (`cut_short`).
 
 Write `WORK/report.md`: sources and timing confidence (for a file made
-from the audio, say so and name the model and device; in a polish run, the
+from the audio, say so and name the model and device; when
+`transcribe.py cover` took another file, each candidate's `left_out` and
+`stretches_left_out`; in a polish run, the
 Turkish file it started from, how many cues the fixer and the reviewers
 changed, and how many lines are still softer than the source), the check
 of the timing file against the speech (its `offset_ms`, `matches`,
 `spread_ms` and verdict, and whether the files were shifted and by how
-much; or why it did not run), line timing (that it ran, or why not, and the
+much; or why it did not run), line timing (that it ran, or why not; when
+it went on through an offset that drifts, each part's `offset_ms` from the
+check's `windows` and its `part_agreeing`; the
 warning of step 2 when `timing_chained` called for it; from `retime.py plan`
 its `verdict`, how many of the `spoken` lines the soundtrack placed
 (`sound.lines`; or why `align.py read` did not run), how many of the rest the speech could `read`, the

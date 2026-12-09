@@ -22,6 +22,7 @@ subtitle file exists on disk or on OpenSubtitles.
     uv run transcribe.py words --video V --work W [--language xx] [--model NAME]
     uv run transcribe.py sync  --timing T (--video V | --words W/words.json) [--language xx] [--model NAME]
     uv run transcribe.py relisten --video V --work W [--language xx] [--model NAME]
+    uv run transcribe.py cover --words W/words.json --timing A [--timing B ...]
 
 `run` extracts the audio with ffmpeg and transcribes it with faster-whisper
 (default model large-v3-turbo) on the GPU when there is one, else on the
@@ -71,6 +72,14 @@ RELISTEN_MIN_WORDS of them is a candidate. W/heard.json lists the
 candidates, each with its human line, what was heard and the lines around
 it, for the speech-checker agent, which writes its verdicts to the file
 named in `out`; `prepare.py build --heard` adds the lines it confirmed.
+
+`cover` weighs candidate timing files in the film's spoken language,
+listed most certain first, by the speech each holds: every word in
+W/words.json that no cue saying something holds, once the file is moved
+as the sync check says. It gives each file's verdict, `shift_ms`, `scale`,
+`line_timing`, the share of the words it leaves out and the stretches of
+speech it leaves out, and `pick`: the first file, unless another that line
+timing can follow leaves out COVER_GAIN of the words less.
 
 PyTorch is listed only so that its CUDA libraries are on hand for the GPU;
 it is the same download the audio hints use.
@@ -575,14 +584,19 @@ def window_words(video: Path, spans: list[tuple[int, int]], model_name: str, lan
 SYNC_PARTS = 6
 
 
+def film_verdict(cues: list[srt.Cue], words: list[Word]) -> dict:
+    """sync_verdict over the whole film, in SYNC_PARTS parts."""
+    end = max([c.end for c in cues] + [round(w.end * 1000) for w in words], default=0)
+    spans = [(end * i // SYNC_PARTS, end * (i + 1) // SYNC_PARTS) for i in range(SYNC_PARTS)]
+    return sync_verdict(text_offsets(cues, words), spans)
+
+
 def sync_from_words(timing: Path, words_path: Path) -> dict:
     """The sync check over the whole film, from the words `words` saved."""
     cues, _ = srt.parse(timing)
     found = json.loads(words_path.read_text(encoding="utf-8"))
     words = [Word(*w) for w in found["words"]]
-    end = max([c.end for c in cues] + [round(w.end * 1000) for w in words], default=0)
-    spans = [(end * i // SYNC_PARTS, end * (i + 1) // SYNC_PARTS) for i in range(SYNC_PARTS)]
-    out = sync_verdict(text_offsets(cues, words), spans)
+    out = film_verdict(cues, words)
     made = {"model": found.get("model"), "device": found.get("device")}
     return {"timing": str(timing), **out, "words": len(words), **made, "whole_film": True}
 
@@ -595,6 +609,90 @@ def sync(video: Path, timing: Path, language: str | None, model_name: str) -> di
     words, device = window_words(video, spans, model_name, language)
     out = sync_verdict(text_offsets(cues, words), spans)
     return {"timing": str(timing), **out, "words": len(words), "model": model_name, "device": device}
+
+
+# Choosing the timing file by the speech it holds (`cover`). A file can fit
+# the film and still leave out the short lines of a busy scene. A word said
+# is held when its middle lies within COVER_NEAR_MS of a cue that says
+# something, once the file is moved as the sync check says. Another file in
+# the same language takes the place of the most certain one when it can be
+# lined up with the speech and leaves out COVER_GAIN of the words less. On
+# one 2003 test film the hash-matched file left out 10.6% of the words said
+# (101 stretches) and a hearing-impaired file 0.4% (2); on 10 other films
+# with two or more files in the film's language, every file left out about
+# as much as the most certain one, so none changed.
+COVER_NEAR_MS = 300
+COVER_GAIN = 0.02
+# Words no cue holds, this many or more in a row with no pause over
+# COVER_PAUSE_MS, are one stretch of speech the file leaves out.
+COVER_RUN_WORDS = 3
+COVER_PAUSE_MS = 1500
+
+
+def speech_held(cues: list[srt.Cue], words: list[Word], shift_ms: int = 0, scale: float = 1.0) -> dict:
+    """How much of the speech the cues hold once moved by `shift_ms` and
+    `scale` as `srt.py shift` would: `left_out`, the share of the words said
+    that no cue saying something holds (COVER_NEAR_MS either side), and
+    `stretches`, the runs of COVER_RUN_WORDS or more such words."""
+    spans = sorted(
+        (round(c.start * scale) + shift_ms - COVER_NEAR_MS, round(c.end * scale) + shift_ms + COVER_NEAR_MS)
+        for c in cues
+        if cue_words(c)
+    )
+    merged: list[list[int]] = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    starts = [a for a, _ in merged]
+    said = sorted(round((w.start + w.end) * 500) for w in words if is_speech(w.text))
+    missed = stretches = run = 0
+    last = None
+    for t in said:
+        i = bisect.bisect_right(starts, t) - 1
+        if i >= 0 and t <= merged[i][1]:
+            stretches += run >= COVER_RUN_WORDS
+            run = 0
+        else:
+            missed += 1
+            if last is not None and run and t - last > COVER_PAUSE_MS:
+                stretches += run >= COVER_RUN_WORDS
+                run = 0
+            run += 1
+            last = t
+    stretches += run >= COVER_RUN_WORDS
+    share = round(missed / len(said), 4) if said else None
+    return {"words_said": len(said), "left_out_words": missed, "left_out": share, "stretches_left_out": stretches}
+
+
+def pick_timing(rows: list[dict]) -> int:
+    """Which of `rows` (the cover rows, most certain timing first) to time
+    from: the first, unless another that line timing can follow
+    (`line_timing`) leaves out COVER_GAIN of the speech less; then the one
+    of those that leaves out least."""
+    first = rows[0]["left_out"]
+    able = [i for i, r in enumerate(rows) if r["line_timing"] and r["left_out"] is not None]
+    if first is None or not able:
+        return 0
+    best = min(able, key=lambda i: (rows[i]["left_out"], i))
+    return best if first - rows[best]["left_out"] >= COVER_GAIN else 0
+
+
+def cover(timings: list[Path], words_path: Path) -> dict:
+    """Each file's sync verdict and the speech it holds once moved as that
+    verdict says, and the file to time from (pick_timing)."""
+    found = json.loads(words_path.read_text(encoding="utf-8"))
+    words = [Word(*w) for w in found["words"]]
+    rows = []
+    for path in timings:
+        cues, _ = srt.parse(path)
+        check = film_verdict(cues, words)
+        held = speech_held(cues, words, check["shift_ms"], check["scale"])
+        keep = ("verdict", "shift_ms", "scale", "line_timing")
+        rows.append({"timing": str(path), "cues": len(cues), **{k: check[k] for k in keep}, **held})
+    pick = pick_timing(rows)
+    return {"pick": rows[pick]["timing"], "changed": pick != 0, "candidates": rows}
 
 
 # Listening again at a polish run's human-only lines (`relisten`): at most
@@ -727,6 +825,11 @@ def main(argv: list[str] | None = None) -> None:
     y.add_argument("--timing", type=result.path, required=True)
     y.add_argument("--language", help="the timing file's language as a two-letter code")
     y.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default {MODEL})")
+    c = sub.add_parser("cover")
+    c.add_argument("--words", type=result.path, required=True, help="W/words.json from `words`")
+    c.add_argument(
+        "--timing", type=result.path, action="append", required=True, help="a candidate timing file; most certain first"
+    )
     h = sub.add_parser("relisten")
     h.add_argument("--video", type=result.path, required=True)
     h.add_argument("--work", type=result.path, required=True)
@@ -741,6 +844,8 @@ def main(argv: list[str] | None = None) -> None:
         result.emit(found, a.result)
     elif a.cmd == "words":
         result.emit(words_command(a.video, a.work, a.language, a.model), a.result)
+    elif a.cmd == "cover":
+        result.emit(cover(a.timing, a.words), a.result)
     elif a.cmd == "relisten":
         result.emit(relisten(a.video, a.work, a.language, a.model), a.result)
     else:
