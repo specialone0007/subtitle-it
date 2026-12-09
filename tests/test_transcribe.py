@@ -279,7 +279,7 @@ def test_text_offsets_find_a_shift_longer_than_the_gap_between_lines():
 def test_sync_verdict_says_how_late_and_how_to_shift():
     pairs = [(i * 1000, 660 + (i % 7) * 10 - 30) for i in range(80)]
     r = transcribe.sync_verdict(pairs, lead_ms=0)
-    assert r["verdict"] == "subtitles are 660 ms late" and r["shift_ms"] == -660
+    assert r["verdict"] == "subtitles are 660 ms late" and r["shift_ms"] == -660 and r["line_timing"] is True
     assert r["matches"] == 80 and r["agreeing"] == 1.0 and r["spread_ms"] <= 40
     early = transcribe.sync_verdict([(i, -1234) for i in range(40)], lead_ms=0)
     assert early["verdict"] == "subtitles are 1234 ms early" and early["shift_ms"] == 1230
@@ -294,18 +294,19 @@ def test_sync_verdict_takes_whispers_lead_off_the_median():
 def test_sync_verdict_leaves_an_in_sync_file_alone():
     pairs = [(i * 1000, (i * 37) % 400 - 200) for i in range(60)]
     r = transcribe.sync_verdict(pairs, lead_ms=0)
-    assert r["verdict"] == "in sync" and r["shift_ms"] == 0
+    assert r["verdict"] == "in sync" and r["shift_ms"] == 0 and r["line_timing"] is True
 
 
 def test_sync_verdict_needs_enough_lines():
     r = transcribe.sync_verdict([(i, 700) for i in range(transcribe.SYNC_MIN_MATCHES - 1)])
     assert r["verdict"].startswith("too little speech matched") and r["shift_ms"] == 0 and r["offset_ms"] is None
+    assert r["line_timing"] is False
 
 
 def test_sync_verdict_will_not_shift_when_the_gaps_scatter():
     pairs = [(i * 1000, (i * 7919) % 6000 - 3000) for i in range(60)]
     r = transcribe.sync_verdict(pairs, lead_ms=0)
-    assert r["verdict"].startswith("no steady offset") and r["shift_ms"] == 0
+    assert r["verdict"].startswith("no steady offset") and r["shift_ms"] == 0 and r["line_timing"] is False
 
 
 def test_sync_verdict_will_not_shift_an_offset_that_changes_through_the_film():
@@ -314,6 +315,68 @@ def test_sync_verdict_will_not_shift_an_offset_that_changes_through_the_film():
     r = transcribe.sync_verdict(pairs, spans, lead_ms=0)
     assert [w["offset_ms"] for w in r["windows"]] == [600, 900, 1500]
     assert r["verdict"].startswith("offset changes through the film") and r["shift_ms"] == 0
+
+
+def test_sync_stretches_a_file_that_drifts_and_the_stretch_puts_it_in_sync():
+    # Lines come 900 ms late at the start and 300 ms early at the end, a file
+    # 0.02% fast: no single shift fits, a small stretch does.
+    cues = _lines(600, gap=10_000, first=1000)
+    end = cues[-1].start
+    drift = [round(900 - 1200 * c.start / end) + (i * 53) % 400 - 200 for i, c in enumerate(cues)]
+    words = _said(cues, 0, [-d for d in drift])
+    spans = [(end * i // 6, end * (i + 1) // 6) for i in range(6)]
+    r = transcribe.sync_verdict(transcribe.text_offsets(cues, words), spans, lead_ms=0)
+    assert r["verdict"].startswith("subtitles drift from") and r["line_timing"] is True
+    assert abs(r["shift_ms"] + 900) <= 60 and abs(r["scale"] - (1 + 1200 / end)) < 0.00002
+    stretched = srt.shift(cues, r["shift_ms"], r["scale"])
+    assert transcribe.sync_verdict(transcribe.text_offsets(stretched, words), spans, lead_ms=0)["verdict"] == "in sync"
+
+
+def test_sync_verdict_stretches_a_drift_too_uneven_for_one_shift():
+    spans = [(i * 1_000_000, (i + 1) * 1_000_000) for i in range(6)]
+    part_offsets = [800, 600, 500, 70, -120, -150]
+    pairs = [(i * 1_000_000 + k * 20_000, o + (k * 37) % 600 - 300) for i, o in enumerate(part_offsets) for k in range(40)]
+    r = transcribe.sync_verdict(pairs, spans, lead_ms=0)
+    assert r["verdict"].startswith("subtitles drift from") and r["line_timing"] is True
+    assert r["shift_ms"] < 0 and 1 < r["scale"] <= 1 + transcribe.SYNC_MAX_STRETCH
+
+
+def test_sync_verdict_will_not_stretch_further_than_a_frame_rate_change():
+    # 0.3% fast: three times 24 fps against 23.976, so not a drift to stretch.
+    spans = [(i * 1_000_000, (i + 1) * 1_000_000) for i in range(6)]
+    pairs = [(s, round(0.003 * s)) for s in range(0, 6_000_000, 20_000)]
+    r = transcribe.sync_verdict(pairs, spans, lead_ms=0)
+    assert not r["verdict"].startswith("subtitles drift") and r["scale"] == 1.0 and r["shift_ms"] == 0
+    assert r["line_timing"] is False
+
+
+def test_sync_verdict_lets_line_timing_through_a_jump_no_stretch_fits():
+    # The offset jumps from +1.4 s to -0.1 s halfway: no straight line fits,
+    # but every part stays within reach of its lines' own words.
+    spans = [(i * 1_000_000, (i + 1) * 1_000_000) for i in range(6)]
+    part_offsets = [1400, 1400, 1400, -100, -100, -100]
+    pairs = [(i * 1_000_000 + k * 20_000, o + (k * 37) % 600 - 300) for i, o in enumerate(part_offsets) for k in range(40)]
+    r = transcribe.sync_verdict(pairs, spans, lead_ms=0)
+    assert r["verdict"].startswith("no steady offset") and r["shift_ms"] == 0 and r["scale"] == 1.0
+    assert r["line_timing"] is True and r["part_agreeing"] >= transcribe.SYNC_MIN_AGREEING
+
+
+def test_sync_verdict_keeps_line_timing_off_when_a_stretch_is_seconds_off():
+    spans = [(0, 100_000), (100_000, 200_000), (200_000, 300_000)]
+    pairs = [(s * 1000, 600 if s < 100 else 900 if s < 200 else 3000) for s in range(0, 300, 5)]
+    r = transcribe.sync_verdict(pairs, spans, lead_ms=0)
+    assert r["verdict"].startswith("offset changes through the film") and r["scale"] == 1.0
+    assert r["line_timing"] is False
+
+
+def test_sync_verdict_keeps_line_timing_off_when_the_gaps_scatter_in_every_stretch():
+    # Every stretch's offset is within reach, but its lines do not agree on it.
+    spans = [(0, 20_000), (20_000, 40_000), (40_000, 60_000)]
+    pairs = [(i * 1000, (i * 7919) % 6000 - 3000) for i in range(60)]
+    r = transcribe.sync_verdict(pairs, spans, lead_ms=0)
+    assert all(abs(w["offset_ms"]) <= transcribe.SYNC_LINE_REACH_MS for w in r["windows"])
+    assert r["verdict"].startswith("no steady offset") and r["line_timing"] is False
+    assert r["part_agreeing"] < transcribe.SYNC_MIN_AGREEING
 
 
 def test_sync_check_finds_a_late_file_and_passes_one_in_sync():
@@ -338,7 +401,7 @@ def test_sync_reads_the_whole_film_from_saved_words(tmp_path: Path):
         ["--result", str(out_path), "sync", "--timing", str(tmp_path / "t.srt"), "--words", str(tmp_path / "words.json")]
     )
     out = json.loads(out_path.read_text(encoding="utf-8"))
-    assert out["verdict"] == "subtitles are 650 ms late" and out["shift_ms"] == -650
+    assert out["verdict"] == "subtitles are 650 ms late" and out["shift_ms"] == -650 and out["line_timing"] is True
     assert out["whole_film"] is True and len(out["windows"]) == transcribe.SYNC_PARTS and out["model"] == "small"
 
 

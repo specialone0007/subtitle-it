@@ -313,28 +313,33 @@ subtitle file. In this order:
    on a CPU; the first time it downloads the Whisper model that
    `transcribe.py run` uses, about 1.6 GB). Either way it matches each
    cue's first words to where they are said. Keep its `offset_ms`,
-   `matches`, `spread_ms` and `verdict` for the report.
-   - `verdict` starting `subtitles are` (more than 300 ms off): shift every
+   `matches`, `spread_ms`, `verdict` and `line_timing` for the report.
+   - `verdict` starting `subtitles are` (more than 300 ms off) or
+     `subtitles drift` (late at one end of the film and early at the
+     other, by an offset that changes steadily): shift every
      file you passed to `build` as `--timing`, `--source`, `--en` or
      `--forced-track`, and in a polish run the fitted Turkish file, by its
-     `shift_ms`:
-     `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms>`.
+     `shift_ms` and `scale`:
+     `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms> --scale <scale>`.
      Do not build here: the builds of items 6 and 8 take the shifted
      files in their places (the `--track` files stay as they are: `build`
      lines them up itself). Nothing cites a cue number yet, so those are
      plain builds, not the `--shift-ms` rebuild of step 3–5. From here on
      the shifted files are the timing, source, English and Turkish files.
-     Say the shift in one line.
+     Say the shift in one line, and the stretch when `scale` is not 1.
    - `in sync`: nothing to change.
    - Any other verdict (too little speech matched, no steady offset, an
      offset that changes through the film) or a failure: say it in one
-     line, change nothing, and let the speakers check of step 3–5 judge.
-     Line timing does not go on: a file that does not fit the film as a
-     whole cannot be read line by line. Say so in the report.
+     line and change nothing. When `line_timing` is true, the offset
+     drifts but every part of the film stays close enough to its speech
+     for each line to be found by its own words: line timing still goes
+     on, and the same line says so. Otherwise let the speakers check of
+     step 3–5 judge. Line timing does not go on: a file this far from the
+     film cannot be read line by line. Say so in the report.
    Never shift on the other tracks' word alone.
 
-   Each line. When line timing runs and the verdict was `in sync` or the
-   files were shifted, first run
+   Each line. When line timing runs and the check's `line_timing` is true
+   (in sync, shifted, or drifting within reach), first run
    `align.py read --video V --work WORK --timing T --language <the timing file's language>`
    in the background (the Bash tool's `run_in_background`: it runs longer
    than a Bash call may), and wait for the notice that it ended. It finds
@@ -470,8 +475,9 @@ Mark `hints_bible` with this step's first command.
    `--result` file as usual. Add `--no-sync-check` when the timing file came
    from the audio (`transcribe.py`): its times are the audio's own, so
    there is nothing to check. Add it too when step 2's check of the timing
-   file against the speech said `in sync` or shifted the files: the audio
-   has been checked already, and more closely. Otherwise, when `build`'s
+   file against the speech said `in sync` or shifted the files, or line
+   timing went on: the audio has been checked already, and more closely,
+   and each line has its own time. Otherwise, when `build`'s
    `on_screen.tracks_offset.check_audio` was true, add
    `--expect-offset-ms <its offset_ms>`: an audio offset near the tracks'
    one is then taken even when it does not stand out on its own.
@@ -504,7 +510,7 @@ Mark `hints_bible` with this step's first command.
      `--shift-ms` is the same number the files were shifted by: `build` moves the on-screen entries by it instead of
      finding them again, so every cue keeps its number. It always counts from the files of the first build, so
      running the same rebuild again moves nothing twice. This rebuild never takes `--retime`: line timing went on
-     only after step 2's check said `in sync` or shifted the files, and the audio step then ran with
+     only when step 2's check gave `line_timing` true, and the audio step then ran with
      `--no-sync-check`. Never pass `--screen`, `--human` or `--heard` here: an entry read from the picture
      keeps its video times and its number, and is shown at its own time, or left out, by where the shifted lines now fall around that time; the draft is written in time order. Then run `speakers.py run` once
      more (in the foreground), since the voices were matched on the old

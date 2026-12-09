@@ -179,8 +179,11 @@ cue by its number.
 
 The check matches words, not speech starts, so a neighbouring line
 cannot pass for the right one in dense talk. An offset that changes
-through the film is a different cut or drift. No single shift fixes
-that, so nothing moves.
+steadily through the film means the file was timed at a slightly
+different speed, so a small stretch fixes it; one that jumps is a
+different cut, and nothing moves. When every part of the film still
+stays close to its speech, line timing below gives each line its own
+time anyway.
 
 #### Step 2: Line timing
 
