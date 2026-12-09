@@ -9,12 +9,14 @@ the driving had stopped. Both were found on one 2026 film.
 
 - `prepare.py build` keeps one turn of a cue whose turns are all lyrics
   holding the same words, or an echo of them, in the source, English and
-  timing text. The dash check then asks the Turkish for one line. Speech
-  said twice ("- No. / - No.") stays two turns.
+  timing text. The dash check then asks the Turkish for one line, and a
+  polish run's seed keeps one turn of a human file that writes the lyric
+  once a voice. Speech said twice ("- No. / - No.") stays two turns.
 - The pack's first principle says the Turkish shows the scene only as far
-  as its lines do. The "Shall we?" line folds into "questions stay
-  questions, with the verb the scene gives", so the pack stays within its
-  size limit.
+  as its lines do. The "Shall we?" and "Do you?" line folds into the
+  commands rule, now "questions stay questions, with the verb the scene
+  gives", with "Öyle mi?" still offered for a bare "Can you?", so the pack
+  stays within its size limit.
 
 ## 0.18.0 (2026-12-08)
 

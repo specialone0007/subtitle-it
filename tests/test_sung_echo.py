@@ -1,6 +1,7 @@
 """A lyric two voices sing at once, which a hearing-impaired file writes
 once a voice ("- ♪ Call on me ♪ / - ♪ Call on me ♪"): the build keeps it
-once, so the Turkish shows it once and no check asks for the second line."""
+once, and so does a polish run's seed when the human file writes it twice,
+so the Turkish shows it once and no check asks for the second line."""
 
 import json
 from pathlib import Path
@@ -107,5 +108,25 @@ def test_a_human_file_with_the_lyric_once_is_not_flagged(work: Path, tmp_path: P
     tr = "".join(f"{n}\n{ts}\n{TR[n]}\n\n" for n, ts in enumerate(times, 1))
     (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
     polish.seed(work, tmp_path / "tr.srt")
+    polish.flags(work)
+    assert "dialogue dashes" not in (work / polish.FLAG_FILE).read_text(encoding="utf-8")
+
+
+def test_a_human_file_with_the_lyric_once_a_voice_seeds_it_once(work: Path, tmp_path: Path):
+    times = [c.ts for c in srt.parse(tmp_path / "film.en.srt")[0]]
+    twice = {
+        **TR,
+        1: "- <i>♪ Liman ışıkları çağırıyor ♪</i>\n- <i>♪ Liman ışıkları çağırıyor ♪</i>",
+        2: "<i>- ♪ Beni eve çağırıyor ♪</i>\n<i>- ♪ ...eve çağırıyor ♪</i>",
+    }
+    tr = "".join(f"{n}\n{ts}\n{twice[n]}\n\n" for n, ts in enumerate(times, 1))
+    (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
+    polish.seed(work, tmp_path / "tr.srt")
+    seeded = (work / "out" / polish.SEED_FILE).read_text(encoding="utf-8")
+    blocks = {int(b.split("\n")[0]): b.split("\n")[1:] for b in seeded.strip().split("\n\n")}
+    assert blocks[1] == [TR[1]]
+    assert blocks[2] == [TR[2]]
+    # Speech said twice keeps both people's turns.
+    assert blocks[3] == ["- Bekle.", "- Bekle."]
     polish.flags(work)
     assert "dialogue dashes" not in (work / polish.FLAG_FILE).read_text(encoding="utf-8")

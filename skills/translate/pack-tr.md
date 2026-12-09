@@ -80,7 +80,7 @@ English habits that give a translation away, one per line:
 
 ## Grammar traps
 
-- Commands stay commands and questions stay questions, with the verb the scene gives: "Stop!" → "Dur!", "Shall we?" at a set table → "Oturalım mı?", "I can swim." "Can you?" → "Yüzebilir misin?". Never the -mak/-mek form ("Gelmek.").
+- Commands stay commands and questions stay questions, with the verb the scene gives: "Stop!" → "Dur!", "Shall we?" at a set table → "Oturalım mı?", "I can swim." "Can you?" → "Yüzebilir misin?" or "Öyle mi?". Never the -mak/-mek form.
 - Fillers by meaning, never by dictionary:
   - "Well..." → "Şey..." or "Peki..." (never "Kuyu")
   - "So..." → "Yani..." or "Eee..." (not "Bu yüzden" unless it really means "therefore")
