@@ -1249,6 +1249,31 @@ def sound_turn(
     return i + 1
 
 
+def sung_echo(lines: list[str]) -> list[str] | None:
+    """A lyric sung by two voices at once, which a hearing-impaired file
+    writes once a voice, each with its dash ("- ♪ Call on me ♪ / - ♪ Call on
+    me ♪"): the one turn that holds every voice's words, with no dash, or
+    None. Every turn must be a lyric, and its words those of the longest
+    turn or a run of them, such as an echo of its end ("- ♪ I can't stay
+    ♪ / - ♪ ...can't stay ♪"). Speech said twice ("- No. / - No.") is two
+    people answering, and is never one."""
+    parts = turns(lines)
+    if len(parts) < 2 or not all(is_lyric(p) for p in parts):
+        return None
+    words = [re.findall(r"[^\W_]+", strip_tags(" ".join(p)).lower()) for p in parts]
+    full = max(words, key=len)
+    if not all(w and any(full[i : i + len(w)] == w for i in range(len(full) - len(w) + 1)) for w in words):
+        return None
+    kept = [undash(ln) for ln in parts[words.index(full)]]
+    if any("<i>" in ln or "</i>" in ln for ln in lines):
+        # The italics may open in one voice's line and close in another's.
+        kept = [ln.replace("<i>", "").replace("</i>", "") for ln in kept]
+        if whole_italic(lines):
+            kept[0] = "<i>" + kept[0]
+            kept[-1] = kept[-1] + "</i>"
+    return kept
+
+
 def _coverage(a: list[Cue], b: list[Cue]) -> list[float]:
     """For each cue of `a`, the share of its time covered by cues of `b`.
     Both lists sorted by start time."""

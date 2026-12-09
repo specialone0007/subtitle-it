@@ -282,6 +282,10 @@ def seed(work: Path, tr_path: Path) -> dict:
                 # its source is two cues' lines, with marks of their own.
                 prev = timing[i - 1].lines if i else None
                 row = rows.get(c.n, {})
+                if not srt.dash_lines(c.lines):
+                    # A lyric two voices sing at once, which the build keeps
+                    # once (`srt.sung_echo`), stays once in the Turkish too.
+                    lines = srt.sung_echo(lines) or lines
                 lines, changed = match_form(c.lines, lines, assemble.song_cue(row), prev, bool(row.get("sound_turn")))
                 reformed += changed
             seeded += 1

@@ -1407,6 +1407,12 @@ def build(
             # with the sound. Where the timing file has words, the source's
             # text is the line, whatever it says.
             src_lines = []
+        if c.n not in screen:
+            # A lyric two voices sing at once, written once a voice: the
+            # work holds it once, so it is translated and shown once.
+            timing_lines = srt.sung_echo(timing_lines) or timing_lines
+            src_lines = srt.sung_echo(src_lines) or src_lines
+            en_lines = en_lines and (srt.sung_echo(en_lines) or en_lines)
         # A cue whose own text and source text are only sound descriptions
         # and labels has nothing to translate: it is left out of the work
         # and of the delivered file. When the source is another file and

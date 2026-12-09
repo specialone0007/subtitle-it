@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.18.1 (2026-12-09)
+
+A song line that two voices sing together now shows once, not twice in a
+row with a dash each. A short shout such as "Go!" is no longer made more
+specific than the scene shows: "Bas!" was kept from a human file after
+the driving had stopped. Both were found on one 2026 film.
+
+- `prepare.py build` keeps one turn of a cue whose turns are all lyrics
+  holding the same words, or an echo of them, in the source, English and
+  timing text. The dash check then asks the Turkish for one line, and a
+  polish run's seed keeps one turn of a human file that writes the lyric
+  once a voice. Speech said twice ("- No. / - No.") stays two turns.
+- The pack's first principle says the Turkish shows the scene only as far
+  as its lines do. The "Shall we?" and "Do you?" line folds into the
+  commands rule, now "questions stay questions, with the verb the scene
+  gives", with "Öyle mi?" still offered for a bare "Can you?", so the pack
+  stays within its size limit.
+
 ## 0.18.0 (2026-12-08)
 
 Polishing a human Turkish subtitle now loses fewer of its lines. A line

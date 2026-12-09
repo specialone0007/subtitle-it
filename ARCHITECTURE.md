@@ -315,10 +315,11 @@ cue.
 Each translator gets the Turkish language pack (`pack-tr.md`), the film
 bible, your preferences, and its neighbours' chunks for context.
 
-**Songs first.** `prepare.py songs` applies the `Songs` setting. A song
-that is not translated gets no line in any chunk and is not delivered.
-When no file marks the lyrics, the bible writer finds the songs in the
-film's lines.
+**Songs first.** `prepare.py songs` applies the `Songs` setting: a song
+that is not translated gets no line in any chunk and is not delivered. A
+line two voices sing at once is one line, even where the file writes it
+once a voice. When no file marks the lyrics, the bible writer finds the
+songs in the film's lines.
 
 In **a polish run**, `polish.py seed` puts the human file's text on the
 timing file's cues, and `polish.py flags` lists the cues to fix. The
