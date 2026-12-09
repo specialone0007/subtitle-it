@@ -925,7 +925,9 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         elif src_italic != tr_italic and not (tr_italic and sung_here):
             # A song is in italics in Turkish (the pack's Songs rule), also
             # where the source file shows it plain.
-            h(c.n, "italic tags", f"{marks_of} and Turkish differ")
+            # Say which way, so a fix round knows to add them or drop them.
+            has = "has italics" if src_italic else "has no italics"
+            h(c.n, "italic tags", f"{marks_of} {has}, the Turkish {'has' if tr_italic else 'has none'}")
         src_dashes = 0 if speech and srt.dash_lines(src) < 2 else srt.dialogue_dashes(src, prev_lines.get(c.n))
         # A human file may put two speakers on one line ("- Yes. - No."),
         # which counts as one dash line: a rewrite with one line a speaker,
@@ -1315,7 +1317,7 @@ def _who(row: dict, speakers: dict) -> str:
 def _holds_note(row: dict) -> str:
     """What an agent is told about a cue that carries others."""
     cues = ", ".join(map(str, row["carries"]))
-    return f"also holds cue {cues}: one line in the human file; rewrite it only here, with its dash count"
+    return f"also holds cue {cues}: one line in the human file; rewrite it only here, with its dash count and italics"
 
 
 def review_parts(work: Path, size: int = PART_CUES) -> dict:
@@ -2028,6 +2030,10 @@ def fix_round(work: Path, label: str) -> dict:
             failed.setdefault(x["cue"], []).append(x["check"] + (f" ({x['detail']})" if x["detail"] else ""))
     _, rows, _ = load_film(work)
     texts, _ = load_translation(work)
+    # A cue that keeps the human file's dash count and italics (`check`)
+    # shows that line: its source may have other marks. In one 2003 test
+    # film, three rounds kept the source's italics on such a cue.
+    seed = polish_seed(work) or {}
     chunks_file = work / "chunks.json"
     chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() else []
     if not chunks:
@@ -2046,6 +2052,8 @@ def fix_round(work: Path, label: str) -> dict:
         with open(path, "w", encoding="utf-8") as f:
             f.write(f"# fix round {label}, chunk {nn}: {len(cues)} cues\n")
             f.write("# fail = what the check found; src/en = the source; now = the Turkish this cue has now.\n")
+            if seed:
+                f.write("# human = the human file's line: a cue that shows it keeps its dash count and italics.\n")
             f.write("# Start from `now`: change only what the failed check needs, keep the rest word for word.\n\n")
             for n in cues:
                 row = rows.get(n, {})
@@ -2057,6 +2065,8 @@ def fix_round(work: Path, label: str) -> dict:
                 f.write("src: " + prepare._one_line(row.get("source") or row.get("timing_lines")) + "\n")
                 if row.get("en") is not None and row.get("en") != row.get("source"):
                     f.write("en: " + prepare._one_line(row["en"]) + "\n")
+                if (row.get("carries") or row.get(prepare.HEARD)) and n in seed:
+                    f.write("human: " + prepare._one_line(seed[n]) + "\n")
                 f.write("now:\n" + "\n".join(texts.get(n) or [NO_TURKISH]) + "\n\n")
         groups.append(
             {

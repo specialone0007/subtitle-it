@@ -97,6 +97,8 @@ check per cue, not to translate again.
   cue has now). Start from `now`: change only what the failed check
   needs and keep every other word as it is. Translate from the source
   only when `now` says `<none: write this cue>`.
+- A cue with a `human:` line keeps that line's dash count and italics,
+  even where `src:` has other marks.
 - Write only the cues your task names, in the output format above, to
   the path your task gives.
 
