@@ -489,3 +489,43 @@ def test_chained_share_counts_cues_that_start_as_the_one_before_ends():
     # starts a few ms before its end is chained.
     assert srt.chained_share([cue(1, 0, 5000), cue(2, 1000, 3000), cue(3, 9000, 9500)]) == 0.0
     assert srt.chained_share([cue(1, 0, 2000), cue(2, 1980, 4000), cue(3, 9000, 9500)]) == 0.5
+
+
+def _ts(ms: int) -> str:
+    return srt.fmt_ms(ms)
+
+
+def _runaway_file() -> str:
+    """Ten cues two seconds apart; cue 3 ends at twice its start time and
+    starts a few frames before cue 4."""
+    blocks = []
+    for k in range(10):
+        start = 600_000 + k * 2000
+        end = start + 1500
+        text = f"Line {k + 1}."
+        if k == 2:
+            start, end, text = 600_000 + 3 * 2000 - 19, 2 * (600_000 + 3 * 2000 - 19), "Line 4."
+        blocks.append(f"{k + 1}\n{_ts(start)} --> {_ts(end)}\n{text}\n")
+    return "\n".join(blocks)
+
+
+def test_parse_cuts_an_end_time_that_runs_past_later_cues():
+    repairs: list[str] = []
+    cues = srt.parse_text(_runaway_file(), repairs)
+    ghost, real = cues[2], cues[3]
+    assert ghost.end_cut and ghost.end == real.start == 606_000
+    assert ghost.ts == "00:10:05,981 --> 00:10:06,000"
+    assert [c.n for c in cues if c.end_cut] == [3]
+    assert len(repairs) == 1 and repairs[0].startswith("cue 3: end time 00:20:11,962 cut to 00:10:06,000")
+
+
+def test_parse_keeps_a_long_cue_that_few_cues_start_under():
+    # A sign shown for 40 seconds with two lines said under it is meant.
+    text = (
+        "1\n00:00:10,000 --> 00:00:50,000\nHARBOUR OFFICE\n\n"
+        "2\n00:00:12,000 --> 00:00:14,000\nCome in.\n\n"
+        "3\n00:00:20,000 --> 00:00:22,000\nSit down.\n"
+    )
+    repairs: list[str] = []
+    cues = srt.parse_text(text, repairs)
+    assert cues[0].end == 50_000 and not cues[0].end_cut and repairs == []

@@ -43,6 +43,9 @@ class Cue:
     end: int
     ts: str  # the timestamp line exactly as written, stripped
     lines: list[str] = field(default_factory=list)
+    # True when the file gave an end far past later cues and `parse_text`
+    # cut it (`clip_runaway_ends`).
+    end_cut: bool = False
 
     @property
     def text(self) -> str:
@@ -233,14 +236,45 @@ def _from_cp1252(m: re.Match) -> str:
     return bytes([ord(m.group(0))]).decode("cp1252", errors="ignore")
 
 
+# A cue shown longer than RUNAWAY_MS while RUNAWAY_INSIDE or more later
+# cues start has a broken end time, not a long line: one test film's
+# machine-made file held five that ended at twice their start time, up to
+# 94 minutes late, and a player stacked each under every line after it.
+RUNAWAY_MS = 30_000
+RUNAWAY_INSIDE = 3
+
+
+def clip_runaway_ends(cues: list[Cue]) -> list[Cue]:
+    """Cut each broken end time back to the start of the next cue, and
+    return the cues cut. A cue is cut when it lasts over RUNAWAY_MS and at
+    least RUNAWAY_INSIDE cues start after it starts and before it ends.
+    A cut cue has `end_cut` set and a timestamp line that says its new
+    end."""
+    starts = sorted(c.start for c in cues)
+    cut: list[Cue] = []
+    for c in cues:
+        if c.end - c.start <= RUNAWAY_MS:
+            continue
+        first = bisect.bisect_right(starts, c.start)
+        if bisect.bisect_left(starts, c.end) - first < RUNAWAY_INSIDE:
+            continue
+        c.end = starts[first]
+        c.ts = f"{fmt_ms(c.start)} --> {fmt_ms(c.end)}"
+        c.end_cut = True
+        cut.append(c)
+    return cut
+
+
 def parse_text(text: str, repairs: list[str] | None = None) -> list[Cue]:
-    """Parse SRT text into cues, tolerating two common faults.
+    """Parse SRT text into cues, tolerating three common faults.
 
     A timestamp line always starts a new cue, with or without its number
     line above it, even when no blank line comes before it. A block after a
     blank line with no timestamp line in it is more text of the cue above,
-    not a block to drop. When `repairs` is given, each fault put right adds
-    one line to it, so a caller can say the file was malformed."""
+    not a block to drop. An end time far past the cues that follow is cut
+    back to the next cue (`clip_runaway_ends`). When `repairs` is given,
+    each fault put right adds one line to it, so a caller can say the file
+    was malformed."""
     text = text.replace(BOM, "").replace("\r\n", "\n").replace("\r", "\n")
     cues: list[Cue] = []
 
@@ -287,6 +321,9 @@ def parse_text(text: str, repairs: list[str] | None = None) -> list[Cue]:
             cues.append(Cue(n=len(cues) + 1, start=_ms(*g[:4]), end=_ms(*g[4:]), ts=lines[k].strip()))
             prev = k
         cues[-1].lines = [x for x in lines[prev + 1 :] if x.strip()]
+    was = {c.n: c.ts for c in cues}
+    for c in clip_runaway_ends(cues):
+        note(f"cue {c.n}: end time {was[c.n].split('-->')[1].strip()} cut to {fmt_ms(c.end)}, where the next cue starts")
     return cues
 
 

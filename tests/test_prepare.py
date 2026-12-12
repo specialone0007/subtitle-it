@@ -307,3 +307,54 @@ def test_build_joins_the_sentence_after_the_lines_are_retimed(tmp_path: Path):
     assert (summary["retimed_cues"], summary["sentences_joined"]) == (1, 1)
     row = json.loads((w / "cues.json").read_text(encoding="utf-8"))[1]
     assert (row["start"], row["end"], row["came_with"]) == (4000, 6200, [4000, 6500])
+
+
+def _ghost_file(ghost_text: str, before_end: int = 15_981) -> str:
+    """Six cues two seconds apart from 0:10; a ghost starts 19 ms before
+    the fourth and ends at twice its start time."""
+    rows = [(10_000 + k * 2000, 11_500 + k * 2000, f"Line {k + 1}.") for k in range(6)]
+    rows[2] = (rows[2][0], before_end, "The harbour is")
+    rows.insert(3, (15_981, 31_962 + 20_000, ghost_text))
+    return "\n".join(f"{k + 1}\n{srt.fmt_ms(a)} --> {srt.fmt_ms(b)}\n{t}\n" for k, (a, b, t) in enumerate(rows))
+
+
+def test_build_drops_a_ghost_copy_of_the_next_line(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(_ghost_file("Line 4."), encoding="utf-8")
+    summary = prepare.build(tmp_path / "work", tmp_path / "t.srt", None, None)
+    assert summary["cues"] == 6
+    assert summary["ghost_cues"] == {"copies_dropped": 1, "joined_to_cue_before": 0, "dropped": 0}
+    assert any("broken end time" in w for w in summary["warnings"])
+    built, _ = srt.parse(tmp_path / "work" / "timing.srt")
+    assert [c.n for c in built] == [1, 2, 3, 4, 5, 6]
+    assert [c.plain for c in built][2:4] == ["The harbour is", "Line 4."]
+    assert all(b.start >= a.end for a, b in zip(built, built[1:]))
+
+
+def test_build_gives_a_ghost_with_its_own_words_to_the_line_before(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(_ghost_file("closed tonight..."), encoding="utf-8")
+    summary = prepare.build(tmp_path / "work", tmp_path / "t.srt", None, None)
+    assert summary["ghost_cues"] == {"copies_dropped": 0, "joined_to_cue_before": 1, "dropped": 0}
+    built, _ = srt.parse(tmp_path / "work" / "timing.srt")
+    assert built[2].lines == ["The harbour is", "closed tonight..."] and len(built) == 6
+
+
+def test_build_drops_a_ghost_with_no_line_right_before_it(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(_ghost_file("closed tonight...", before_end=15_000), encoding="utf-8")
+    summary = prepare.build(tmp_path / "work", tmp_path / "t.srt", None, None)
+    assert summary["ghost_cues"] == {"copies_dropped": 0, "joined_to_cue_before": 0, "dropped": 1}
+    assert summary["cues"] == 6
+
+
+def test_build_drops_a_ghost_after_a_finished_sentence(tmp_path: Path):
+    text = _ghost_file("What?").replace("The harbour is", "The harbour is closed.")
+    (tmp_path / "t.srt").write_text(text, encoding="utf-8")
+    summary = prepare.build(tmp_path / "work", tmp_path / "t.srt", None, None)
+    assert summary["ghost_cues"] == {"copies_dropped": 0, "joined_to_cue_before": 0, "dropped": 1}
+    built, _ = srt.parse(tmp_path / "work" / "timing.srt")
+    assert built[2].lines == ["The harbour is closed."]
+
+
+def test_build_finds_no_ghost_in_a_sound_file(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(SRT, encoding="utf-8")
+    summary = prepare.build(tmp_path / "work", tmp_path / "t.srt", None, None)
+    assert summary["ghost_cues"] == {"copies_dropped": 0, "joined_to_cue_before": 0, "dropped": 0}

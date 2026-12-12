@@ -1025,6 +1025,68 @@ def retimed(timing: list[srt.Cue], plan_path: Path) -> dict[int, tuple[int, int]
     return came_with
 
 
+# A cue whose broken end `srt.parse` cut, with the next cue starting
+# within GHOST_MS of its own start, has no time on screen: on one test
+# film each was a copy the file's maker left a few frames before the real
+# line. A copy goes. One with words of its own gives them to the cue right
+# before it, when that ends within WHOLE_GAP_MS and stops in the middle of
+# a sentence (on a letter, a digit or a comma), and goes otherwise: after
+# a finished sentence it may be another speaker's line.
+GHOST_MS = 100
+
+
+def _same_words(a: srt.Cue, b: srt.Cue) -> bool:
+    return a.plain.casefold() == b.plain.casefold()
+
+
+def _mid_sentence(c: srt.Cue) -> bool:
+    said = c.plain
+    return bool(said) and (said[-1].isalnum() or said[-1] == ",")
+
+
+def without_ghosts(
+    timing: list[srt.Cue], came_with: dict[int, tuple[int, int]]
+) -> tuple[list[srt.Cue], dict[int, tuple[int, int]], dict[str, int]]:
+    """The timing cues without the ghosts among them, numbered again from 1
+    when one went, the times `--retime` moved cues from under the new
+    numbers, and how many ghosts were dropped as copies, joined to the cue
+    before, or dropped with words of their own. Each cue is judged by the
+    times the file gave it, so a retimed build finds the same ghosts."""
+
+    def times(c: srt.Cue) -> tuple[int, int]:
+        return came_with.get(c.n, (c.start, c.end))
+
+    order = sorted(timing, key=lambda c: (times(c)[0], c.n))
+    counts = {"copies_dropped": 0, "joined_to_cue_before": 0, "dropped": 0}
+    gone: set[int] = set()
+    kept_before: srt.Cue | None = None
+    for k, c in enumerate(order):
+        after = order[k + 1] if k + 1 < len(order) else None
+        if not c.end_cut or after is None or times(after)[0] - times(c)[0] > GHOST_MS:
+            kept_before = c
+            continue
+        gone.add(c.n)
+        if _same_words(c, after) or (kept_before is not None and _same_words(c, kept_before)):
+            counts["copies_dropped"] += 1
+        elif kept_before is not None and _mid_sentence(kept_before) and 0 <= times(c)[0] - times(kept_before)[1] <= WHOLE_GAP_MS:
+            kept_before.lines = kept_before.lines + c.lines
+            counts["joined_to_cue_before"] += 1
+        else:
+            counts["dropped"] += 1
+    if not gone:
+        return timing, came_with, counts
+    out: list[srt.Cue] = []
+    old_times: dict[int, tuple[int, int]] = {}
+    for c in timing:
+        if c.n in gone:
+            continue
+        n = len(out) + 1
+        if c.n in came_with:
+            old_times[n] = came_with[c.n]
+        out.append(srt.Cue(n=n, start=c.start, end=c.end, ts=c.ts, lines=c.lines))
+    return out, old_times, counts
+
+
 # One short sentence that the timing file cuts into two cues, the second
 # shown right after the first, is shown whole: the first part alone is gone
 # before it is read. Together the two parts are at most WHOLE_MAX_CHARS
@@ -1224,6 +1286,8 @@ def build(
     # placed around them. `came_with` keeps the old times by cue number.
     came_with = retimed(timing, retime_path) if retime_path is not None else {}
     retimed_cues = len(came_with) if retime_path is not None else None
+    # A cue with a broken end and no time of its own is gone from here on.
+    timing, came_with, ghosts = without_ghosts(timing, came_with)
     # A short sentence cut in two is one cue from here on, for every step.
     timing, came_with, whole = whole_sentences(timing, came_with, hearing_impaired["timing"])
 
@@ -1543,6 +1607,12 @@ def build(
         for name, found in repairs.items()
         if found
     ]
+    if any(ghosts.values()):
+        warnings.append(
+            "the timing file held cues with a broken end time and no time of their own: "
+            f"{ghosts['copies_dropped']} copies of the next line dropped, "
+            f"{ghosts['joined_to_cue_before']} joined to the line before, {ghosts['dropped']} dropped"
+        )
     for name, p in (("timing", timing_path), ("source", source_path), ("en", en_path)):
         if p:
             dest = work / "sources" / f"{name}{p.suffix}"
@@ -1555,6 +1625,7 @@ def build(
         "timing_chained": chained,
         "retimed_cues": retimed_cues,
         "sentences_joined": len(whole),
+        "ghost_cues": ghosts,
         "source_paired_from_other_file": src_pairs is not None,
         "cues_without_source_text": unpaired,
         "has_english": en_path is not None,
