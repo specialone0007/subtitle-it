@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.18.3 (2026-12-12)
+
+A leftover line no longer sticks to the bottom of the screen. Some
+subtitle files made by a machine hold a stray copy of a line with a
+broken end time, so a player kept it on screen for minutes, stacked under
+every line after it. Such a line is now put right before the film is
+translated, and the report says how many there were.
+
+The same broken times made a run leave out the closing credit, because
+the film seemed to have no room left after its last line. Both were found
+on one 2026 film, whose file held 9 such lines, the longest shown 94
+minutes too long.
+
+- `srt.py` cuts an end time back to the start of the next cue when the
+  cue lasts over 30 seconds and at least 3 later cues start under it.
+  Every script that reads a subtitle file gets the cut times, and each
+  cut counts as a repair in `repairs`.
+- `prepare.py build` drops a cut cue that the next cue follows within
+  100 ms: it has no time of its own. A copy of the line beside it goes;
+  one with words of its own gives them to the cue right before it when
+  that stops in the middle of a sentence, and goes otherwise. The result
+  has `ghost_cues` and a warning for the report. On the test film it
+  dropped 4 copies, joined 1 and dropped 3.
+
 ## 0.18.2 (2026-12-09)
 
 Fewer lines go missing, and fewer show up late. A run now takes the
