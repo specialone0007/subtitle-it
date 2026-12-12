@@ -12,7 +12,8 @@
     uv run prepare.py chunks --work W [--target 250]
 
 `build` writes W/timing.srt (UTF-8 copy of the timing file, timestamps kept
-character for character), W/cues.json (per cue: timing, source text, English
+character for character but for a broken end time, which is cut, and a cue
+that leaves with no time of its own, which is dropped), W/cues.json (per cue: timing, source text, English
 cross-check, speaker label) and W/speakers.json (labels found in the text).
 `chunks` writes W/chunks/chunk_NN.txt, the files translators read. It can
 run again while an agent reads them: each file is replaced whole.
@@ -1275,7 +1276,8 @@ def build(
         for name in (HEARD_FILE, HEARD_OUT):
             (work / name).unlink(missing_ok=True)
     # Faults the parser put right in each file read: a cue with no blank line
-    # before it, or text cut off from its cue by a stray blank line.
+    # before it, text cut off from its cue by a stray blank line, or an end
+    # time that ran far past the cues after it.
     repairs: dict[str, list[str]] = {"timing": []}
     timing, enc = srt.parse(timing_path, repairs["timing"])
     if not timing:
@@ -1594,7 +1596,8 @@ def build(
     lyric_files = [[c for c in timing if c.n not in screen]] + ([source] if src_pairs is not None else [])
     lyrics_unmarked = songs == 0 and not any(srt.is_lyric([ln]) for f in lyric_files for c in f for ln in c.lines)
 
-    # The timing file's own times, character for character; its text
+    # The timing file's own times, character for character but for a cut
+    # end time; its text
     # without sound descriptions and labels, unless the user keeps them.
     srt.write(work / "timing.srt", timing, shown)
     (work / "cues.json").write_text(json.dumps(rows, ensure_ascii=False, indent=0), encoding="utf-8")

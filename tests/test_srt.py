@@ -529,3 +529,33 @@ def test_parse_keeps_a_long_cue_that_few_cues_start_under():
     repairs: list[str] = []
     cues = srt.parse_text(text, repairs)
     assert cues[0].end == 50_000 and not cues[0].end_cut and repairs == []
+
+
+def test_parse_cuts_a_broken_end_on_one_of_the_last_cues():
+    # The second-to-last cue ends at twice its start time: only one cue is
+    # left to start under it, and the end is far past that cue's start.
+    text = (
+        "1\n00:10:00,000 --> 00:10:01,500\nLine 1.\n\n"
+        "2\n00:10:02,000 --> 00:20:04,000\nLine 2.\n\n"
+        "3\n00:10:04,000 --> 00:10:05,500\nLine 3.\n"
+    )
+    repairs: list[str] = []
+    cues = srt.parse_text(text, repairs)
+    assert cues[1].end == cues[2].start and cues[1].cut_from == 1_204_000 and len(repairs) == 1
+
+
+def test_parse_keeps_a_long_last_cue():
+    text = "1\n00:10:00,000 --> 00:10:01,500\nLine 1.\n\n2\n00:10:02,000 --> 00:10:42,000\nTHE END\n"
+    cues = srt.parse_text(text)
+    assert cues[1].end == 642_000 and not cues[1].end_cut
+
+
+def test_a_shifted_copy_of_a_file_has_the_same_cut_cues(tmp_path: Path):
+    src, dest = tmp_path / "in.srt", tmp_path / "out.srt"
+    src.write_text(_runaway_file(), encoding="utf-8")
+    moved = srt.shift(srt.parse(src)[0], 500)
+    assert moved[2].end == moved[3].start == 606_500 and moved[2].cut_from == 1_212_462
+    srt.main(["shift", str(src), str(dest), "--ms", "500"])
+    again, _ = srt.parse(dest)
+    assert [(c.n, c.start, c.end, c.cut_from) for c in again if c.end_cut] == [(3, 606_481, 606_500, 1_212_462)]
+    assert [(c.n, c.start, c.end) for c in again] == [(c.n, c.start, c.end) for c in moved]

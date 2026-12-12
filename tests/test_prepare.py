@@ -358,3 +358,42 @@ def test_build_finds_no_ghost_in_a_sound_file(tmp_path: Path):
     (tmp_path / "t.srt").write_text(SRT, encoding="utf-8")
     summary = prepare.build(tmp_path / "work", tmp_path / "t.srt", None, None)
     assert summary["ghost_cues"] == {"copies_dropped": 0, "joined_to_cue_before": 0, "dropped": 0}
+
+
+def test_a_shift_rebuild_drops_the_same_ghosts_and_keeps_every_number(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(_ghost_file("Line 4."), encoding="utf-8")
+    w = tmp_path / "work"
+    first = prepare.build(w, tmp_path / "t.srt", None, None)
+    before = [(c.n, c.start, c.plain) for c in srt.parse(w / "timing.srt")[0]]
+    srt.main(["shift", str(tmp_path / "t.srt"), str(tmp_path / "shifted.srt"), "--ms", "500"])
+    again = prepare.build(w, tmp_path / "shifted.srt", None, None, keep_bible_check=True, shift_ms=500)
+    assert again["cues"] == first["cues"] == 6 and again["ghost_cues"] == first["ghost_cues"]
+    after = [(c.n, c.start - 500, c.plain) for c in srt.parse(w / "timing.srt")[0]]
+    assert after == before
+
+
+def _ghost_plan(path: Path, n: int, start: int, end: int, new: tuple[int, int]) -> Path:
+    cue = {"n": n, "start": start, "end": end, "new_start": new[0], "new_end": new[1], "why": "speech alone"}
+    path.write_text(json.dumps({"cues": [cue]}), encoding="utf-8")
+    return path
+
+
+def test_a_retimed_cue_after_a_ghost_keeps_its_old_times_under_its_new_number(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(_ghost_file("Line 4."), encoding="utf-8")
+    timing, _ = srt.parse(tmp_path / "t.srt")
+    # Cue 6 of the file is cue 5 once the ghost, cue 4, is gone.
+    came_with = prepare.retimed(timing, _ghost_plan(tmp_path / "r.json", 6, 18_000, 19_500, (18_400, 19_900)))
+    out, old_times, counts = prepare.without_ghosts(timing, came_with)
+    assert counts["copies_dropped"] == 1 and [c.n for c in out] == [1, 2, 3, 4, 5, 6]
+    assert old_times == {5: (18_000, 19_500)} and (out[4].start, out[4].end) == (18_400, 19_900)
+
+
+def test_a_ghost_is_found_by_the_times_the_file_gave(tmp_path: Path):
+    (tmp_path / "t.srt").write_text(_ghost_file("Line 4."), encoding="utf-8")
+    plain = prepare.build(tmp_path / "w1", tmp_path / "t.srt", None, None)
+    # The plan moves the real line 400 ms later, out of the ghost's reach.
+    plan = _ghost_plan(tmp_path / "r.json", 5, 16_000, 17_500, (16_400, 17_700))
+    retimed = prepare.build(tmp_path / "w2", tmp_path / "t.srt", None, None, retime_path=plan)
+    assert retimed["ghost_cues"] == plain["ghost_cues"] and retimed["cues"] == plain["cues"] == 6
+    rows = json.loads((tmp_path / "w2" / "cues.json").read_text(encoding="utf-8"))
+    assert (rows[3]["start"], rows[3]["end"], rows[3]["source"]) == (16_400, 17_700, ["Line 4."])
