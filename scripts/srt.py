@@ -43,6 +43,13 @@ class Cue:
     end: int
     ts: str  # the timestamp line exactly as written, stripped
     lines: list[str] = field(default_factory=list)
+    # The end time the file gave, when it ran far past later cues and
+    # `parse_text` cut it (`clip_runaway_ends`); None for any other cue.
+    cut_from: int | None = None
+
+    @property
+    def end_cut(self) -> bool:
+        return self.cut_from is not None
 
     @property
     def text(self) -> str:
@@ -233,14 +240,51 @@ def _from_cp1252(m: re.Match) -> str:
     return bytes([ord(m.group(0))]).decode("cp1252", errors="ignore")
 
 
+# A cue shown longer than RUNAWAY_MS while RUNAWAY_INSIDE or more later
+# cues start has a broken end time, not a long line: one test film's
+# machine-made file held 9 that ended at twice their start time, up to
+# 94 minutes late, and a player stacked each under every line after it.
+# Near the end of a file fewer cues are left to start under it: there one
+# is enough, when the end is also more than RUNAWAY_MS past the start of
+# the file's last cue.
+RUNAWAY_MS = 30_000
+RUNAWAY_INSIDE = 3
+
+
+def clip_runaway_ends(cues: list[Cue]) -> list[Cue]:
+    """Cut each broken end time back to the start of the next cue, and
+    return the cues cut. A cue is cut when it lasts over RUNAWAY_MS and at
+    least RUNAWAY_INSIDE cues start after it starts and before it ends, or
+    at least one does and it ends more than RUNAWAY_MS after the last cue
+    of the file starts. A long last cue with nothing under it is kept. A
+    cut cue keeps the end the file gave in `cut_from`, and its timestamp
+    line says its new end."""
+    starts = sorted(c.start for c in cues)
+    cut: list[Cue] = []
+    for c in cues:
+        if c.end - c.start <= RUNAWAY_MS:
+            continue
+        first = bisect.bisect_right(starts, c.start)
+        inside = bisect.bisect_left(starts, c.end) - first
+        if inside < RUNAWAY_INSIDE and not (inside and c.end > starts[-1] + RUNAWAY_MS):
+            continue
+        c.cut_from = c.end
+        c.end = starts[first]
+        c.ts = f"{fmt_ms(c.start)} --> {fmt_ms(c.end)}"
+        cut.append(c)
+    return cut
+
+
 def parse_text(text: str, repairs: list[str] | None = None) -> list[Cue]:
-    """Parse SRT text into cues, tolerating two common faults.
+    """Parse SRT text into cues, tolerating three common faults.
 
     A timestamp line always starts a new cue, with or without its number
     line above it, even when no blank line comes before it. A block after a
     blank line with no timestamp line in it is more text of the cue above,
-    not a block to drop. When `repairs` is given, each fault put right adds
-    one line to it, so a caller can say the file was malformed."""
+    not a block to drop. An end time far past the cues that follow is cut
+    back to the next cue (`clip_runaway_ends`). When `repairs` is given,
+    each fault put right adds one line to it, so a caller can say the file
+    was malformed."""
     text = text.replace(BOM, "").replace("\r\n", "\n").replace("\r", "\n")
     cues: list[Cue] = []
 
@@ -287,6 +331,9 @@ def parse_text(text: str, repairs: list[str] | None = None) -> list[Cue]:
             cues.append(Cue(n=len(cues) + 1, start=_ms(*g[:4]), end=_ms(*g[4:]), ts=lines[k].strip()))
             prev = k
         cues[-1].lines = [x for x in lines[prev + 1 :] if x.strip()]
+    was = {c.n: c.ts for c in cues}
+    for c in clip_runaway_ends(cues):
+        note(f"cue {c.n}: end time {was[c.n].split('-->')[1].strip()} cut to {fmt_ms(c.end)}, where the next cue starts")
     return cues
 
 
@@ -1512,11 +1559,30 @@ def chunk(cues: list[Cue], target: int = 250, window: int = 40) -> list[tuple[in
 def shift(cues: list[Cue], ms: int, scale: float = 1.0) -> list[Cue]:
     """The same cues stretched by `scale` from 0:00 (1.0: not at all), then
     moved by ms (negative is earlier), never before 0:00. Timestamps are
-    rewritten in the standard form."""
+    rewritten in the standard form. A cue whose broken end was cut keeps
+    the end the file gave, moved the same way, in `cut_from`."""
+
+    def at(t: int) -> int:
+        return max(round(t * scale) + ms, 0)
+
     out = []
     for c in cues:
-        start, end = max(round(c.start * scale) + ms, 0), max(round(c.end * scale) + ms, 0)
-        out.append(Cue(n=c.n, start=start, end=end, ts=f"{fmt_ms(start)} --> {fmt_ms(end)}", lines=list(c.lines)))
+        start, end = at(c.start), at(c.end)
+        ts = f"{fmt_ms(start)} --> {fmt_ms(end)}"
+        cut_from = None if c.cut_from is None else at(c.cut_from)
+        out.append(Cue(n=c.n, start=start, end=end, ts=ts, lines=list(c.lines), cut_from=cut_from))
+    return out
+
+
+def as_the_file_gave(cues: list[Cue]) -> list[Cue]:
+    """The cues with each cut end time put back (`cut_from`), for writing a
+    moved copy of a source file: whoever parses the copy cuts the same
+    ends again and knows the same cues as cut. A copy written with the cut
+    ends would hide them, and a cue with no time of its own would stay."""
+    out = []
+    for c in cues:
+        end = c.end if c.cut_from is None else c.cut_from
+        out.append(Cue(n=c.n, start=c.start, end=end, ts=f"{fmt_ms(c.start)} --> {fmt_ms(end)}", lines=list(c.lines)))
     return out
 
 
@@ -1574,7 +1640,7 @@ def _cmd_shift(a) -> None:
     cues, _ = parse(a.src)
     if not cues:
         raise SystemExit(f"no cues found in {a.src}")
-    write(a.dest, shift(cues, a.ms, a.scale))
+    write(a.dest, as_the_file_gave(shift(cues, a.ms, a.scale)))
     result.emit({"file": str(a.dest), "cues": len(cues), "shifted_ms": a.ms, "scale": a.scale}, a.result)
 
 

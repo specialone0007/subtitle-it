@@ -134,7 +134,8 @@ tracks, anything in Turkish, and a candidate whose `forced_only` is true.
 A track flagged forced that holds the full dialogue has `forced_only`
 false and is used like any other. A candidate whose `repairs` is
 above 0 still passes validation: the file was malformed (a missing or a
-stray blank line) and is read as meant; `build` warns about it for the
+stray blank line, or an end time that runs far past the lines after it)
+and is read as meant; `build` warns about it for the
 report.
 
 Pick the text to translate from: the timing file itself when it is in the
@@ -229,7 +230,11 @@ files mark no lyric at all, so `song_cues` is 0 even if the film has
 songs: the bible writer finds them. Keep `bare_sound_cues_dropped`,
 `song_cues` and `lyrics_unmarked` for the report too. On `warnings`: a malformed file (a cue with no blank line
 before it, or text cut off from its cue by a stray blank line) is read as
-meant, and the report says which file was malformed. Tell the user in 2–3 lines which files you used and the timing
+meant, and the report says which file was malformed. A line whose end
+time ran far past the lines after it is cut back to the next line; one
+left with no time of its own, a copy just before the real line, is
+dropped or joined to the line before (`ghost_cues`), and the report
+says how many. Tell the user in 2–3 lines which files you used and the timing
 confidence.
 
 On-screen text. A title card, a sign or a dedication on screen is often
