@@ -15,8 +15,13 @@ minutes too long.
 
 - `srt.py` cuts an end time back to the start of the next cue when the
   cue lasts over 30 seconds and at least 3 later cues start under it.
-  Every script that reads a subtitle file gets the cut times, and each
-  cut counts as a repair in `repairs`.
+  Near the end of a file 1 later cue is enough, when the end is also
+  more than 30 seconds past the start of the last cue. Every script that
+  reads a subtitle file gets the cut times, and each cut counts as a
+  repair in `repairs`.
+- `srt.py shift` writes a cut cue with the end the file gave, moved like
+  the rest, so a shifted file is cut the same way and a `--shift-ms`
+  rebuild keeps every cue number.
 - `prepare.py build` drops a cut cue that the next cue follows within
   100 ms: it has no time of its own. A copy of the line beside it goes;
   one with words of its own gives them to the cue right before it when
