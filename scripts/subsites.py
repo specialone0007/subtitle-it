@@ -114,7 +114,7 @@ FROM_SUBSOURCE = {v: k for k, v in SUBSOURCE_LANGUAGE.items()}
 # translating, so a film whose title holds "Machine" is not caught.
 MACHINE_RE = re.compile(
     r"machine[ -]?(?:translat|generated)|google[ -]?translat|\bdeepl\b|chat ?gpt|\bai[ -]?(?:translat|generated|subtit)"
-    r"|auto[ -]?translat|makine çevir|otomatik çevir|yapay zeka",
+    r"|auto[ -]?translat|makine çevir|otomatik çevir|google[ -]?çevir|yapay zek[aâ]",
     re.IGNORECASE,
 )
 
@@ -165,7 +165,7 @@ def _get(site: str, url: str, key: str, headers: dict | None = None) -> bytes:
             with _open(req, 60, DOMAIN[site]) as r:
                 raw = r.read(MAX_BYTES + 1)
         except urllib.error.HTTPError as e:
-            text = _hide(e.read().decode("utf-8", errors="replace")[:300], key)
+            text = _hide(e.read().decode("utf-8", errors="replace"), key)[:300]
             if e.code == 429 and attempt < 2:
                 time.sleep(1.5 * (attempt + 1))
                 continue
@@ -213,7 +213,7 @@ def _machine(*texts) -> bool:
     return any(isinstance(t, str) and MACHINE_RE.search(t) for t in texts)
 
 
-def rank(results: list[dict], languages: list[str]) -> list[dict]:
+def rank(results: list[dict]) -> list[dict]:
     """OpenSubtitles hash matches first, then SubSource and SubDL by release
     match, then the other OpenSubtitles results; MAX_PER_LANGUAGE of each
     language."""
@@ -315,7 +315,7 @@ def subdl_search(key: str, video_name, query, imdb, year, languages: list[str]) 
         error = str(reply.get("error") or reply.get("message") or "no reason given")
         if "can't find" in error.lower():
             return []
-        raise ApiError(f"SubDL: {_hide(error[:200], key)}")
+        raise ApiError(f"SubDL: {_hide(error, key)[:200]}")
     titles = [r.get("name") for r in reply.get("results") or [] if isinstance(r, dict)]
     out = []
     for x in reply.get("subtitles") or []:
@@ -382,7 +382,7 @@ def search(config: Path, video: Path | None, query, imdb, year, languages: str) 
                 found += subdl_search(key, video_name, query, imdb, year, langs)
         except (ApiError, ValueError) as e:
             skipped.append({"site": site, "reason": _hide(str(e), key)})
-    return {"results": rank(found, langs), "skipped": skipped}
+    return {"results": rank(found), "skipped": skipped}
 
 
 def one_subtitle(raw: bytes, site: str) -> tuple[str, bytes]:

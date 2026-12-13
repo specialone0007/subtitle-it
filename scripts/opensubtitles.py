@@ -12,9 +12,10 @@ and SubDL keys that script uses.
     uv run opensubtitles.py search   --config CONFIG_DIR [--video V] [--query NAME] [--imdb ID] [--year Y] --languages en,fr
     uv run opensubtitles.py download --config CONFIG_DIR --file-id N --out FILE --cache DIR
 
-The key, login and token live in CONFIG_DIR/credentials.json. Only this
-script and speakers.py (which keeps its Hugging Face token there) read that
-file, and neither ever prints any of it. Searching is free;
+The key, login and token live in CONFIG_DIR/credentials.json, with the
+SubSource and SubDL keys. Only this script, subsites.py and speakers.py
+(which keeps its Hugging Face token there) read that file, and none ever
+prints any of it. Searching is free;
 each download uses one from the daily quota (5 with a key alone, 20 when
 logged in with a free account), so downloads are cached by file id.
 """

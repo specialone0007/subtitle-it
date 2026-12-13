@@ -53,6 +53,23 @@ def _network(monkeypatch, answers: dict) -> list[urllib.request.Request]:
     return seen
 
 
+def _in_order(monkeypatch, answers: list) -> list[urllib.request.Request]:
+    """Fake the network: each request gets the next answer, raising it when
+    it is an exception. Returns the requests made."""
+    seen: list[urllib.request.Request] = []
+
+    def fake_open(req, timeout, domain):
+        seen.append(req)
+        answer = answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return io.BytesIO(answer)
+
+    monkeypatch.setattr(subsites, "_open", fake_open)
+    monkeypatch.setattr(subsites.time, "sleep", lambda s: None)
+    return seen
+
+
 SUBSOURCE_FILM = {"data": [{"movieId": 7, "title": "Harbour Lights", "type": "movie", "releaseYear": 2023}]}
 
 
@@ -118,6 +135,21 @@ def test_subsource_skips_a_title_that_is_not_a_film_and_a_language_it_does_not_n
     assert len(seen) == 1
 
 
+def test_subsource_title_search_takes_the_film_of_the_year_asked(monkeypatch):
+    films = {
+        "data": [
+            {"movieId": 6, "title": "Harbour Lights", "type": "movie", "releaseYear": 1998},
+            {"movieId": 7, "title": "Harbour Lights", "type": "movie", "releaseYear": 2023},
+        ]
+    }
+    seen = _network(monkeypatch, {"/movies/search": films, "/subtitles?": {"data": [_ss(1, "Harbour.Lights.2023.WEB")]}})
+    found = subsites.subsource_search("k", None, "Harbour Lights", None, 2023, ["en"])
+    assert [x["id"] for x in found] == ["1"]
+    search = urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0].full_url).query)
+    assert search == {"searchType": ["text"], "q": ["Harbour Lights"], "year": ["2023"]}
+    assert urllib.parse.parse_qs(urllib.parse.urlsplit(seen[1].full_url).query)["movieId"] == ["7"]
+
+
 def test_subdl_results_keep_the_id_and_never_the_link_with_its_key(monkeypatch):
     reply = {
         "status": True,
@@ -141,15 +173,27 @@ def test_subdl_results_keep_the_id_and_never_the_link_with_its_key(monkeypatch):
 def test_subdl_finding_no_film_is_no_result_and_another_refusal_is_an_error(monkeypatch):
     _network(monkeypatch, {"api.subdl.com": {"status": False, "error": "can't find movie or tv"}})
     assert subsites.subdl_search("k", None, None, "tt1", None, ["en"]) == []
-    _network(monkeypatch, {"api.subdl.com": {"status": False, "error": "key SECRET-SDL is not allowed"}})
+    seen = _network(monkeypatch, {"api.subdl.com": {"status": False, "error": "key SECRET-SDL is not allowed"}})
     with pytest.raises(subsites.ApiError, match="SubDL: key <key> is not allowed"):
         subsites.subdl_search("SECRET-SDL", None, "Harbour Lights", None, 2023, ["en"])
+    query = urllib.parse.parse_qs(urllib.parse.urlsplit(seen[0].full_url).query)
+    assert query["film_name"] == ["Harbour Lights"] and query["year"] == ["2023"] and "imdb_id" not in query
+
+
+def test_a_subdl_refusal_cut_short_still_hides_the_key(monkeypatch):
+    _network(monkeypatch, {"api.subdl.com": {"status": False, "error": "x" * 195 + "SECRET-SDL"}})
+    with pytest.raises(subsites.ApiError) as e:
+        subsites.subdl_search("SECRET-SDL", None, "Harbour Lights", None, None, ["en"])
+    assert "SECRET" not in str(e.value) and "SECR" not in str(e.value)
 
 
 def test_a_film_title_holding_machine_is_not_taken_for_a_machine_translation():
     assert not subsites._machine("The.Rain.Machine.2023.1080p.BluRay")
     assert subsites._machine("Google Translate, fixed by hand")
     assert subsites._machine("AI-generated subtitles")
+    assert subsites._machine("Google Çeviri ile çevrildi")
+    assert subsites._machine("yapay zekâ çevirisi")
+    assert subsites._machine("Makine Çevirisi")
 
 
 # --- ranking ------------------------------------------------------------------
@@ -177,12 +221,12 @@ def test_rank_puts_a_hash_match_first_then_the_other_sites_then_opensubtitles():
         _item("subsource", "s2", match=1, downloads=99),
         _item("subdl", "d2", match=4),
     ]
-    assert [x["id"] for x in subsites.rank(results, ["en"])] == ["o2", "d2", "s1", "d1", "s2", "o1"]
+    assert [x["id"] for x in subsites.rank(results)] == ["o2", "d2", "s1", "d1", "s2", "o1"]
 
 
 def test_rank_keeps_ten_results_per_language():
     results = [_item("subsource", str(i), downloads=i) for i in range(15)] + [_item("subdl", "fr1", language="fr")]
-    ranked = subsites.rank(results, ["en", "fr"])
+    ranked = subsites.rank(results)
     assert len(ranked) == 11 and ranked[0]["id"] == "14" and ranked[-1]["id"] == "fr1"
 
 
@@ -309,6 +353,21 @@ def test_an_id_that_is_not_the_site_s_is_refused_before_any_request(tmp_path: Pa
         subsites.download(_keys(tmp_path, subdl_key="k", subsource_key="k"), site, sub_id, tmp_path / "a.srt", tmp_path / "c")
 
 
+def test_an_opensubtitles_download_goes_through_opensubtitles_py(tmp_path: Path, monkeypatch):
+    calls = []
+
+    def fake_download(config, file_id, out, cache):
+        calls.append((config, file_id, out, cache))
+        return {"file": str(out), "from_cache": False}
+
+    monkeypatch.setattr(subsites.opensubtitles, "download", fake_download)
+    _network(monkeypatch, {})
+    config = tmp_path / "cfg"
+    info = subsites.download(config, "opensubtitles", "42", tmp_path / "a.srt", tmp_path / "c")
+    assert calls == [(config, 42, tmp_path / "a.srt", tmp_path / "c")]
+    assert info == {"file": str(tmp_path / "a.srt"), "from_cache": False, "site": "opensubtitles"}
+
+
 def test_a_download_without_the_site_s_key_asks_for_setup(tmp_path: Path, monkeypatch):
     _network(monkeypatch, {})
     with pytest.raises(subsites.ApiError, match="No SubDL key") as e:
@@ -323,6 +382,44 @@ def test_an_http_error_names_the_path_and_never_the_key(tmp_path: Path, monkeypa
     with pytest.raises(subsites.ApiError) as e:
         subsites.download(config, "subdl", "1-2", tmp_path / "a.srt", tmp_path / "c")
     assert "SubDL /subtitle/1-2.zip failed with HTTP 403" in str(e.value) and "SECRET" not in str(e.value)
+
+
+def test_an_http_error_cut_short_still_hides_the_key(tmp_path: Path, monkeypatch):
+    config = _keys(tmp_path, subdl_key="SECRET-SDL")
+    body = b"x" * 295 + b"SECRET-SDL"
+    _network(monkeypatch, {"dl.subdl.com": urllib.error.HTTPError("https://dl.subdl.com/x", 403, "no", {}, io.BytesIO(body))})
+    with pytest.raises(subsites.ApiError) as e:
+        subsites.download(config, "subdl", "1-2", tmp_path / "a.srt", tmp_path / "c")
+    assert "SECR" not in str(e.value)
+
+
+def _busy() -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://api.subsource.net/x", 429, "busy", {}, io.BytesIO(b"slow down"))
+
+
+def test_a_busy_site_or_a_dropped_connection_is_tried_three_times(monkeypatch):
+    seen = _in_order(monkeypatch, [_busy(), _busy(), b"{}"])
+    assert subsites._get("subsource", "https://api.subsource.net/api/v1/x", "k") == b"{}"
+    assert len(seen) == 3
+    seen = _in_order(monkeypatch, [_busy(), _busy(), _busy()])
+    with pytest.raises(subsites.ApiError, match="HTTP 429"):
+        subsites._get("subsource", "https://api.subsource.net/api/v1/x", "k")
+    assert len(seen) == 3
+    reason = urllib.error.URLError("refused for https://api.subdl.com/?api_key=SECRET-SDL")
+    seen = _in_order(monkeypatch, [reason, reason, reason])
+    with pytest.raises(subsites.ApiError, match="SubDL unreachable") as e:
+        subsites._get("subdl", "https://api.subdl.com/api/v1/subtitles?api_key=SECRET-SDL", "SECRET-SDL")
+    assert len(seen) == 3 and "SECRET" not in str(e.value)
+    seen = _in_order(monkeypatch, [reason, b"{}"])
+    assert subsites._get("subdl", "https://api.subdl.com/api/v1/subtitles", "k") == b"{}"
+
+
+def test_a_reply_over_the_cap_is_refused(monkeypatch):
+    _in_order(monkeypatch, [b"x" * (subsites.MAX_BYTES + 1)])
+    with pytest.raises(subsites.ApiError, match="more than 5 MB"):
+        subsites._get("subsource", "https://api.subsource.net/api/v1/x", "k")
+    _in_order(monkeypatch, [b"x" * subsites.MAX_BYTES])
+    assert len(subsites._get("subsource", "https://api.subsource.net/api/v1/x", "k")) == subsites.MAX_BYTES
 
 
 # --- redirects ----------------------------------------------------------------
