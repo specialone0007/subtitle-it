@@ -1810,6 +1810,12 @@ SONG_BY_BIBLE = "bible"
 LYRIC_LEFT_OUT = "lyric_left_out"
 
 
+def _left_out_by_build(r: dict) -> bool:
+    """Left out before the overlap step. A line `overlaps.py` left out keeps
+    its song marks: the step runs after this one and may keep it next time."""
+    return bool(r.get("left_out")) and r.get("left_out") not in OVERLAP_LEFT_OUT
+
+
 def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
     """Mark the cues in the `sung` ranges as songs, `song_by: "bible"`, after
     taking back the marks an earlier run made, so running it again
@@ -1824,7 +1830,7 @@ def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
                 r.pop("left_out")
     marked = 0
     for r in rows:
-        if r.get("song") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only") or r.get("left_out"):
+        if r.get("song") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only") or _left_out_by_build(r):
             continue
         if any(a <= r["n"] <= b for a, b in sung):
             r["song"] = True
@@ -1908,7 +1914,7 @@ def songs(work: Path, mode: str) -> dict:
     mixed = 0
     for i, r in enumerate(rows):
         r.pop(LYRIC_LEFT_OUT, None)
-        if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only"):
+        if r.get("song") or _left_out_by_build(r) or r.get("on_screen") or r.get(HEARD) or r.get("sound_only"):
             continue
         if not any(srt.lyric_lines(r["timing_lines"])):
             continue

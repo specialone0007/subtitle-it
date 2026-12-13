@@ -188,7 +188,9 @@ def judged(g: Group, answers: dict[int, dict]) -> tuple[Outcome | None, list[str
         elif a["do"] == "drop" and a.get("reason") not in prepare.OVERLAP_LEFT_OUT:
             errors.append(f'cue {c.n}: a drop needs reason "{prepare.BACKGROUND_SPEECH}" or "{prepare.UNDER_LINE}"')
         elif a["do"] == "cut":
-            until = by_n.get(a.get("until"))
+            # A cue number, never a list or an object, which `get` cannot hash.
+            wanted = a.get("until")
+            until = by_n.get(wanted) if isinstance(wanted, int) and not isinstance(wanted, bool) else None
             if until is None:
                 errors.append(f"cue {c.n}: a cut needs `until`, the cue of this group whose start ends it")
             elif not c.start < until.start < c.end:

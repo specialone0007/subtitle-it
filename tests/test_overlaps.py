@@ -222,6 +222,21 @@ def test_find_writes_the_groups_that_need_the_judge(work: Path):
     assert f"starting while it shows: #{N[431]} at +960 ms" in group
 
 
+def test_find_shows_the_other_tracks_at_the_timing_file_s_times(tmp_path: Path):
+    (tmp_path / "film.en.srt").write_text(_srt(), encoding="utf-8")
+    # A French track of the same lines, 2 seconds later throughout.
+    fr = "".join(f"{N[o]}\n{srt.fmt_ms(_ms(a) + 2000)} --> {srt.fmt_ms(_ms(b) + 2000)}\nLigne {N[o]}.\n\n" for o, a, b, _ in FILM)
+    (tmp_path / "film.fr.srt").write_text(fr, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "film.en.srt", None, None, tracks=[("fr", tmp_path / "film.fr.srt")])
+    prepare.songs(w, "story")
+    overlaps.find(w)
+    text = (w / overlaps.GROUPS_FILE).read_text(encoding="utf-8")
+    group = text.split(f"cues {N[429]}, {N[430]}, {N[431]}")[1].split("=== Group")[0]
+    tracks = group.split("Other tracks here:\n")[1].split("After:")[0]
+    assert f"  fr 00:30:33,710 → 00:30:37,270: Ligne {N[430]}." in tracks.splitlines()
+
+
 def test_find_writes_nothing_with_only_trim_pairs(tmp_path: Path):
     (tmp_path / "f.srt").write_text(
         "1\n00:00:01,000 --> 00:00:03,500\nThe boat is late.\n\n2\n00:00:03,200 --> 00:00:05,000\nThen we wait.\n",
@@ -339,6 +354,7 @@ def test_settle_cuts_a_line_on_screen_long_enough():
         ({"do": "move"}, "do must be keep, cut or drop"),
         ({"do": "drop", "reason": "too long"}, 'a drop needs reason "background speech" or "under another line"'),
         ({"do": "cut"}, "a cut needs `until`"),
+        ({"do": "cut", "until": [2]}, "a cut needs `until`"),
         ({"do": "cut", "until": 1}, "cue 1 does not start while cue 1 is shown"),
         ({"do": "drop", "reason": prepare.UNDER_LINE, "close": True}, "a dropped cue is not closed"),
     ],
@@ -392,6 +408,40 @@ def test_a_repair_outside_any_group_must_be_near_one(work: Path):
     assert f"cue {N[1166]}: outside a group, do is close or drop" in overlaps.apply(work)["errors"]
 
 
+def test_a_repair_drop_outside_a_group_leaves_the_line_out(work: Path):
+    overlaps.find(work)
+    _judge(work, [*ANSWERS, {"n": N[1166], "do": "drop", "reason": prepare.UNDER_LINE, "why": "a test"}])
+    out = overlaps.apply(work)
+    assert out["errors"] == []
+    rows = _rows(work)
+    assert rows[N[1166]]["left_out"] == prepare.UNDER_LINE
+    # Its trim partner gives way to nothing now, and keeps its end.
+    assert rows[N[1165]]["end"] == _ms("01:26:33,270")
+    _judge(work, [*ANSWERS, {"n": N[1166], "do": "drop", "reason": "too quiet", "why": "a test"}])
+    out = overlaps.apply(work)
+    assert f'cue {N[1166]}: a drop needs reason "{prepare.BACKGROUND_SPEECH}" or "{prepare.UNDER_LINE}"' in out["errors"]
+    assert "left_out" not in _rows(work)[N[1166]]
+
+
+def test_an_answer_far_from_every_group_is_an_error(tmp_path: Path):
+    # One group at the start, then 15 lines one after another.
+    cues = ["1\n00:00:00,000 --> 00:00:04,000\nThe boat is late again.\n", "2\n00:00:01,000 --> 00:00:03,000\nWhere is it?\n"]
+    cues += [f"{k}\n{srt.fmt_ms(k * 3000)} --> {srt.fmt_ms(k * 3000 + 2000)}\nThe pier at number {k}.\n" for k in range(3, 18)]
+    (tmp_path / "f.srt").write_text("\n".join(cues), encoding="utf-8")
+    w = tmp_path / "w"
+    prepare.build(w, tmp_path / "f.srt", None, None)
+    assert overlaps.find(w)["to_judge"] == 1
+    answers = [
+        {"n": 1, "rank": 2, "do": "cut", "until": 2, "why": "a test"},
+        {"n": 2, "rank": 1, "do": "keep", "why": "a test"},
+        {"n": 17, "do": "drop", "reason": prepare.UNDER_LINE, "why": "a test"},
+    ]
+    (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": answers}), encoding="utf-8")
+    out = overlaps.apply(w)
+    assert out["errors"] == ["cue 17: not in a group or the context shown around one"]
+    assert "left_out" not in _rows(w)[17] and _rows(w)[1]["end"] == 1000
+
+
 # --- songs --------------------------------------------------------------------
 
 SONG = """1
@@ -435,6 +485,46 @@ def test_a_kept_song_over_dialogue_goes_to_the_judge_and_songs_leaves_its_answer
     # `songs` run again keeps the song: the overlap step left it out after.
     prepare.songs(song, "all")
     assert _rows(song)[1]["left_out"] == prepare.BACKGROUND_SPEECH
+
+
+def _left_out_by_judge(w: Path) -> None:
+    answers = [
+        {"n": 1, "rank": 3, "do": "drop", "reason": prepare.BACKGROUND_SPEECH, "why": "a radio"},
+        {"n": 2, "rank": 1, "do": "keep", "why": "a test"},
+    ]
+    overlaps.find(w)
+    (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": answers}), encoding="utf-8")
+    assert overlaps.apply(w)["errors"] == []
+
+
+def test_a_song_the_bible_found_keeps_its_mark_when_the_judge_leaves_it_out(tmp_path: Path):
+    # The file marks no lyric: the bible writer found the song.
+    (tmp_path / "song.srt").write_text(
+        SONG.replace("<i>♪ Down by the water tonight ♪</i>", "Down by the water tonight"), encoding="utf-8"
+    )
+    w = tmp_path / "w"
+    prepare.build(w, tmp_path / "song.srt", None, None)
+    one = [{"first": 1, "last": 1}]
+    (w / prepare.SONGS_FILE).write_text(json.dumps({"sung": one, "keep": one}), encoding="utf-8")
+    prepare.songs(w, "story")
+    assert _rows(w)[1]["song_by"] == prepare.SONG_BY_BIBLE
+    _left_out_by_judge(w)
+    prepare.songs(w, "story")
+    row = _rows(w)[1]
+    assert (row.get("song"), row.get("song_by"), row["left_out"]) == (True, prepare.SONG_BY_BIBLE, prepare.BACKGROUND_SPEECH)
+
+
+def test_a_mixed_cue_the_judge_leaves_out_keeps_its_lyric_mark(tmp_path: Path):
+    # Cue 1 mixes a lyric line with speech; its song is left out.
+    mixed = SONG.replace("<i>♪ Down by the water tonight ♪</i>", "♪ Down by the water tonight ♪\nTurn it off.")
+    (tmp_path / "song.srt").write_text(mixed, encoding="utf-8")
+    w = tmp_path / "w"
+    prepare.build(w, tmp_path / "song.srt", None, None)
+    prepare.songs(w, "skip")
+    assert _rows(w)[1][prepare.LYRIC_LEFT_OUT] is True
+    _left_out_by_judge(w)
+    prepare.songs(w, "skip")
+    assert _rows(w)[1][prepare.LYRIC_LEFT_OUT] is True
 
 
 # --- what later steps do with the marks ---------------------------------------
@@ -562,6 +652,35 @@ def test_seed_drops_the_human_line_of_a_line_left_out(applied: Path, tmp_path: P
     texts, _ = assemble.load_translation(applied)
     assert texts[N[82]] == ["Yarın sabah gidiyoruz."] and texts[N[83]] == ["Tamam."]
     assert N[81] not in texts
+
+
+def test_seed_keeps_a_human_line_timed_a_little_wider_than_its_own(applied: Path, tmp_path: Path):
+    import polish
+
+    # Cue 82 sits inside the left-out 81. Its human line, 40 ms early and
+    # 90 ms late, shares more time with 81 but fits 82.
+    (tmp_path / "tr.srt").write_text("1\n00:08:11,550 --> 00:08:14,600\nYarın sabah gidiyoruz.\n", encoding="utf-8")
+    out = polish.seed(applied, tmp_path / "tr.srt")
+    assert out["turkish_cues_of_lines_left_out"] == 0
+    texts, _ = assemble.load_translation(applied)
+    assert texts[N[82]] == ["Yarın sabah gidiyoruz."]
+
+
+def test_seed_pairs_the_human_file_on_the_times_before_the_cuts(applied: Path, tmp_path: Path):
+    import polish
+
+    # The judge cut 430 at 431's start; the human file times both as said.
+    tr = (
+        "1\n00:30:31,120 --> 00:30:34,040\nDün akşam limandaydım.\n\n"
+        "2\n00:30:33,710 --> 00:30:37,270\nNe zaman?\n\n"
+        "3\n00:30:34,670 --> 00:30:37,320\nBütün gece bekledim.\n"
+    )
+    (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
+    out = polish.seed(applied, tmp_path / "tr.srt")
+    assert out["joined"] == 0
+    texts, _ = assemble.load_translation(applied)
+    got = {o: texts.get(N[o]) for o in (429, 430, 431)}
+    assert got == {429: ["Dün akşam limandaydım."], 430: ["Ne zaman?"], 431: ["Bütün gece bekledim."]}
 
 
 # --- the source guard ---------------------------------------------------------

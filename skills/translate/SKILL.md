@@ -612,9 +612,9 @@ background; its usage goes with the `check` mark. Then run
 `overlaps.py apply --work WORK`. When its `errors` is not empty, start
 the judge once more with the same paths plus `Errors: <the errors, one a
 line>`, then run `apply` again; a group still wrong is settled by script
-and its pairs are listed in `unsettled`. With `to_judge` 0, run `apply`
-right after `find`, in the same Bash call. Then run
-`prepare.py chunks --work WORK`. Keep `apply`'s `trimmed`, `cut`, `left_out`, `closed` and
+and its pairs are listed in `unsettled`. Then run
+`prepare.py chunks --work WORK`; with `to_judge` 0 there is no judge, so
+run `apply` and `chunks` in one Bash call. Keep `apply`'s `trimmed`, `cut`, `left_out`, `closed` and
 `unsettled` for the report. A line `apply` cut short gets a room in
 characters and a line whose sentence it cut off ends with "...": `check`
 fails a line that breaks either, and the fix rounds mend it.
@@ -832,7 +832,8 @@ is moved to the backups folder; the result's `old_file` says what it was.
 `deliver` refuses, even with `--force`, while the last `check` lists two
 lines on screen at once (`overlapping`): the work folder was built
 before the overlap step. Run that step of 6–7 again from `find`, then
-`check`, and deliver.
+`check` and the fix rounds of 8–9 for the lines it cut or closed
+(`overlap cut`, `overlap close`), and deliver.
 When it is `not Turkish` (an English `Film.srt`, say), tell the user in one
 line where its backup (`backup_of_old_file`) is, and put that in the report.
 With `--video`, this plugin's earlier deliveries of the film under another
