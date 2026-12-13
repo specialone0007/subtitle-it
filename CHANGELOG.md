@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.20.0 (2026-12-13)
+
+Only one subtitle is on screen at a time now. Some subtitle files give
+two voices that talk at once a line each, with times that overlap, and a
+player then stacks them: three or four lines from different people, with
+nothing to tell who says what. A run now keeps the line the story needs,
+and ends the other where it starts or leaves it out.
+
+No line ever starts at another time, so none comes before its words. Of
+one test film's 29 such pairs, 13 were two lines said back to back, which
+a script settles; a new agent judges the rest. The report lists every
+line that was shortened or left out, with its time.
+
+- New `overlaps.py`, run after `prepare.py songs` and before
+  `prepare.py chunks` and `polish.py seed`. `find` sorts the overlapping
+  pairs of the delivered cues. In a trim pair the later line starts at
+  most 500 ms early, or at most a quarter of the earlier line and no more
+  than 1.5 seconds, and the earlier line keeps 833 ms or three quarters of its
+  time: the script ends it where the later starts. A group with any other
+  pair goes to the judge in `overlap_groups.txt`, with context, speaker
+  hints and the other tracks.
+- `apply` checks the judge's `overlaps.json` against the rule, settles a
+  group it cannot use by script (`unsettled`, with `errors` for one more
+  try), and writes the new ends to `cues.json` and `timing.srt`. The old
+  end stays under `overlap`, so `apply` runs again from the times `build`
+  gave, and a later step can tell a line was shortened on purpose.
+- New agent `overlap-judge`: ranks each line of a group (the story, other
+  dialogue, background), and keeps it, cuts it where a line at least as
+  high starts, or drops it. It may close a sentence cut off with "..." or
+  drop a piece left alone, also just outside the group.
+- A line left out gets `left_out: "background speech"` or `"under another
+  line"`. `chunks` shows it as a comment for the scene, `songs` leaves it
+  alone, `where` says why, and `polish.py seed` drops the human file's
+  line for it (`turkish_cues_of_lines_left_out`).
+- `assemble.py check` has two new hard fails: `overlap cut`, a shortened
+  line over its room, and `overlap close`, a closed line without "...".
+  Its `overlapping` lists draft cues still on screen together, and
+  `deliver` refuses those even with `--force`; it also checks the file
+  with its credit lines, before any file moves.
+- Review parts note a shortened or closed line, listen parts have an
+  `overlap` column, and such a line ends its sentence group.
+- `retime.py check` marks a `cut_short` line the overlap step ended with
+  `overlap: true`, and counts them in `cut_short_for_overlap`.
+- `sources.py validate` fails a file with more than 30% of its cues
+  overlapping another: it holds two streams of lines. One file with a
+  second language under every line had 98.5%; of 953 other source files
+  the highest had 10.8%. The result adds `overlapping_pairs`,
+  `same_time_copies` and `overlap_share`.
+
 ## 0.19.0 (2026-12-13)
 
 Subtitles now download from three sites, not one. OpenSubtitles allows
