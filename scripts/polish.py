@@ -179,8 +179,10 @@ def _dashed(line: str) -> str:
 
 def carried_groups(view: list[srt.Cue], pairs: dict[int, list[srt.Cue]], never: set[int]) -> dict[int, list[int]]:
     """The cues the human file says as one line: the cue that holds the
-    line, and the cues it carries, by the times the Turkish was paired on
-    (`view`, in time order).
+    line, and the cues it carries, by the times each cue is shown (`view`,
+    in time order): its end after any overlap cut (`_as_cut`), not the end
+    the Turkish was paired on. By that end a cut cue would carry the line
+    of the cue that cut it.
 
     An empty cue joins the cue right before or after it when that cue's
     Turkish covers at least CARRY_SHARE of the empty cue's time; with both,
@@ -215,8 +217,9 @@ def seed(work: Path, tr_path: Path) -> dict:
     # Cues that hold only sounds get no Turkish: a Turkish line there goes
     # to a spoken neighbour or is listed as placed nowhere.
     sound_only = assemble.sound_only_cues(work, rows)
-    # In time order, as pairing and the search for neighbours read them.
-    timing = prepare.by_start([c for c in timing if c.n not in sound_only])
+    # In time order, as pairing and the search for neighbours read them,
+    # and with the ends the lines were said to (`_as_said`).
+    timing = _as_said(prepare.by_start([c for c in timing if c.n not in sound_only]), rows)
     turkish, enc = srt.parse(tr_path)
     if not turkish:
         raise SystemExit(f"no cues found in {tr_path}")
@@ -236,11 +239,14 @@ def seed(work: Path, tr_path: Path) -> dict:
     # A Turkish file cut like the timing file still sits on the times
     # `build --retime` moved the cues from, and is paired by those.
     came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in timing if rows.get(c.n, {}).get("came_with")}
+    turkish, under_left_out = _without_left_out_lines(work, rows, sound_only, turkish)
     view = prepare.pairing_view(timing, came_with, turkish)
-    pairs = srt.pair(view, turkish)
+    pairs = _to_best_fit(view, srt.pair(view, turkish))
     used = {id(o) for v in pairs.values() for o in v}
     never = {c.n for c in timing if rows.get(c.n, {}).get("on_screen") or assemble.song_cue(rows.get(c.n, {}))}
-    groups = carried_groups(view, pairs, never)
+    # A cue carries a neighbour's line by the time it is shown: by its end
+    # as said, a cut cue would take the line of the cue that cut it.
+    groups = carried_groups(_as_cut(view, rows), pairs, never)
     # Where each cue's Turkish is written: on the holder of its group.
     home = {n: h for h, ms in groups.items() for n in (h, *ms)}
     placement = {"joined": [], "unplaced": [], "carried": {str(h): ms for h, ms in sorted(groups.items())}}
@@ -305,7 +311,96 @@ def seed(work: Path, tr_path: Path) -> dict:
         "rewrapped": rewrapped,
         "form_matched": reformed,
         "turkish_cues_unused": sum(1 for o in turkish if id(o) not in used),
+        "turkish_cues_of_lines_left_out": under_left_out,
     }
+
+
+def _as_said(cues: list[srt.Cue], rows: dict) -> list[srt.Cue]:
+    """The cues with the ends `build` gave them, before `overlaps.py apply`
+    cut any short. A human file was timed to the lines as said: paired on a
+    cut end, a cut line's Turkish would land on the line that cut it."""
+    out = []
+    for c in cues:
+        end = (rows.get(c.n, {}).get(prepare.OVERLAP) or {}).get("end_was", c.end)
+        out.append(c if end == c.end else srt.Cue(c.n, c.start, end, c.ts, c.lines))
+    return out
+
+
+def _as_cut(view: list[srt.Cue], rows: dict) -> list[srt.Cue]:
+    """`view` with each end `overlaps.py apply` moved cut again by as much:
+    the time each cue is shown. The starts, and so the order, stay."""
+    out = []
+    for c in view:
+        row = rows.get(c.n, {})
+        by = (row.get(prepare.OVERLAP) or {}).get("end_was", row.get("end", 0)) - row.get("end", 0)
+        out.append(srt.Cue(c.n, c.start, max(c.start, c.end - by), c.ts, c.lines) if by > 0 else c)
+    return out
+
+
+def _over(a: srt.Cue, b: srt.Cue) -> int:
+    return min(a.end, b.end) - max(a.start, b.start)
+
+
+def _fit(a: srt.Cue, b: srt.Cue) -> float:
+    """The time two cues share over the time either is shown. A Turkish
+    cue timed to a short line inside a long one shares all its time with
+    both, yet fits the short one."""
+    span = max(a.end, b.end) - min(a.start, b.start)
+    return _over(a, b) / span if span > 0 else 0.0
+
+
+def _to_best_fit(view: list[srt.Cue], pairs: dict[int, list[srt.Cue]]) -> dict[int, list[srt.Cue]]:
+    """`srt.pair` gives each Turkish cue to the timing cue it overlaps
+    most, the earlier on a tie. Where timing cues overlap as said, a
+    Turkish cue goes instead to the one of them it fits best (`_fit`), when
+    it overlaps that one by the share `srt.pair` asks: a line said inside a
+    longer one shares as much time with both."""
+    near: dict[int, list[srt.Cue]] = {}
+    for a, b in srt.overlapping_pairs(view):
+        near.setdefault(a.n, []).append(b)
+        near.setdefault(b.n, []).append(a)
+    if not near:
+        return pairs
+    out: dict[int, list[srt.Cue]] = {c.n: [] for c in view}
+    for c in view:
+        for o in pairs[c.n]:
+            options = [c] + [d for d in near.get(c.n, []) if _over(o, d) >= 0.3 * min(o.duration, d.duration) and _over(o, d) > 0]
+            # On a tie the cue `srt.pair` chose keeps it.
+            out[max(options, key=lambda t: _fit(o, t)).n].append(o)
+    for v in out.values():
+        v.sort(key=lambda o: o.start)
+    return out
+
+
+def _without_left_out_lines(work: Path, rows: dict, sound_only: set[int], turkish: list[srt.Cue]) -> tuple[list[srt.Cue], int]:
+    """The Turkish cues without those that subtitle a line `overlaps.py`
+    left out, and how many went. Paired as they are, such a cue would join
+    the line it was said under. A Turkish cue goes when it fits a left-out
+    line better than any delivered cue it touches, by the times `build`
+    gave, and overlaps it by at least the share `srt.pair` asks: a tie
+    keeps it."""
+    gone = {n for n, r in rows.items() if r.get("left_out") in prepare.OVERLAP_LEFT_OUT}
+    if not gone:
+        return turkish, 0
+    full, _ = srt.parse(work / "timing.srt")
+    cues = _as_said([c for c in full if c.n not in sound_only or c.n in gone], rows)
+    came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in cues if rows.get(c.n, {}).get("came_with")}
+    view = prepare.pairing_view(cues, came_with, turkish)
+    left = [c for c in view if c.n in gone]
+    spoken = [c for c in view if c.n not in gone]
+
+    keep = []
+    for o in turkish:
+        best = max(left, key=lambda c: _fit(o, c))
+        most = _over(o, best)
+        if (
+            most > 0
+            and (most >= 0.3 * o.duration or most >= 0.3 * best.duration)
+            and all(_fit(o, c) < _fit(o, best) for c in spoken if c.start < o.end and c.end > o.start)
+        ):
+            continue
+        keep.append(o)
+    return keep, len(turkish) - len(keep)
 
 
 def _words(lines: list[str] | None) -> list[str]:

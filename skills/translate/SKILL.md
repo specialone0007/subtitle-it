@@ -588,7 +588,7 @@ agreed on, how many the judge settled, and how many were ties.
 Mark `translate`, or `polish` in a polish run, with this step's first
 command, passing the agents of steps 3–5. That first command is
 `prepare.py songs --work WORK --mode <the preferences' "Songs">` (`story`
-when the section is missing), then `prepare.py chunks --work WORK`, in
+when the section is missing), then `overlaps.py find --work WORK`, in
 the same Bash call. `story` translates only the songs in `songs.json`,
 `skip` none and `all` every one; a song left out is not delivered, as the
 Netflix Turkish style guide does with songs that do not carry the plot.
@@ -599,7 +599,27 @@ If it refuses `songs.json`, start the bible writer once more with the
 error, asking it to fix only that file, then run it again. Once only: if
 it still fails, run it with `--mode skip` and say so in the report.
 
-In a polish run, start no translators. Run
+One subtitle on screen at a time. Some timing files give two voices said
+at once a cue each, with times that overlap, and a player stacks them.
+No start time ever moves: a line only ends earlier or is left out.
+`find` sorts each overlapping pair. A trim pair, two lines said one after
+the other with the later starting a little early, is settled by script;
+each group with any other pair goes to the judge. When its `to_judge` is
+above 0, start one `subtitle-it:overlap-judge` subagent with the paths:
+`Groups: <its file>` and `Write your answers to: <its write_to>`, and in
+the same message `usage.py wait --file '<its write_to>'` in the
+background; its usage goes with the `check` mark. Then run
+`overlaps.py apply --work WORK`. When its `errors` is not empty, start
+the judge once more with the same paths plus `Errors: <the errors, one a
+line>`, then run `apply` again; a group still wrong is settled by script,
+with no repair around it, and its pairs are listed in `unsettled`. Then run
+`prepare.py chunks --work WORK`; with `to_judge` 0 there is no judge, so
+run `apply` and `chunks` in one Bash call. Keep `apply`'s `trimmed`, `cut`, `left_out`, `closed` and
+`unsettled` for the report. A line `apply` cut short gets a room in
+characters and a line whose sentence it cut off ends with "...": `check`
+fails a line that breaks either, and the fix rounds mend it.
+
+In a polish run, start no translators. After the overlap step, run
 `polish.py seed --work WORK --tr <the fitted Turkish file, or its _shifted.srt copy when step 3–5 shifted the files>`, then
 `polish.py flags --work WORK`, then `assemble.py reviewparts --work WORK`,
 in one Bash call. Where the human file says two or three short cues as
@@ -809,6 +829,11 @@ is this default one next to a video, add `--video '<video>'`; leave it out
 when the user named another destination or the input was an `.srt`.
 The file is saved as UTF-8 with a BOM. A file already at the destination
 is moved to the backups folder; the result's `old_file` says what it was.
+`deliver` refuses, even with `--force`, while the last `check` lists two
+lines on screen at once (`overlapping`): the work folder was built
+before the overlap step. Run that step of 6–7 again from `find`, then
+`check` and the fix rounds of 8–9 for the lines it cut or closed
+(`overlap cut`, `overlap close`), and deliver.
 When it is `not Turkish` (an English `Film.srt`, say), tell the user in one
 line where its backup (`backup_of_old_file`) is, and put that in the report.
 With `--video`, this plugin's earlier deliveries of the film under another
@@ -833,6 +858,8 @@ Otherwise (`transcript`) the measure is the transcript: `lines_measured`
 a film's lines, not every line), the share of them that start within
 300 ms of their speech (`within_ms`), and each line still more than
 600 ms off (`off`) or cut short before its last word (`cut_short`).
+A `cut_short` line with `overlap` true was ended on purpose where another
+line starts; `cut_short_for_overlap` counts them.
 
 Write `WORK/report.md`: sources and timing confidence (for a file made
 from the audio, say so and name the model and device; when
@@ -866,7 +893,10 @@ out, how many bare sounds were left out, the sound turns as the check's
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
 when it had one), the songs (song cues found,
 how many of them the bible writer found when the lyrics were unmarked,
-translated, left out, and the `Songs` mode), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text, and each line in `deliver`'s `heard` with its time, the words heard and its Turkish, under "Added from the audio"; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
+translated, left out, and the `Songs` mode), the lines said at the same
+time (from `overlaps.py apply`: `pairs`, `trimmed`, each cue in `cut` with
+its time and its time on screen before and after, each in `left_out`
+with its time, reason and `why`, and the cues in `closed`), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text, and each line in `deliver`'s `heard` with its time, the words heard and its Turkish, under "Added from the audio"; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
 judged, ties, questions the second reader never answered), in a polish
 run the lines whose sen or siz differs from the human file
 (`address_changes` in `WORK/checks.json`, each with its reason, and those
@@ -894,7 +924,8 @@ section, with the time per step group, the agents and their tokens, and
 the figures a run cannot see. It also saves `WORK/usage.json`, so several
 films can be compared later. End the report with
 `## Check after watching`: each tie from `bible.py apply` (question,
-answer, timestamps), in a polish run each cue the last `soft` still listed, hard fails delivered with `--force`, translator flags
+answer, timestamps), each pair in `overlaps.py apply`'s `unsettled` (settled
+by script, not by the judge) with its time, in a polish run each cue the last `soft` still listed, hard fails delivered with `--force`, translator flags
 the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
 check it lands well), each line in `retime.py check`'s `off` (its

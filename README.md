@@ -175,7 +175,7 @@ already there was moved to `backups/` in your
 ![A sample of "Check after watching" for an invented film, Harbour Lights. Five items, each with a timestamp: a decision settled by a safe default, in a polish run a line softer than the English, a cue that still fails a check, a translator's flag, and the goodbye's time](docs/assets/after-report.svg)
 
 The sections before "Check after watching" count the fast lines, the
-on-screen text and the line timing. They also give the time each step
+on-screen text, the lines said at the same time and the line timing. They also give the time each step
 took, and the tokens each kind of agent used.
 
 **Learn mode.** After you fix lines, run it with the film's name:

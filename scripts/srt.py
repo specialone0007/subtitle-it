@@ -527,6 +527,21 @@ def pair(timing: list[Cue], other: list[Cue], min_share: float = 0.3) -> dict[in
     return result
 
 
+def overlapping_pairs(cues: list[Cue]) -> list[tuple[Cue, Cue]]:
+    """Every two cues on screen at the same moment, the one that starts
+    first (by start, then number) first. Cues that only touch, one ending
+    as the next starts, do not overlap, and a cue with no time of its own
+    overlaps nothing."""
+    order = sorted((c for c in cues if c.end > c.start), key=lambda c: (c.start, c.n))
+    out = []
+    for i, a in enumerate(order):
+        for b in order[i + 1 :]:
+            if b.start >= a.end:
+                break
+            out.append((a, b))
+    return out
+
+
 def offset_check(timing: list[Cue], other: list[Cue]) -> dict:
     """How well two files line up: share of timing cues with a partner and
     the median start difference in ms. A large median means a shifted file."""

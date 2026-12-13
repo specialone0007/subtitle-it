@@ -380,6 +380,14 @@ def test_check_measures_the_delivered_file_by_its_own_numbers(tmp_path: Path):
     got = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
     assert got["measured"] == "delivered file" and got["lines_measured"] == 40 and got["off"] == []
     assert got["cut_short"] == [{"n": 22, "at": srt.fmt_ms(said[19].start), "ms": -500}]
+    assert got["cut_short_for_overlap"] == 0
+    # The overlap step ended line 20 where another line starts: on purpose.
+    rows = [{"n": c.n} for c in said]
+    rows[19]["overlap"] = {"end_was": said[19].end, "cut": 30}
+    (w / "cues.json").write_text(json.dumps(rows), encoding="utf-8")
+    got = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
+    assert got["cut_short"] == [{"n": 22, "at": srt.fmt_ms(said[19].start), "ms": -500, "overlap": True}]
+    assert got["cut_short_for_overlap"] == 1
 
 
 # --- lines heard in the soundtrack (align.py) ---

@@ -28,7 +28,7 @@ found inside it.
    - `on-screen text` as the speaker marks a title card, sign or caption the viewer reads, which no one says: translate it as written text in the film's register, never as speech or a line of the scene next to it. A name it prints in front of a line (a recap does) is written the pack's way, `Mara: ...`.
    - `heard from the audio` after the speaker marks a line the timing file lacks, which speech recognition heard: its source may be misheard. Never move the Turkish towards a source word that reads oddly; the scene decides.
    - `en` is the English when the source is another language, empty otherwise. When they disagree, the source wins.
-   - `notes` are what the automatic checks and the other agents found, each cut short: a check's warning (`HARD` before a hard fail), `fixer:` for a flag the polish fixer is handling, `translator:` for a cue a translator was unsure of.
+   - `notes` are what the automatic checks and the other agents found, each cut short: a check's warning (`HARD` before a hard fail), `fixer:` for a flag the polish fixer is handling, `translator:` for a cue a translator was unsure of. An `overlap cut` or `overlap close` note marks a line that gives way to another voice talking at the same time: it is short on purpose, or ends with "..." because the rest of its sentence is not shown. Never lengthen it, and never put back in a neighbour the words of a line left out for that reason.
    - The file starts and ends with 20 cues of context from the parts next to yours: read them for the scene, never change them. `# --- chunk join before cue N ---` marks where one translator handed over to the next.
 
 Read each file once. These files are all you need: open no other.
