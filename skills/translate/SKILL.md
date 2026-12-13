@@ -227,8 +227,12 @@ is only a sound (`sound_turn_cues` counts them); the translation leaves
 it out unless the line before or after needs it. It marks the cues that are all song lyrics; step
 6–7 decides which songs are translated. `lyrics_unmarked` true means the
 files mark no lyric at all, so `song_cues` is 0 even if the film has
-songs: the bible writer finds them. Keep `bare_sound_cues_dropped`,
-`song_cues` and `lyrics_unmarked` for the report too. On `warnings`: a malformed file (a cue with no blank line
+songs: the bible writer finds them. It also leaves out the timing file's
+own subtitler credit ("Subtitles: ...") or a site's advert, unless the
+source or the English file has words of the film there: the only credit
+delivered is the plugin's own. Keep `bare_sound_cues_dropped`,
+`subtitle_credit_cues_dropped`, `song_cues` and `lyrics_unmarked` for the
+report too. On `warnings`: a malformed file (a cue with no blank line
 before it, or text cut off from its cue by a stray blank line) is read as
 meant, and the report says which file was malformed. A line whose end
 time ran far past the lines after it is cut back to the next line; one
@@ -859,7 +863,8 @@ and early said apart; measured against the transcript,
 the share in `within_ms`; either way said as a share of the `lines_measured`, not of
 every line), any other timing shift and sync verdict, whether each source file is hearing-impaired and how
 many cues lost tags or labels and how many sound-only cues were left
-out, how many bare sounds were left out, the sound turns as the check's
+out, how many bare sounds were left out, how many of the timing file's
+subtitler credits were left out (`subtitle_credit_cues_dropped`), the sound turns as the check's
 `sound_turns` gives them ("sound turns: 6 marked, 5 dropped"), where the goodbye went
 (`deliver`'s `goodbye`: `cut to black before the end cards`, `first end
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
@@ -886,7 +891,7 @@ the timing file; the delivered file is numbered on its own. Before
 writing any cue number into the report, convert it with
 `assemble.py where --work WORK --cues <numbers, comma separated>`: it gives
 each one's delivered numbers and start time, or says it was left out
-(sound only, a bare sound or a song). Write the delivered number and time. Then run
+(sound only, a bare sound, a song or a subtitler credit). Write the delivered number and time. Then run
 `usage.py step --work 'WORK' --name done && usage.py summary --work 'WORK'`
 and put its `markdown` in the report as it is: the `## Time and usage`
 section, with the time per step group, the agents and their tokens, and

@@ -469,6 +469,7 @@ def hi_mode(work: Path) -> str:
 LEFT_OUT_NOTES = {
     "sound": "a bare sound, left out",
     "song": "a song left out",
+    "credit": "the timing file's subtitler credit, left out",
     prepare.NO_ROOM_SHIFT: "on-screen text read from the picture, left out: no room after the timing shift",
     prepare.NO_ROOM: "on-screen text read from the picture, left out: no room between the lines",
     prepare.UNDER_TIMING: "on-screen text read from the picture, left out: under a line of the timing file",
@@ -491,7 +492,8 @@ def picture_cues(work: Path) -> set[int]:
 
 def left_out_why(rows: dict[int, dict]) -> dict[int, str]:
     """The cues left out for a reason other than sound descriptions: a bare
-    sound ("Oh.") or a song not translated, by `prepare.py`."""
+    sound ("Oh."), a song not translated or the timing file's subtitler
+    credit, by `prepare.py`."""
     return {n: r["left_out"] for n, r in rows.items() if r.get("left_out") and not r.get("sound_only")}
 
 
@@ -1182,6 +1184,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         "sound_only_cues": len(sound_only) - len(left_why),
         "bare_sounds_left_out": sum(1 for v in left_why.values() if v == "sound"),
         "songs_left_out": sum(1 for v in left_why.values() if v == "song"),
+        "credits_left_out": sum(1 for v in left_why.values() if v == "credit"),
         "sound_turns": {"marked": sound_turns, "dropped": sound_turns_dropped},
         "delivered_cues": len(shown),
         "split_cues": sum(1 for p in parts.values() if len(p) > 1),
@@ -2659,6 +2662,7 @@ def _summary(result: dict) -> dict:
         "sound_only_cues": result["sound_only_cues"],
         "bare_sounds_left_out": result["bare_sounds_left_out"],
         "songs_left_out": result["songs_left_out"],
+        "credits_left_out": result["credits_left_out"],
         "sound_turns": result["sound_turns"],
         "delivered_cues": result["delivered_cues"],
         "split_cues": result["split_cues"],

@@ -35,7 +35,10 @@ songs.json and the preferences' "Songs". A file can mark no lyric at all
 (no ♪, ♫ or #, no song in italics): `build` then finds no song and says
 `lyrics_unmarked`, the bible writer lists the songs it finds in the
 script under songs.json's `sung`, and `songs` marks those cues `song`
-(`song_by: "bible"`) before it chooses.
+(`song_by: "bible"`) before it chooses. The timing file's own subtitler
+credit ("Subtitles: ...", "Subtitling by ...") or a site's advert is
+marked `left_out: "credit"`, unless the source or the English file has
+words of the film there: the plugin delivers only its own credit.
 
 `--retime` gives each line the times `retime.py plan` found for it: the
 plan lists each cue whose times change, by its number and the times it
@@ -179,6 +182,23 @@ CREDIT_RE = re.compile(
     r"|\bsync|opensubtitles|www\.|https?:|\.(?:com|org|net)\b",
     re.IGNORECASE,
 )
+# The timing file's own subtitler credit, left out by `build` (`left_out:
+# "credit"`). Stricter than CREDIT_RE, since the timing file's lines are the
+# film's dialogue: the cue's first line opens with the credit word and names
+# someone after a colon or "by" ("Subtitles: ...", "Subtitling by ...").
+# The person nouns ("Translator:", "Übersetzer:") are left out: they are a
+# speaker's label in a hearing-impaired file.
+TIMING_CREDIT_RE = re.compile(
+    r"\W*(?:english\s+)?"
+    r"(?:subt[ií]t\w*|sous-titr\w*|untertitel\w*|sottotitol\w*|legendas?|altyazı\w*|napisy"
+    r"|translat(?:ed|ions?)|traduc(?:ci[oó]n|tion|ido|ida|ão)|übersetz(?:ung|t)"
+    r"|(?:re-?)?sync(?:ed|hed)?|synchro(?:ni[sz]ed|ni[sz]ation)?|captions?|captioning|ripped)\b"
+    r"(?:\s+[\w&.-]+){0,3}?\s*(?:[:：]|\b(?:by|par|von|por|da|di)\b)"
+    r"|\W*(?:字幕|翻訳|翻译|翻譯|번역|자막|субтитры)\s*[:：]",
+    re.IGNORECASE,
+)
+# A site's advert, anywhere in a timing cue.
+TIMING_ADVERT_RE = re.compile(r"opensubtitles|www\.|https?://", re.IGNORECASE)
 # With many other languages, a line counts as story text only when most of
 # them show it: text the film wants read is subtitled by nearly every track,
 # a shop sign in the background by some. In one test film (31 other
@@ -457,6 +477,13 @@ def picture_outcome(eid: str, picture: dict) -> str | None:
     if eid in picture.get("looked", ()) or eid in picture.get("unsure", ()):
         return "not read"
     return None
+
+
+def timing_credit(lines: list[str]) -> bool:
+    """The timing cue is a subtitler's credit or a site's advert: its first
+    line reads as a credit (TIMING_CREDIT_RE), or any line gives the site."""
+    plain = [t for t in (srt.strip_tags(ln).strip() for ln in lines) if t]
+    return bool(plain) and (bool(TIMING_CREDIT_RE.match(plain[0])) or any(TIMING_ADVERT_RE.search(t) for t in plain))
 
 
 def read_human(path: Path, remove: bool) -> list[srt.Cue]:
@@ -1454,7 +1481,7 @@ def build(
         return out, found
 
     speakers: dict[str, dict] = {}
-    rows, unpaired, cleaned, dropped, songs, sounds, sound_turns = [], 0, 0, 0, 0, 0, 0
+    rows, unpaired, cleaned, dropped, songs, sounds, sound_turns, credits = [], 0, 0, 0, 0, 0, 0, 0
     asked = False  # the last cue with words ended with a question
     prev_said: list[str] | None = None  # the cue before's text
     shown: dict[int, list[str]] = {}
@@ -1540,6 +1567,18 @@ def build(
         if sound_only:
             row["sound_only"] = True
             dropped += 1
+        elif (
+            not placed
+            and timing_credit(timing_lines)
+            and (src_pairs is None or not src_lines or CREDIT_RE.search(" ".join(src_lines)))
+            and (not en_lines or CREDIT_RE.search(" ".join(en_lines)))
+        ):
+            # The timing file's own subtitler credit ("Subtitles: ...") or a
+            # site's advert: no line of the film. The only credit delivered
+            # is the plugin's own (`assemble.py deliver`). Where the source
+            # or the English file has words of the film here, the cue stays.
+            row["left_out"] = "credit"
+            credits += 1
         elif not placed and (
             srt.is_lyric(said)
             or (
@@ -1640,6 +1679,7 @@ def build(
         "song_cues": songs,
         "lyrics_unmarked": lyrics_unmarked,
         "bare_sound_cues_dropped": sounds,
+        "subtitle_credit_cues_dropped": credits,
         "sound_turn_cues": sound_turns,
         "on_screen": screen_summary,
         "repairs": {name: len(found) for name, found in repairs.items()},
