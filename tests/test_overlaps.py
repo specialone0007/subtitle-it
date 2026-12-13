@@ -683,6 +683,31 @@ def test_seed_pairs_the_human_file_on_the_times_before_the_cuts(applied: Path, t
     assert got == {429: ["Dün akşam limandaydım."], 430: ["Ne zaman?"], 431: ["Bütün gece bekledim."]}
 
 
+def test_seed_gives_a_line_said_inside_a_longer_one_its_own_human_line(applied: Path, tmp_path: Path):
+    import polish
+
+    # 997 is said inside 996, so its human line shares all its time with
+    # both; it fits 997.
+    tr = "1\n01:15:25,770 --> 01:15:31,330\nOnu çok uzun zamandır tanıyorum.\n\n2\n01:15:29,260 --> 01:15:29,940\nKim?\n"
+    (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
+    out = polish.seed(applied, tmp_path / "tr.srt")
+    assert (out["joined"], out["carried_cues"]) == (0, 0)
+    texts, _ = assemble.load_translation(applied)
+    assert (texts[N[996]], texts[N[997]]) == (["Onu çok uzun zamandır tanıyorum."], ["Kim?"])
+
+
+def test_seed_carries_no_line_into_the_time_a_cut_line_lost(applied: Path, tmp_path: Path):
+    import polish
+
+    # The human file has no line for 430. As said, 430 runs under 431's
+    # line, but it is shown only until 431 starts.
+    (tmp_path / "tr.srt").write_text("1\n00:30:34,670 --> 00:30:37,320\nBütün gece bekledim.\n", encoding="utf-8")
+    out = polish.seed(applied, tmp_path / "tr.srt")
+    assert out["carried_cues"] == 0
+    texts, _ = assemble.load_translation(applied)
+    assert texts[N[431]] == ["Bütün gece bekledim."] and N[430] not in texts
+
+
 # --- the source guard ---------------------------------------------------------
 
 
