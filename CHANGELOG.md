@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.19.0 (2026-12-13)
+
+Subtitles now download from three sites, not one. OpenSubtitles allows
+20 downloads a day with a free login, and a run can use 5 or 6, so a few
+films in a day used it up and a film with no text subtitle on disk could
+not start. SubSource and SubDL allow far more, so a run now downloads
+from them first.
+
+OpenSubtitles stays first for one thing only it can do: tell that a
+subtitle was made for your exact video file. Each site needs its own
+free key; the setup command now asks for all three, and one is enough.
+
+- New `subsites.py`: `search` asks OpenSubtitles, SubSource and SubDL and
+  returns one list, OpenSubtitles hash matches first, then SubSource and
+  SubDL by how many words of the video's file name the release name
+  shares, then the other OpenSubtitles results, 10 per language. A site
+  with no key or one that fails is listed under `skipped`, and the
+  others still count. `download` takes `--site` and `--id`, unpacks the
+  one subtitle in a site's zip (a zip with several is refused), converts
+  an `.ass` or `.vtt` with ffmpeg, and caches it by site and id.
+- SubSource and SubDL have no machine-translation flag, so a result
+  whose uploader note or release name says machine, AI or Google
+  Translate (in English or Turkish) is left out. So are SubSource files
+  of only the foreign-language parts and subtitles in several files.
+- `opensubtitles.py setup` asks for the SubSource and SubDL keys too,
+  each optional, and needs at least one key of the three. The keys go
+  only to their own site over https; a redirect elsewhere is refused,
+  and no result or error holds a key.
+- The translate skill searches and downloads through `subsites.py` in
+  step 2, for the source files, the Turkish file to polish and the one
+  extra language. Downloads are saved as `dl_<language>.srt`.
+
 ## 0.18.3 (2026-12-12)
 
 A leftover line no longer sticks to the bottom of the screen. Some
