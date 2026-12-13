@@ -85,3 +85,32 @@ def test_path_arguments_expand_a_tilde(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     assert result.path("~/work") == tmp_path / "work"
     assert result.path("plain/work") == Path("plain/work")
+
+
+def test_a_quick_script_leaves_no_busy_record(tmp_path: Path):
+    with result.busy(tmp_path, "transcribe-words", beat_s=60):
+        pass
+    assert not (tmp_path / result.BUSY_DIR).exists()
+
+
+def test_a_long_script_records_when_it_started_and_was_last_seen(tmp_path: Path):
+    import time
+    from datetime import datetime
+
+    with result.busy(tmp_path, "transcribe-words", beat_s=0.02):
+        time.sleep(0.2)
+    (record,) = (tmp_path / result.BUSY_DIR).glob("transcribe-words-*.json")
+    b = json.loads(record.read_text(encoding="utf-8"))
+    assert b["name"] == "transcribe-words"
+    assert datetime.fromisoformat(b["started"]) <= datetime.fromisoformat(b["last"])
+    assert not list((tmp_path / result.BUSY_DIR).glob("*.tmp"))
+
+
+def test_a_busy_record_that_cannot_be_written_never_stops_the_script(tmp_path: Path):
+    import time
+
+    work = tmp_path / "a-file"
+    work.write_text("", encoding="utf-8")  # the record's folder cannot be made inside a file
+    with result.busy(work, "align-read", beat_s=0.02):
+        time.sleep(0.1)
+    assert work.read_text(encoding="utf-8") == ""

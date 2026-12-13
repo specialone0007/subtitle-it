@@ -58,6 +58,11 @@ for a file in a loop yourself: a background command (such as
 `usage.py wait`, below) and a subagent each send you a notification when
 they finish, so end your turn and go on when it comes.
 A `sleep` cannot be cut short, so it only adds waiting.
+A command the Bash tool moves to the background because it ran past its
+time limit sends its notification only if it ends. Unless its step says
+it runs long, a command that should take seconds is stuck, not slow:
+stop it, say so in one line, and go on another way. Never end your turn
+waiting for it; one such wait left a run idle for hours.
 Never read, print or edit `CONFIG/credentials.json`; only
 `opensubtitles.py`, `subsites.py` and `speakers.py` touch it.
 
@@ -69,7 +74,9 @@ start of a step group; the groups are `find`, `hints_bible`, `translate`
 or `polish`, `check`, `review`, `listen` and `deliver`, and `done` ends the run.
 Each step below says when to mark it. Join the mark to that step's first
 script command with `&&`, so it costs no extra call. Never make a call
-only to mark a step.
+only to mark a step. A wait needs no mark: the summary counts any long
+stretch with no sign of work (no mark, no file in WORK changed, no long
+audio script running) as idle, and gives the working time apart.
 
 A subagent's completion notice ends with its usage: its tokens
 (`subagent_tokens` or `total_tokens`) and `duration_ms`. Keep them for
@@ -920,8 +927,8 @@ each one's delivered numbers and start time, or says it was left out
 (sound only, a bare sound or a song). Write the delivered number and time. Then run
 `usage.py step --work 'WORK' --name done && usage.py summary --work 'WORK'`
 and put its `markdown` in the report as it is: the `## Time and usage`
-section, with the time per step group, the agents and their tokens, and
-the figures a run cannot see. It also saves `WORK/usage.json`, so several
+section, with the time per step group and how much of it was idle, the
+agents and their tokens, and the figures a run cannot see. It also saves `WORK/usage.json`, so several
 films can be compared later. End the report with
 `## Check after watching`: each tie from `bible.py apply` (question,
 answer, timestamps), each pair in `overlaps.py apply`'s `unsettled` (settled

@@ -5,8 +5,9 @@ Some shells and command wrappers shorten what a command prints, down to a
 single "ok" for a command that succeeded. The skill passes --result and
 reads the file, so it always sees the whole result.
 
-Also the small helpers every script shares: `path` for path arguments and
-`write_private` for the credentials file.
+Also the small helpers every script shares: `path` for path arguments,
+`write_private` for the credentials file and `busy` for a script that can
+run long.
 """
 
 from __future__ import annotations
@@ -14,7 +15,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
+
+BUSY_DIR = "busy"
+BEAT_S = 60.0
 
 
 def path(text: str) -> Path:
@@ -33,6 +41,47 @@ def write_private(dest: Path, text: str) -> None:
     with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     os.replace(tmp, dest)
+
+
+def _now() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+@contextmanager
+def busy(work: Path, name: str, beat_s: float = BEAT_S) -> Iterator[None]:
+    """While a script that can run long works, keep WORK/busy/<name>-<pid>.json
+    saying when it started and when it was last seen working, every beat_s
+    seconds and once more at the end. usage.py reads it, so a slow
+    transcription on a CPU is not taken for idle time. A script done
+    within one beat writes nothing; a failed write is skipped, never fatal."""
+    started = _now()
+    dest = work / BUSY_DIR / f"{name}-{os.getpid()}.json"
+    stop = threading.Event()
+    beats = []
+
+    def beat() -> None:
+        try:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            tmp = dest.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"name": name, "started": started, "last": _now()}), encoding="utf-8")
+            os.replace(tmp, dest)
+            beats.append(1)
+        except OSError:
+            pass
+
+    def loop() -> None:
+        while not stop.wait(beat_s):
+            beat()
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        thread.join()
+        if beats:
+            beat()
 
 
 def add_argument(p: argparse.ArgumentParser) -> None:

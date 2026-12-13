@@ -91,7 +91,7 @@ copies.
 | `questions.py` | Find a question the Turkish no longer asks |
 | `learn.py` | Find the lines you edited, for learn mode |
 | `compare.py` | Blind side-by-side comparison of two or three delivered files |
-| `usage.py` | Record the run's time per step and each agent's tokens |
+| `usage.py` | Record the run's time per step, its idle stretches and each agent's tokens |
 | `settings.py` | Find the settings folder |
 | `result.py` | Print each script's JSON result and save it |
 

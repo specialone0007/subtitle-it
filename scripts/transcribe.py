@@ -843,14 +843,14 @@ def main(argv: list[str] | None = None) -> None:
             p.error("sync needs --video or --words")
         found = sync_from_words(a.timing, a.words) if a.words is not None else sync(a.video, a.timing, a.language, a.model)
         result.emit(found, a.result)
-    elif a.cmd == "words":
-        result.emit(words_command(a.video, a.work, a.language, a.model), a.result)
     elif a.cmd == "cover":
         result.emit(cover(a.timing, a.words), a.result)
-    elif a.cmd == "relisten":
-        result.emit(relisten(a.video, a.work, a.language, a.model), a.result)
     else:
-        result.emit(run(a.video, a.work, a.language, a.model), a.result)
+        # The commands that transcribe a whole film can run for an hour on a CPU.
+        do = {"words": words_command, "relisten": relisten, "run": run}[a.cmd]
+        with result.busy(a.work, f"transcribe-{a.cmd}"):
+            found = do(a.video, a.work, a.language, a.model)
+        result.emit(found, a.result)
 
 
 if __name__ == "__main__":

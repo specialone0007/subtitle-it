@@ -551,7 +551,8 @@ def main(argv: list[str] | None = None) -> None:
     if a.cmd == "setup":
         setup(a.config)
     else:
-        out = run(a.video, a.work, a.config, not a.no_sync_check, a.expect_offset_ms)
+        with result.busy(a.work, "speakers-run"):
+            out = run(a.video, a.work, a.config, not a.no_sync_check, a.expect_offset_ms)
         result.emit(out, a.result)
         if out.get("skipped") == "token missing":
             raise SystemExit(TOKEN_MISSING)

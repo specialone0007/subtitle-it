@@ -376,7 +376,9 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--language", help="the timing file's language, which must be the one the film is spoken in")
     result.add_argument(p)
     args = result.parse(p, argv)
-    result.emit(read(args.video, args.work, args.timing, args.language), args.result)
+    with result.busy(args.work, "align-read"):
+        found = read(args.video, args.work, args.timing, args.language)
+    result.emit(found, args.result)
 
 
 if __name__ == "__main__":
