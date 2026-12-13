@@ -179,8 +179,10 @@ def _dashed(line: str) -> str:
 
 def carried_groups(view: list[srt.Cue], pairs: dict[int, list[srt.Cue]], never: set[int]) -> dict[int, list[int]]:
     """The cues the human file says as one line: the cue that holds the
-    line, and the cues it carries, by the times the Turkish was paired on
-    (`view`, in time order).
+    line, and the cues it carries, by the times each cue is shown (`view`,
+    in time order): its end after any overlap cut (`_as_cut`), not the end
+    the Turkish was paired on. By that end a cut cue would carry the line
+    of the cue that cut it.
 
     An empty cue joins the cue right before or after it when that cue's
     Turkish covers at least CARRY_SHARE of the empty cue's time; with both,
