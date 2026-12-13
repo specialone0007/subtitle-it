@@ -191,8 +191,13 @@ def test_the_overlap_judge_writes_what_apply_reads():
     text = (AGENTS / "overlap-judge.md").read_text(encoding="utf-8")
     example = json.loads(text.split("```\n")[1].split("\n")[0])
     for a in example["cues"]:
-        assert a["rank"] in overlaps.RANKS and a["do"] in overlaps.GROUP_ACTIONS
+        if "mends" in a:
+            # A repair outside a group names a cue of the group it mends.
+            assert a["do"] in overlaps.REPAIR_ACTIONS and any(b["n"] == a["mends"] for b in example["cues"])
+        else:
+            assert a["rank"] in overlaps.RANKS and a["do"] in overlaps.GROUP_ACTIONS
         assert a["do"] != "drop" or a["reason"] in prepare.OVERLAP_LEFT_OUT
+    assert any("mends" in a for a in example["cues"])
     for reason in prepare.OVERLAP_LEFT_OUT:
         assert f"`{reason}`" in text
     assert f"{overlaps.MIN_MS} ms" in text

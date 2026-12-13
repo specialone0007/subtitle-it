@@ -30,7 +30,8 @@ line that was shortened or left out, with its time.
 - New agent `overlap-judge`: ranks each line of a group (the story, other
   dialogue, background), and keeps it, cuts it where a line at least as
   high starts, or drops it. It may close a sentence cut off with "..." or
-  drop a piece left alone, also just outside the group.
+  drop a piece left alone, also just outside the group, naming the group
+  it mends.
 - A line left out gets `left_out: "background speech"` or `"under another
   line"`. `chunks` shows it as a comment for the scene, `songs` leaves it
   alone, `where` says why, and `polish.py seed` drops the human file's

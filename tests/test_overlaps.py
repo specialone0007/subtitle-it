@@ -130,8 +130,9 @@ def _rows(w: Path) -> dict[int, dict]:
 
 
 def _answer(orig: int, rank: int, do: str = "keep", **extra) -> dict:
-    if "until" in extra:
-        extra["until"] = N[extra["until"]]
+    for key in ("until", "mends"):
+        if key in extra:
+            extra[key] = N[extra[key]]
     if do == "drop":
         extra.setdefault("reason", prepare.BACKGROUND_SPEECH if rank == 3 else prepare.UNDER_LINE)
     return {"n": N[orig], "rank": rank, "do": do, **extra, "why": "a test"}
@@ -139,7 +140,7 @@ def _answer(orig: int, rank: int, do: str = "keep", **extra) -> dict:
 
 # The judge's answers for the 12 groups, as one would settle them.
 ANSWERS = [
-    _answer(73, 1, "close"),
+    _answer(73, 1, "close", mends=75),
     *(_answer(o, r, d) for o, r, d in ((44, 1, "keep"), (45, 2, "drop"), (46, 2, "keep"))),
     *(_answer(o, r, d) for o, r, d in ((74, 2, "drop"), (75, 1, "keep"), (76, 1, "keep"), (77, 3, "drop"))),
     *(_answer(o, r, d) for o, r, d in ((78, 2, "drop"), (79, 1, "keep"), (80, 1, "keep"))),
@@ -399,25 +400,26 @@ def test_equal_ranks_end_the_earlier_line_where_the_later_starts(work: Path):
 
 def test_a_repair_outside_any_group_must_be_near_one(work: Path):
     overlaps.find(work)
-    _judge(work, [*ANSWERS, {"n": N[1166], "do": "close", "why": "a test"}])
+    _judge(work, [*ANSWERS, {"n": N[1166], "do": "close", "mends": N[1152], "why": "a test"}])
     out = overlaps.apply(work)
     assert f"cue {N[1166]}: outside a group, do is close or drop" not in out["errors"]
     assert N[1166] in out["closed"]
-    far = [*ANSWERS, {"n": N[1166], "do": "keep", "why": "a test"}]
+    far = [*ANSWERS, {"n": N[1166], "do": "keep", "mends": N[1152], "why": "a test"}]
     _judge(work, far)
     assert f"cue {N[1166]}: outside a group, do is close or drop" in overlaps.apply(work)["errors"]
 
 
 def test_a_repair_drop_outside_a_group_leaves_the_line_out(work: Path):
     overlaps.find(work)
-    _judge(work, [*ANSWERS, {"n": N[1166], "do": "drop", "reason": prepare.UNDER_LINE, "why": "a test"}])
+    repair = {"n": N[1166], "do": "drop", "mends": N[1152], "why": "a test"}
+    _judge(work, [*ANSWERS, repair | {"reason": prepare.UNDER_LINE}])
     out = overlaps.apply(work)
     assert out["errors"] == []
     rows = _rows(work)
     assert rows[N[1166]]["left_out"] == prepare.UNDER_LINE
     # Its trim partner gives way to nothing now, and keeps its end.
     assert rows[N[1165]]["end"] == _ms("01:26:33,270")
-    _judge(work, [*ANSWERS, {"n": N[1166], "do": "drop", "reason": "too quiet", "why": "a test"}])
+    _judge(work, [*ANSWERS, repair | {"reason": "too quiet"}])
     out = overlaps.apply(work)
     assert f'cue {N[1166]}: a drop needs reason "{prepare.BACKGROUND_SPEECH}" or "{prepare.UNDER_LINE}"' in out["errors"]
     assert "left_out" not in _rows(work)[N[1166]]
@@ -442,29 +444,43 @@ def test_an_answer_far_from_every_group_is_an_error(tmp_path: Path):
     assert "left_out" not in _rows(w)[17] and _rows(w)[1]["end"] == 1000
 
 
-def test_a_repair_beside_a_group_settled_by_script_is_not_applied(tmp_path: Path):
+def test_a_repair_stands_only_with_the_group_it_mends(tmp_path: Path):
+    # Two groups with one line between them, in the context of both.
     cues = [
         "1\n00:00:00,000 --> 00:00:04,000\nThe boat is late again.\n",
         "2\n00:00:01,000 --> 00:00:03,000\nWhere is it?\n",
         "3\n00:00:05,000 --> 00:00:07,000\nDown by the old pier.\n",
+        "4\n00:00:08,000 --> 00:00:12,000\nThe ropes creak all night.\n",
+        "5\n00:00:09,000 --> 00:00:11,000\nWho hears them?\n",
     ]
     (tmp_path / "f.srt").write_text("\n".join(cues), encoding="utf-8")
     w = tmp_path / "w"
     prepare.build(w, tmp_path / "f.srt", None, None)
-    assert overlaps.find(w)["to_judge"] == 1
-    repair = {"n": 3, "do": "drop", "reason": prepare.UNDER_LINE, "why": "a test"}
-    # Both kept: the group's answers fail, and the script settles it.
-    answers = [{"n": 1, "rank": 1, "do": "keep", "why": "a test"}, {"n": 2, "rank": 1, "do": "keep", "why": "a test"}, repair]
-    (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": answers}), encoding="utf-8")
-    out = overlaps.apply(w)
+    assert overlaps.find(w)["to_judge"] == 2
+    # The first group's answers stand; the second keeps both lines, so the
+    # script settles it.
+    answers = [
+        {"n": 1, "rank": 2, "do": "cut", "until": 2, "why": "a test"},
+        {"n": 2, "rank": 1, "do": "keep", "why": "a test"},
+        {"n": 4, "rank": 1, "do": "keep", "why": "a test"},
+        {"n": 5, "rank": 1, "do": "keep", "why": "a test"},
+    ]
+
+    def run(repair: dict) -> dict:
+        cues = [*answers, {"n": 3, "do": "drop", "reason": prepare.UNDER_LINE, "why": "a test", **repair}]
+        (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": cues}), encoding="utf-8")
+        return overlaps.apply(w)
+
+    out = run({"mends": 4})
     assert out["settled_by_script"] == 1
-    assert "cue 3: repairs a group settled by script, so it is left as it was" in out["errors"]
+    assert "cue 3: mends the group of cue 4, settled by script, so it is left as it was" in out["errors"]
     assert "left_out" not in _rows(w)[3] and out["left_out"] == []
-    # The same repair beside answers that stand is applied.
-    answers[0] = {"n": 1, "rank": 2, "do": "cut", "until": 2, "why": "a test"}
-    (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": answers}), encoding="utf-8")
-    out = overlaps.apply(w)
-    assert out["errors"] == [] and _rows(w)[3]["left_out"] == prepare.UNDER_LINE
+    out = run({})
+    assert "cue 3: a repair needs `mends`, a cue of the group it mends" in out["errors"]
+    assert "left_out" not in _rows(w)[3]
+    out = run({"mends": 1})
+    assert not any(e.startswith("cue 3:") for e in out["errors"])
+    assert _rows(w)[3]["left_out"] == prepare.UNDER_LINE
 
 
 # --- songs --------------------------------------------------------------------

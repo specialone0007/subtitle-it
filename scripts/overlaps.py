@@ -421,27 +421,35 @@ def _answers(work: Path) -> tuple[dict[int, dict], list[str]]:
 
 
 def _repairs(
-    answers: dict[int, dict], judged_cues: set[int], near: set[int], mended: set[int]
+    answers: dict[int, dict], group_of: dict[int, int], shown: dict[int, set[int]], stands: set[int]
 ) -> tuple[dict[int, str], set[int], list[str]]:
     """The answers for cues outside the judged groups, a sentence repaired
     beyond them: the cues left out with their reason, the cues to close,
-    and the errors. A repair stands only in the context of a group whose
-    answers stand (`mended`): around a group settled by script, the line
-    it mends may still be shown."""
+    and the errors. A repair names the group it mends by one of its cues
+    (`mends`), sits in the context shown around that group, and stands
+    only when that group's answers stand (`stands`): around a group
+    settled by script, the line it mends may still be shown."""
+    near = set().union(*shown.values())
     drops, closes, errors = {}, set(), []
     for n, a in sorted(answers.items()):
-        if n in judged_cues:
+        if n in group_of:
             continue
+        m = a.get("mends")
+        k = group_of.get(m) if isinstance(m, int) and not isinstance(m, bool) else None
         if n not in near:
             errors.append(f"cue {n}: not in a group or the context shown around one")
         elif a.get("do") not in REPAIR_ACTIONS:
             errors.append(f"cue {n}: outside a group, do is close or drop")
-        elif n not in mended:
-            errors.append(f"cue {n}: repairs a group settled by script, so it is left as it was")
+        elif a["do"] == "drop" and a.get("reason") not in prepare.OVERLAP_LEFT_OUT:
+            errors.append(f'cue {n}: a drop needs reason "{prepare.BACKGROUND_SPEECH}" or "{prepare.UNDER_LINE}"')
+        elif k is None:
+            errors.append(f"cue {n}: a repair needs `mends`, a cue of the group it mends")
+        elif n not in shown[k]:
+            errors.append(f"cue {n}: not in the context shown around the group of cue {m}")
+        elif k not in stands:
+            errors.append(f"cue {n}: mends the group of cue {m}, settled by script, so it is left as it was")
         elif a["do"] == "close":
             closes.add(n)
-        elif a.get("reason") not in prepare.OVERLAP_LEFT_OUT:
-            errors.append(f'cue {n}: a drop needs reason "{prepare.BACKGROUND_SPEECH}" or "{prepare.UNDER_LINE}"')
         else:
             drops[n] = a["reason"]
     return drops, closes, errors
@@ -475,18 +483,18 @@ def apply(work: Path) -> dict:
     found = groups(order)
     to_judge = [g for g in found if g.needs_judge]
     answers, errors = _answers(work) if to_judge else ({}, [])
-    judged_cues = {n for g in to_judge for n in g.numbers}
-    # Each judged group, with the cues shown around it, and its answers.
+    # Each judged group: its cues, the cues shown around it, its answers.
+    group_of: dict[int, int] = {}
     shown: dict[int, set[int]] = {}
     verdicts: dict[int, tuple[Outcome | None, list[str]]] = {}
     for k, g in enumerate(found):
         if g.needs_judge:
+            group_of |= dict.fromkeys(g.numbers, k)
             first, last = order.index(g.cues[0]), order.index(g.cues[-1])
             shown[k] = {c.n for c in order[max(0, first - CONTEXT) : last + 1 + CONTEXT]}
             verdicts[k] = judged(g, answers)
-    near = set().union(*shown.values())
-    mended = set().union(*(shown[k] for k, (out, _) in verdicts.items() if out is not None))
-    drops, closes, repair_errors = _repairs(answers, judged_cues, near, mended)
+    stands = {k for k, (out, _) in verdicts.items() if out is not None}
+    drops, closes, repair_errors = _repairs(answers, group_of, shown, stands)
     errors += repair_errors
     total = Outcome(drops=dict(drops), closes=set(closes))
     settled_by_script = 0

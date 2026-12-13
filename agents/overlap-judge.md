@@ -86,7 +86,8 @@ cue whose sentence goes on in a line you dropped or cut, add
 `"close": true`: its Turkish then ends with "...". A piece of a sentence
 left alone that makes no sense without the rest can be dropped. These
 repairs may name a cue outside the group, from the context shown around
-it, with `do` set to `close` or `drop`.
+it, with `do` set to `close` or `drop` and `mends` set to a cue of the
+group it mends. If that group's answers fail, the repair is not used.
 
 ## Write
 
@@ -94,7 +95,7 @@ Write the answers file in one go, a JSON object with one entry for every
 cue of every group, and for each repaired cue outside a group:
 
 ```
-{"cues": [{"n": 81, "rank": 3, "do": "drop", "reason": "background speech", "why": "a TV behind the talk"}, {"n": 82, "rank": 1, "do": "keep", "why": "the answer the scene waits for"}, {"n": 430, "rank": 2, "do": "cut", "until": 431, "why": "a reply under the main line"}]}
+{"cues": [{"n": 81, "rank": 3, "do": "drop", "reason": "background speech", "why": "a TV behind the talk"}, {"n": 82, "rank": 1, "do": "keep", "why": "the answer the scene waits for"}, {"n": 430, "rank": 2, "do": "cut", "until": 431, "why": "a reply under the main line"}, {"n": 428, "do": "close", "mends": 430, "why": "its sentence goes on in the cut line"}]}
 ```
 
 `close` goes on an entry only when true. `why` is one short clause in
