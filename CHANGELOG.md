@@ -23,9 +23,10 @@ line that was shortened or left out, with its time.
   hints and the other tracks.
 - `apply` checks the judge's `overlaps.json` against the rule, settles a
   group it cannot use by script (`unsettled`, with `errors` for one more
-  try), and writes the new ends to `cues.json` and `timing.srt`. The old
-  end stays under `overlap`, so `apply` runs again from the times `build`
-  gave, and a later step can tell a line was shortened on purpose.
+  try) and leaves the repairs around it out, and writes the new ends to
+  `cues.json` and `timing.srt`. The old end stays under `overlap`, so
+  `apply` runs again from the times `build` gave, and a later step can
+  tell a line was shortened on purpose.
 - New agent `overlap-judge`: ranks each line of a group (the story, other
   dialogue, background), and keeps it, cuts it where a line at least as
   high starts, or drops it. It may close a sentence cut off with "..." or

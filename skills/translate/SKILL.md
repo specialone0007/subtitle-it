@@ -611,8 +611,8 @@ the same message `usage.py wait --file '<its write_to>'` in the
 background; its usage goes with the `check` mark. Then run
 `overlaps.py apply --work WORK`. When its `errors` is not empty, start
 the judge once more with the same paths plus `Errors: <the errors, one a
-line>`, then run `apply` again; a group still wrong is settled by script
-and its pairs are listed in `unsettled`. Then run
+line>`, then run `apply` again; a group still wrong is settled by script,
+with no repair around it, and its pairs are listed in `unsettled`. Then run
 `prepare.py chunks --work WORK`; with `to_judge` 0 there is no judge, so
 run `apply` and `chunks` in one Bash call. Keep `apply`'s `trimmed`, `cut`, `left_out`, `closed` and
 `unsettled` for the report. A line `apply` cut short gets a room in

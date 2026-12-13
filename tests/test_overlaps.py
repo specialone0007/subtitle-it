@@ -442,6 +442,31 @@ def test_an_answer_far_from_every_group_is_an_error(tmp_path: Path):
     assert "left_out" not in _rows(w)[17] and _rows(w)[1]["end"] == 1000
 
 
+def test_a_repair_beside_a_group_settled_by_script_is_not_applied(tmp_path: Path):
+    cues = [
+        "1\n00:00:00,000 --> 00:00:04,000\nThe boat is late again.\n",
+        "2\n00:00:01,000 --> 00:00:03,000\nWhere is it?\n",
+        "3\n00:00:05,000 --> 00:00:07,000\nDown by the old pier.\n",
+    ]
+    (tmp_path / "f.srt").write_text("\n".join(cues), encoding="utf-8")
+    w = tmp_path / "w"
+    prepare.build(w, tmp_path / "f.srt", None, None)
+    assert overlaps.find(w)["to_judge"] == 1
+    repair = {"n": 3, "do": "drop", "reason": prepare.UNDER_LINE, "why": "a test"}
+    # Both kept: the group's answers fail, and the script settles it.
+    answers = [{"n": 1, "rank": 1, "do": "keep", "why": "a test"}, {"n": 2, "rank": 1, "do": "keep", "why": "a test"}, repair]
+    (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": answers}), encoding="utf-8")
+    out = overlaps.apply(w)
+    assert out["settled_by_script"] == 1
+    assert "cue 3: repairs a group settled by script, so it is left as it was" in out["errors"]
+    assert "left_out" not in _rows(w)[3] and out["left_out"] == []
+    # The same repair beside answers that stand is applied.
+    answers[0] = {"n": 1, "rank": 2, "do": "cut", "until": 2, "why": "a test"}
+    (w / overlaps.ANSWERS_FILE).write_text(json.dumps({"cues": answers}), encoding="utf-8")
+    out = overlaps.apply(w)
+    assert out["errors"] == [] and _rows(w)[3]["left_out"] == prepare.UNDER_LINE
+
+
 # --- songs --------------------------------------------------------------------
 
 SONG = """1

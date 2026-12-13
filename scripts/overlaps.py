@@ -420,10 +420,14 @@ def _answers(work: Path) -> tuple[dict[int, dict], list[str]]:
     return out, errors
 
 
-def _repairs(answers: dict[int, dict], judged_cues: set[int], near: set[int]) -> tuple[dict[int, str], set[int], list[str]]:
+def _repairs(
+    answers: dict[int, dict], judged_cues: set[int], near: set[int], mended: set[int]
+) -> tuple[dict[int, str], set[int], list[str]]:
     """The answers for cues outside the judged groups, a sentence repaired
     beyond them: the cues left out with their reason, the cues to close,
-    and the errors."""
+    and the errors. A repair stands only in the context of a group whose
+    answers stand (`mended`): around a group settled by script, the line
+    it mends may still be shown."""
     drops, closes, errors = {}, set(), []
     for n, a in sorted(answers.items()):
         if n in judged_cues:
@@ -432,6 +436,8 @@ def _repairs(answers: dict[int, dict], judged_cues: set[int], near: set[int]) ->
             errors.append(f"cue {n}: not in a group or the context shown around one")
         elif a.get("do") not in REPAIR_ACTIONS:
             errors.append(f"cue {n}: outside a group, do is close or drop")
+        elif n not in mended:
+            errors.append(f"cue {n}: repairs a group settled by script, so it is left as it was")
         elif a["do"] == "close":
             closes.add(n)
         elif a.get("reason") not in prepare.OVERLAP_LEFT_OUT:
@@ -470,19 +476,25 @@ def apply(work: Path) -> dict:
     to_judge = [g for g in found if g.needs_judge]
     answers, errors = _answers(work) if to_judge else ({}, [])
     judged_cues = {n for g in to_judge for n in g.numbers}
-    near: set[int] = set()
-    for g in to_judge:
-        first, last = order.index(g.cues[0]), order.index(g.cues[-1])
-        near |= {c.n for c in order[max(0, first - CONTEXT) : last + 1 + CONTEXT]}
-    drops, closes, repair_errors = _repairs(answers, judged_cues, near)
+    # Each judged group, with the cues shown around it, and its answers.
+    shown: dict[int, set[int]] = {}
+    verdicts: dict[int, tuple[Outcome | None, list[str]]] = {}
+    for k, g in enumerate(found):
+        if g.needs_judge:
+            first, last = order.index(g.cues[0]), order.index(g.cues[-1])
+            shown[k] = {c.n for c in order[max(0, first - CONTEXT) : last + 1 + CONTEXT]}
+            verdicts[k] = judged(g, answers)
+    near = set().union(*shown.values())
+    mended = set().union(*(shown[k] for k, (out, _) in verdicts.items() if out is not None))
+    drops, closes, repair_errors = _repairs(answers, judged_cues, near, mended)
     errors += repair_errors
     total = Outcome(drops=dict(drops), closes=set(closes))
     settled_by_script = 0
-    for g in found:
+    for k, g in enumerate(found):
         if not g.needs_judge:
             out = trimmed(g, set(drops))
         else:
-            out, wrong = judged(g, answers)
+            out, wrong = verdicts[k]
             if out is None:
                 # With no answers at all the file's own error says it once.
                 errors += [f"group of cues {g.numbers[0]}-{g.numbers[-1]}: {e}" for e in wrong if answers]
