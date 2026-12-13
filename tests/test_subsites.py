@@ -194,6 +194,8 @@ def test_a_film_title_holding_machine_is_not_taken_for_a_machine_translation():
     assert subsites._machine("Google Çeviri ile çevrildi")
     assert subsites._machine("yapay zekâ çevirisi")
     assert subsites._machine("Makine Çevirisi")
+    assert subsites._machine("yapay zekâyla çevrildi")
+    assert not subsites._machine("Yapay Zeka Kulübü (2023) Türkçe altyazı")
 
 
 # --- ranking ------------------------------------------------------------------

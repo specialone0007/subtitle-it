@@ -114,7 +114,7 @@ FROM_SUBSOURCE = {v: k for k, v in SUBSOURCE_LANGUAGE.items()}
 # translating, so a film whose title holds "Machine" is not caught.
 MACHINE_RE = re.compile(
     r"machine[ -]?(?:translat|generated)|google[ -]?translat|\bdeepl\b|chat ?gpt|\bai[ -]?(?:translat|generated|subtit)"
-    r"|auto[ -]?translat|makine çevir|otomatik çevir|google[ -]?çevir|yapay zek[aâ]",
+    r"|auto[ -]?translat|makine çevir|otomatik çevir|google[ -]?çevir|yapay zek[aâ](?: ile|yla| çevir| tarafından)",
     re.IGNORECASE,
 )
 
