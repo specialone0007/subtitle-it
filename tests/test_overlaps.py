@@ -409,6 +409,27 @@ def test_a_repair_outside_any_group_must_be_near_one(work: Path):
     assert f"cue {N[1166]}: outside a group, do is close or drop" in overlaps.apply(work)["errors"]
 
 
+@pytest.mark.parametrize(
+    ("mends", "error"),
+    [
+        # 44's group is far from 1166: the judge never saw them together.
+        (44, "cue {n}: not in the context shown around the group of cue {m}"),
+        ([1152], "cue {n}: a repair needs `mends`, a cue of the group it mends"),
+        (True, "cue {n}: a repair needs `mends`, a cue of the group it mends"),
+    ],
+)
+def test_a_repair_names_a_group_shown_around_it(work: Path, mends, error: str):
+    overlaps.find(work)
+    m = N[mends] if isinstance(mends, int) and not isinstance(mends, bool) else mends
+    if isinstance(m, list):
+        m = [N[x] for x in m]
+    repair = {"n": N[1166], "do": "drop", "reason": prepare.UNDER_LINE, "mends": m, "why": "a test"}
+    _judge(work, [*ANSWERS, repair])
+    out = overlaps.apply(work)
+    assert out["errors"] == [error.format(n=N[1166], m=m)]
+    assert "left_out" not in _rows(work)[N[1166]]
+
+
 def test_a_repair_drop_outside_a_group_leaves_the_line_out(work: Path):
     overlaps.find(work)
     repair = {"n": N[1166], "do": "drop", "mends": N[1152], "why": "a test"}
