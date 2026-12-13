@@ -380,7 +380,7 @@ def _setup(tmp_path: Path, monkeypatch, capsys, typed: list[str]) -> tuple[dict,
 def test_setup_enter_keeps_the_stored_key_and_login(tmp_path: Path, monkeypatch, capsys):
     stored = {"api_key": "stored-key", "username": "someone", "password": "pw-1", "token": "t", "hf_token": "h"}
     opensubtitles.save_creds(tmp_path / "cfg", stored)
-    saved, out = _setup(tmp_path, monkeypatch, capsys, ["", ""])
+    saved, out = _setup(tmp_path, monkeypatch, capsys, ["", "", "", ""])
     assert saved == stored
     assert "stored-key" not in out and "pw-1" not in out and '"logged_in": "checked"' in out
 
@@ -388,13 +388,28 @@ def test_setup_enter_keeps_the_stored_key_and_login(tmp_path: Path, monkeypatch,
 def test_setup_with_a_new_username_clears_the_token_and_never_prints_the_password(tmp_path: Path, monkeypatch, capsys):
     stored = {"api_key": "stored-key", "username": "someone", "password": "old", "token": "t"}
     opensubtitles.save_creds(tmp_path / "cfg", stored)
-    saved, out = _setup(tmp_path, monkeypatch, capsys, ["new-key-123", "another", "s3cret-pass"])
+    saved, out = _setup(tmp_path, monkeypatch, capsys, ["new-key-123", "another", "s3cret-pass", "", ""])
     assert saved == {"api_key": "new-key-123", "username": "another", "password": "s3cret-pass"}
     assert "s3cret-pass" not in out and "new-key-123" not in out
 
 
 def test_setup_needs_a_key_the_first_time(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(opensubtitles.getpass, "getpass", lambda prompt="": "")
-    with pytest.raises(SystemExit, match="An API key is required"):
+    with pytest.raises(SystemExit, match="at least one site is required"):
         opensubtitles.setup(tmp_path / "cfg")
     assert not (tmp_path / "cfg" / "credentials.json").exists()
+
+
+def test_setup_saves_the_other_sites_keys_and_needs_no_opensubtitles_key(tmp_path: Path, monkeypatch, capsys):
+    saved, out = _setup(tmp_path, monkeypatch, capsys, ["", "ss-key-1", "sdl-key-2"])
+    assert saved == {"subsource_key": "ss-key-1", "subdl_key": "sdl-key-2"}
+    assert "ss-key-1" not in out and "sdl-key-2" not in out
+    report = json.loads(out[out.index("{") :])
+    assert report == {"opensubtitles": None, "subsource": True, "subdl": True}
+
+
+def test_setup_enter_keeps_the_other_sites_keys(tmp_path: Path, monkeypatch, capsys):
+    stored = {"api_key": "k", "subsource_key": "ss", "subdl_key": "sdl"}
+    opensubtitles.save_creds(tmp_path / "cfg", stored)
+    saved, _ = _setup(tmp_path, monkeypatch, capsys, ["", "", "", "new-sdl"])
+    assert saved == {**stored, "subdl_key": "new-sdl"}

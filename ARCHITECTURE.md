@@ -73,7 +73,8 @@ copies.
 | Script | What it is for |
 | --- | --- |
 | `sources.py` | Find films, extract subtitle tracks, validate sources |
-| `opensubtitles.py` | OpenSubtitles login, search and download |
+| `opensubtitles.py` | OpenSubtitles login, search and download; the setup of every site's key |
+| `subsites.py` | Search OpenSubtitles, SubSource and SubDL as one list; download from any of them |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
 | `transcribe.py` | Check the timing file against the speech; weigh the timing files by the speech they hold; save the film's words; listen again where the human Turkish file has a line the timing file lacks; write subtitles from audio as the last resort |
 | `align.py` | Find where in the soundtrack each line's own words are said |
@@ -135,7 +136,7 @@ the spoken lines.
 The run finds the video, gets subtitles to translate from, and makes sure
 their timing fits this exact video.
 
-![Act 1 as four film frames. Step 0, start: a script checks uv and ffprobe and reads your preferences. Step 1, find the film: it searches your media folders and finds Harbour Lights.mkv. Step 2, get subtitles: your disk first, then the subtitle site, then the film's own speech as the last resort. Step 2, build the work folder: sound tags come out and the film is cut into chunks of about 250 cues, each cut at the longest pause](docs/assets/act1-storyboard.svg)
+![Act 1 as four film frames. Step 0, start: a script checks uv and ffprobe and reads your preferences. Step 1, find the film: it searches your media folders and finds Harbour Lights.mkv. Step 2, get subtitles: your disk first, then the subtitle sites, then the film's own speech as the last resort. Step 2, build the work folder: sound tags come out and the film is cut into chunks of about 250 cues, each cut at the longest pause](docs/assets/act1-storyboard.svg)
 
 #### Steps 0–1: Start and find the film
 
@@ -147,9 +148,16 @@ only question a run asks.
 #### Step 2: Source subtitles
 
 `sources.py local` reads the text tracks inside the video and the
-subtitle files beside it. `opensubtitles.py` searches by the video's
-hash, then by IMDb id or title. `transcribe.py` writes subtitles from
-the speech with Whisper, as the last resort.
+subtitle files beside it. `subsites.py` searches three subtitle sites
+by IMDb id or title, and OpenSubtitles also by the video's hash.
+`transcribe.py` writes subtitles from the speech with Whisper, as the
+last resort.
+
+**Which site a download comes from.** OpenSubtitles allows 20 downloads
+a day with a free login, and only it can tell that a file was made for
+this exact video. So a hash match comes from OpenSubtitles, and any
+other file from SubSource or SubDL first, the release name closest to
+the video's file name first. The rest of OpenSubtitles comes last.
 
 **The timing file.** One file gives every cue its time. It is the file
 whose timing is most certain to fit this exact video, and other files
@@ -164,7 +172,7 @@ one. The translation starts from the original, and English stays the
 cross-check.
 
 **A human-made Turkish subtitle.** Step 2 also looks for one, on disk
-and on OpenSubtitles. The first one that fits makes the run a polish
+and on the subtitle sites. The first one that fits makes the run a polish
 run.
 
 **The work folder.** `prepare.py` writes `cues.json` and `chunks.json`,

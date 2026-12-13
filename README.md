@@ -94,14 +94,18 @@ before you start:
 
 ### The three extras
 
-![The three extras, all optional, a row each. OpenSubtitles, which finds subtitles you do not have on disk. Audio hints, which say which voice speaks each line. Speech-to-text, the last resort when no subtitle exists anywhere](docs/assets/setup-extras.svg)
+![The three extras, all optional, a row each. Subtitle sites, which find subtitles you do not have on disk. Audio hints, which say which voice speaks each line. Speech-to-text, the last resort when no subtitle exists anywhere](docs/assets/setup-extras.svg)
 
 When a film needs an extra that is not set up, the plugin prints a setup
 command. Run it in your own terminal, and it asks for the key or the
 token there. Two extras need a free account first:
 
-- **OpenSubtitles:** create an API key at
-  <https://www.opensubtitles.com/consumers>.
+- **Subtitle sites:** create a free API key at any of
+  [OpenSubtitles](https://www.opensubtitles.com/consumers),
+  [SubSource](https://subsource.net) (the API tab of your account) and
+  [SubDL](https://subdl.com). One is enough, and each one more adds
+  downloads a day. [Step 2](ARCHITECTURE.md#step-2-source-subtitles)
+  says which site a download comes from.
 - **Audio hints:** create a Hugging Face
   [read token](https://huggingface.co/settings/tokens). With the same
   account, accept the terms of
@@ -119,7 +123,7 @@ Most fixes are a new session, or the setup command the plugin printed.
 | --- | --- |
 | The command is not found right after installing | Start a new session. Claude Code loads plugins when a session starts |
 | uv or ffprobe is reported missing | Install it as in [step 2 of Install](#install), then start a new session |
-| "No OpenSubtitles credentials" | Run the setup command it printed, in your own terminal |
+| "No subtitle site is set up" | Run the setup command it printed, in your own terminal |
 | Audio hints are skipped with "token missing" | Run the command it printed. The run goes on without voices |
 | The film is not found, and a folder is named as missing | Reconnect that drive, or give the path to the video |
 
@@ -228,6 +232,8 @@ to report a security problem.
 | Your OpenSubtitles username and password | OpenSubtitles | When the plugin logs in |
 | The video's hash (a fingerprint of the file, not the film itself), the title or IMDb id, the year, the languages wanted | OpenSubtitles | Each search |
 | A request for the subtitle file, with no key or token | The https address OpenSubtitles links to, which can be another host | Each subtitle download |
+| Your SubSource or SubDL key, the title or IMDb id, the year, the languages wanted | SubSource and SubDL | Each search |
+| A request for the subtitle file, with your key | SubSource or SubDL | Each subtitle download from them |
 | The film's title and year | Web search | Once when they are unknown, and when two agents look up the cast and plot |
 | Your Hugging Face token | Hugging Face | When audio hints download the pyannote models |
 | Download requests, with no key or token | Hugging Face, PyPI, download.pytorch.org, dl.fbaipublicfiles.com | The first time a script or a model is needed. uv may also download a Python build |
@@ -250,7 +256,7 @@ words heard in the film and the report.
 
 You are responsible for having the right to use the films and subtitles
 you run the plugin on. It reads only the folders you give it, and
-downloads from OpenSubtitles under your own account.
+downloads from the subtitle sites under your own keys.
 
 ## Numbers
 
@@ -321,7 +327,7 @@ what they need when they first run.
 </details>
 
 <p align="center">
-  <a href="https://www.linkedin.com/in/furkanreha/"><img src="docs/assets/credits.svg" alt="Credits. Written and directed by Furkan Reha. Starring Claude, pyannote, Whisper, ffmpeg and uv. Subtitles from your own disk, or OpenSubtitles under your own account. No films were spoiled in the making of these subtitles."></a>
+  <a href="https://www.linkedin.com/in/furkanreha/"><img src="docs/assets/credits.svg" alt="Credits. Written and directed by Furkan Reha. Starring Claude, pyannote, Whisper, ffmpeg and uv. Subtitles from your own disk, or the subtitle sites under your own keys. No films were spoiled in the making of these subtitles."></a>
 </p>
 
 <p align="center">
