@@ -13,10 +13,12 @@ what they mean there.
 - No media folders yet for `sources.py find`: ask the user for the folder,
   save it under "Media folders" in `CONFIG/preferences.md`, and go on.
 
-## OpenSubtitles credentials
+## Subtitle site keys
 
-If `opensubtitles.py` says credentials are missing, give the user the setup
-command it printed and stop.
+If `subsites.py` says no subtitle site is set up, give the user the setup
+command it printed and stop. It asks for a free key from each of
+OpenSubtitles, SubSource and SubDL, each optional: one is enough, and
+each one more adds downloads a day.
 
 ## Hugging Face token
 

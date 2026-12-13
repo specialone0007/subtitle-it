@@ -16,7 +16,7 @@
 # torch = { index = "pytorch-cu124", marker = "sys_platform != 'darwin'" }
 # ///
 """Subtitles made from the film's own audio: the last resort when no usable
-subtitle file exists on disk or on OpenSubtitles.
+subtitle file exists on disk or on the subtitle sites.
 
     uv run transcribe.py run   --video V --work W [--language xx] [--model NAME]
     uv run transcribe.py words --video V --work W [--language xx] [--model NAME]

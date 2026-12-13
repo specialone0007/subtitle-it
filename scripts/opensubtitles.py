@@ -3,6 +3,9 @@
 # dependencies = []
 # ///
 """OpenSubtitles REST API: log in, search and download source subtitles.
+The translate skill searches and downloads through `subsites.py`, which
+uses this script for OpenSubtitles; `setup` also asks for the SubSource
+and SubDL keys that script uses.
 
     uv run opensubtitles.py setup    --config CONFIG_DIR     (run by the user, in a terminal)
     uv run opensubtitles.py status   --config CONFIG_DIR
@@ -211,22 +214,38 @@ def moviehash(path: Path) -> str:
 # --- commands --------------------------------------------------------------
 
 
+# The other subtitle sites `subsites.py` searches: (site, credentials field, where to get a key).
+OTHER_SITES = (
+    ("SubSource", "subsource_key", "the API tab of your account at https://subsource.net"),
+    ("SubDL", "subdl_key", "your account at https://subdl.com"),
+)
+
+
 def setup(config: Path) -> None:
-    print("OpenSubtitles setup. Nothing you type is shown or printed back.")
-    print("Create a free key at https://www.opensubtitles.com/consumers and a free account to get 20 downloads a day.")
+    print("Subtitle sites setup. Nothing you type is shown or printed back.")
+    print("Each site's key is free and optional; set up at least one. Press Enter to keep a key you have, or skip a site.")
+    print("OpenSubtitles: a key at https://www.opensubtitles.com/consumers, and a free account for 20 downloads a day.")
     creds = load_creds(config, need_key=False) if _cred_path(config).exists() else {}
-    key = getpass.getpass("API key (Enter to keep the current one): ").strip()
+    key = getpass.getpass("OpenSubtitles API key: ").strip()
     if key:
         creds["api_key"] = key
-    if not creds.get("api_key"):
-        raise SystemExit("An API key is required.")
-    user = getpass.getpass("OpenSubtitles username (Enter to skip login): ").strip()
-    if user:
-        creds["username"] = user
-        creds["password"] = getpass.getpass("Password: ")
-        creds.pop("token", None)
+    if creds.get("api_key"):
+        user = getpass.getpass("OpenSubtitles username (Enter to skip login): ").strip()
+        if user:
+            creds["username"] = user
+            creds["password"] = getpass.getpass("Password: ")
+            creds.pop("token", None)
+    for site, field, where in OTHER_SITES:
+        print(f"{site}: a key from {where}.")
+        key = getpass.getpass(f"{site} API key: ").strip()
+        if key:
+            creds[field] = key
+    if not creds.get("api_key") and not any(creds.get(field) for _, field, _ in OTHER_SITES):
+        raise SystemExit("An API key for at least one site is required.")
     save_creds(config, creds)
-    print(json.dumps(status(config), indent=1))
+    report = {"opensubtitles": status(config) if creds.get("api_key") else None}
+    report.update({site.lower(): bool(creds.get(field)) for site, field, _ in OTHER_SITES})
+    print(json.dumps(report, indent=1))
 
 
 def status(config: Path) -> dict:
