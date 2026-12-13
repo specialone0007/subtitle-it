@@ -68,6 +68,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prepare  # noqa: E402
 import result  # noqa: E402
 import srt  # noqa: E402
 import transcribe  # noqa: E402
@@ -1077,6 +1078,15 @@ def run_check(work: Path, words_path: Path) -> dict:
         out = {"measured_against": "soundtrack", **measure_heard(shown, heard)}
     else:
         out = {"measured_against": "transcript", **measure(timing, shown, flatten(transcribe.read_words(words_path)))}
+    # A line `overlaps.py` ended where another starts is cut short on
+    # purpose: one subtitle on screen at a time.
+    rows_file = work / "cues.json"
+    rows = json.loads(rows_file.read_text(encoding="utf-8")) if rows_file.exists() else []
+    ended = {r["n"] for r in rows if "end_was" in (r.get(prepare.OVERLAP) or {})}
+    for row in out["cut_short"]:
+        if row["n"] in ended:
+            row["overlap"] = True
+    out["cut_short_for_overlap"] = sum(1 for row in out["cut_short"] if row.get("overlap"))
     for row in out["off"] + out["cut_short"]:
         # The delivered file numbers its cues on its own.
         row["n"] = numbers.get(row["n"], row["n"])

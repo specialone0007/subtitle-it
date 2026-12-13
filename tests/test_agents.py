@@ -173,3 +173,26 @@ def test_a_sync_rebuild_shifts_the_human_file_with_the_others():
     assert re.search(r"Shift every file you passed to `build`, and in\s+a polish run the fitted Turkish file", step)
     seeds = re.findall(r"`polish\.py seed --work WORK --tr <([^>]+)>`", text)
     assert len(seeds) == 2 and all("_shifted.srt copy when step 3–5 shifted the files" in s for s in seeds)
+
+
+def test_the_briefs_say_a_line_that_gives_way_stays_short():
+    # A line ended where another voice starts: an agent that lengthens it,
+    # or moves a left-out line's words into it, brings the overlap back.
+    for name in ("translator", "reviewer", "listener", "polish-fixer"):
+        text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
+        assert "short on purpose" in text or "gives way" in text, name
+        assert "left out" in text and '"..."' in text, name
+
+
+def test_the_overlap_judge_writes_what_apply_reads():
+    import overlaps
+    import prepare
+
+    text = (AGENTS / "overlap-judge.md").read_text(encoding="utf-8")
+    example = json.loads(text.split("```\n")[1].split("\n")[0])
+    for a in example["cues"]:
+        assert a["rank"] in overlaps.RANKS and a["do"] in overlaps.GROUP_ACTIONS
+        assert a["do"] != "drop" or a["reason"] in prepare.OVERLAP_LEFT_OUT
+    for reason in prepare.OVERLAP_LEFT_OUT:
+        assert f"`{reason}`" in text
+    assert f"{overlaps.MIN_MS} ms" in text

@@ -472,8 +472,14 @@ LEFT_OUT_NOTES = {
     prepare.NO_ROOM_SHIFT: "on-screen text read from the picture, left out: no room after the timing shift",
     prepare.NO_ROOM: "on-screen text read from the picture, left out: no room between the lines",
     prepare.UNDER_TIMING: "on-screen text read from the picture, left out: under a line of the timing file",
+    prepare.BACKGROUND_SPEECH: "background speech under another line, left out: one subtitle on screen at a time",
+    prepare.UNDER_LINE: "said under a more important line, left out: one subtitle on screen at a time",
 }
 ON_SCREEN_MARK = prepare.ON_SCREEN_MARK
+# What a reviewer and a listener are told about a line `overlaps.py`
+# shortened (`prepare.overlap_marks`); each under NOTE_CHARS.
+OVERLAP_CUT_REVIEW = "overlap cut: another line starts as this one ends; short on purpose, never lengthen it"
+OVERLAP_CLOSE_REVIEW = "overlap close: the rest of its sentence is not shown; keep the ... ending"
 
 
 def on_screen_entries(work: Path) -> list[dict]:
@@ -595,16 +601,19 @@ def sentence_groups(kept: list[srt.Cue], rows: dict[int, dict]) -> list[list[int
     """Runs of two or more cues that one source sentence spans, in timing
     order. Songs are left out: their lines rarely end in punctuation. So
     are lines heard from the audio: words with no punctuation, between two
-    sentences of the timing file."""
+    sentences of the timing file. A background line `overlaps.py` kept is
+    no part of the dialogue around it, and a line it cut short or closed
+    ends its run: the rest of that sentence is never shown."""
     groups: list[list[int]] = []
     run: list[int] = []
     for c in kept:
         row = rows.get(c.n, {})
-        if row.get("song") or row.get(prepare.HEARD) or "♪" in " ".join(c.lines):
+        mark = row.get(prepare.OVERLAP) or {}
+        if row.get("song") or row.get(prepare.HEARD) or "♪" in " ".join(c.lines) or mark.get("rank") == 3:
             run = []
             continue
         run.append(c.n)
-        if not _runs_on(_speech_lines(row)):
+        if mark.get("cut") is not None or mark.get("close") or not _runs_on(_speech_lines(row)):
             if 2 <= len(run) <= MAX_SENTENCE_CUES:
                 groups.append(run)
             run = []
@@ -968,6 +977,18 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             check = "lines per cue" if len(tr) > layout.MAX_LINES or not long else "line length"
             h(c.n, check, f"{len(tr)} lines, longest {max(len(srt.strip_tags(ln)) for ln in tr)} chars; {why}")
         shown_ms = max(end - c.start, 1)
+        # A line `overlaps.py` ended where a more important one starts, or
+        # whose sentence it cut off: both are text to fix, by a fix round.
+        room, close = prepare.overlap_marks(rows[c.n])
+        if room is not None and len(tr_plain) > fits(shown_ms):
+            h(
+                c.n,
+                "overlap cut",
+                f"another line starts {shown_ms} ms after this one, which is shown only that long: at most "
+                f"{fits(shown_ms)} characters, now {len(tr_plain)}; shorten it, ending with ... if its sentence is cut off",
+            )
+        if close and not tr_plain.rstrip(" \"'”’»").endswith(("...", "…")):
+            h(c.n, "overlap close", "the rest of this sentence is not shown, another line takes over: end the line with ...")
         tr_cps, ref_cps = _cps(tr_plain, shown_ms), _cps(ref_plain, shown_ms)
         # Netflix Turkish style guide I.17: 17 characters a second at most,
         # whatever the source does. The viewer reads Turkish.
@@ -1174,6 +1195,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         draft = None
         (work / "draft.tr.srt").unlink(missing_ok=True)
         (work / MAP_FILE).unlink(missing_ok=True)
+    # One subtitle on screen at a time: `overlaps.py apply` ends or leaves
+    # out every line shown under another, and the layout never runs a cue
+    # into the next. Two draft cues that still overlap are a work folder
+    # built before that step, never a fault a fix round can mend.
+    overlapping = [{"at": a.ts[:12], "draft_cues": [a.n, b.n]} for a, b in srt.overlapping_pairs(shown)]
 
     result = {
         "draft": draft,
@@ -1182,6 +1208,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         "sound_only_cues": len(sound_only) - len(left_why),
         "bare_sounds_left_out": sum(1 for v in left_why.values() if v == "sound"),
         "songs_left_out": sum(1 for v in left_why.values() if v == "song"),
+        "overlap_lines_left_out": sum(1 for v in left_why.values() if v in prepare.OVERLAP_LEFT_OUT),
+        "overlapping": overlapping,
         "sound_turns": {"marked": sound_turns, "dropped": sound_turns_dropped},
         "delivered_cues": len(shown),
         "split_cues": sum(1 for p in parts.values() if len(p) > 1),
@@ -1402,6 +1430,14 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
         if r.get("sound_turn") and r["n"] in texts:
             note = _sound_turn_note(r["sound_turn"], texts[r["n"]], flags.get(r["n"], []), bool(r.get("carries")))
             notes.setdefault(r["n"], []).append(note)
+    # A line ended where another starts, or whose sentence is cut off, is
+    # short on purpose: a reviewer that lengthens it brings back the overlap.
+    for r in rows:
+        cut, close = prepare.overlap_marks(r)
+        if cut is not None:
+            notes.setdefault(r["n"], []).append(OVERLAP_CUT_REVIEW)
+        if close:
+            notes.setdefault(r["n"], []).append(OVERLAP_CLOSE_REVIEW)
     chunks_file = work / "chunks.json"
     chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() and not seeded else []
     joins = {c["first"] for c in chunks[1:]}
@@ -1590,7 +1626,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     and W/out/listen_before.json, then saves the Turkish now and the fix
     files it came from as listen_before.json. Each part gets
     W/listen/listen_<NN>.txt (`n`, `time`, `speaker`, `budget`, `group`,
-    `echo`, `human`, `source`, `en`, `turkish`), the file the listener
+    `echo`, `human`, `overlap`, `source`, `en`, `turkish`), the file the listener
     reads, and writes its changes to W/listen/found_<NN>.jsonl, which
     `listengate` takes. The source sits beside every line, as it did in
     the native read that made twice as many good changes as the listeners
@@ -1605,7 +1641,9 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     fast to read is not put back. `group` names the cues that hold one source sentence, `echo` the
     cues that say the same source line elsewhere in the film and the
     other places of a line the bible says comes back (`bible_places`),
-    whose source may differ by a word.
+    whose source may differ by a word. `overlap` says `cut` on a line ended
+    where another starts and `close` on one whose sentence is cut off
+    (`prepare.overlap_marks`): both are short on purpose.
 
     In a polish run, `human` is `yes` on a cue that still says the human
     file's line (`_human_cues`): the listener leaves it, and `listengate`
@@ -1667,7 +1705,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
             continue
         path = folder / f"listen_{nn}.txt"
         with open(path, "w", encoding="utf-8") as f:
-            f.write("n\ttime\tspeaker\tbudget\tgroup\techo\thuman\tsource\ten\tturkish\n")
+            f.write("n\ttime\tspeaker\tbudget\tgroup\techo\thuman\toverlap\tsource\ten\tturkish\n")
             for r in own:
                 n, row = r["n"], frame["rows"][r["n"]]
                 g = frame["group"].get(n)
@@ -1675,10 +1713,14 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
                 echo = ",".join(str(m) for m in frame["echo"].get(n, []))
                 who = _who(row, speakers)
                 mark = "yes" if n in human else ""
+                cut, close = prepare.overlap_marks(row)
+                over = ",".join(k for k, on in (("cut", cut is not None), ("close", close)) if on)
                 src = prepare._one_line(row.get("source") or row.get("timing_lines"))
                 en = prepare._one_line(row["en"]) if row.get("en") and row["en"] != row.get("source") else ""
                 tr = " / ".join(texts[n])
-                f.write(f"{n}\t{srt.fmt_ms(r['start'])[:8]}\t{who}\t{budgets[n]}\t{group}\t{echo}\t{mark}\t{src}\t{en}\t{tr}\n")
+                f.write(
+                    f"{n}\t{srt.fmt_ms(r['start'])[:8]}\t{who}\t{budgets[n]}\t{group}\t{echo}\t{mark}\t{over}\t{src}\t{en}\t{tr}\n"
+                )
         parts.append(
             {
                 "part": nn,
@@ -2557,6 +2599,14 @@ def deliver(
     if not checks.get("draft") or not draft.exists():
         # Even --force never ships a draft the last check did not write.
         raise SystemExit("the last check wrote no draft (a cue is missing or a file is malformed): fix it and run check again")
+    if checks.get("overlapping"):
+        # Even --force never ships two lines on screen at once: that is a
+        # work folder built before the overlap step, which no fix round mends.
+        first = checks["overlapping"][0]["at"]
+        raise SystemExit(
+            f"{len(checks['overlapping'])} pairs of lines are on screen at once, first at {first}: run overlaps.py find, "
+            "the overlap judge when it lists groups, overlaps.py apply and prepare.py chunks, then check again"
+        )
     if checks["hard_fail_count"] and not force:
         raise SystemExit(f"{checks['hard_fail_count']} hard fails; deliver with --force only if the user agreed")
     checked = (work / "checks.json").stat().st_mtime
@@ -2569,6 +2619,29 @@ def deliver(
         for e in on_screen_entries(work)
     ):
         raise SystemExit(f"{work / prepare.ON_SCREEN_FILE} is malformed: run prepare.py build again")
+    # The file to write, credits and all, is made before any file moves.
+    # With a BOM, TVs that read the file next to the video show ş, ğ and ı
+    # instead of guessing a Western code page.
+    data = draft.read_bytes()
+    credits: list[int] = []
+    goodbye = None
+    shown = srt.parse_text(srt.decode(data)[0])
+    if credit:
+        cues = shown
+        screen = on_screen_draft_cues(work) if cues else set()
+        ends = read_ends(work, story_end(cues, screen)) if cues else None
+        shown, _, credits, goodbye = with_credit(
+            cues, translator, video_end_ms(video) if video is not None else None, ends, screen
+        )
+        data = srt.render(shown).replace("\n", "\r\n").encode("utf-8")
+    if not data.startswith(UTF8_BOM):
+        data = UTF8_BOM + data
+    both = srt.overlapping_pairs(shown)
+    if both:
+        raise SystemExit(
+            f"{len(both)} pairs of cues would be on screen at once, first at {both[0][0].ts[:12]}: "
+            "one subtitle at a time, even with --force"
+        )
     backed_up = None
     old_file = None
     old_info_file = work / "delivered.json"
@@ -2595,21 +2668,6 @@ def deliver(
             if old_info.get("sha256") == hashlib.sha256(dest.read_bytes()).hexdigest():
                 shutil.copyfile(old_map, backed_up.with_name(backed_up.name + ".map.json"))
         shutil.move(dest, backed_up)
-    # With a BOM, TVs that read the file next to the video show ş, ğ and ı
-    # instead of guessing a Western code page.
-    data = draft.read_bytes()
-    credits: list[int] = []
-    goodbye = None
-    if credit:
-        cues = srt.parse_text(srt.decode(data)[0])
-        screen = on_screen_draft_cues(work) if cues else set()
-        ends = read_ends(work, story_end(cues, screen)) if cues else None
-        shown, _, credits, goodbye = with_credit(
-            cues, translator, video_end_ms(video) if video is not None else None, ends, screen
-        )
-        data = srt.render(shown).replace("\n", "\r\n").encode("utf-8")
-    if not data.startswith(UTF8_BOM):
-        data = UTF8_BOM + data
     dest.write_bytes(data)
     (work / "delivered.tr.srt").write_bytes(data)
     if credits:
@@ -2659,6 +2717,9 @@ def _summary(result: dict) -> dict:
         "sound_only_cues": result["sound_only_cues"],
         "bare_sounds_left_out": result["bare_sounds_left_out"],
         "songs_left_out": result["songs_left_out"],
+        "overlap_lines_left_out": result["overlap_lines_left_out"],
+        # Draft cues on screen together: `deliver` refuses them (`overlaps.py`).
+        "overlapping": len(result["overlapping"]),
         "sound_turns": result["sound_turns"],
         "delivered_cues": result["delivered_cues"],
         "split_cues": result["split_cues"],

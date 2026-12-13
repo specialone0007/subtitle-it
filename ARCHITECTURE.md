@@ -39,7 +39,7 @@ session uses.
 Anything with one right answer is a script. Anything that needs a feel
 for language is an agent.
 
-![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as ten kinds of agent](docs/assets/cast.svg)
+![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as eleven kinds of agent](docs/assets/cast.svg)
 
 Three things follow from that split:
 
@@ -55,7 +55,7 @@ Three things follow from that split:
 | Folder | What is there |
 | --- | --- |
 | `skills/` | The two commands, `translate` and `learn`, and the Turkish language rules |
-| `agents/` | The ten agent types: their instructions and allowed tools |
+| `agents/` | The eleven agent types: their instructions and allowed tools |
 | `scripts/` | The Python scripts, one job each |
 | `tests/` | The pytest suite |
 | `docs/assets/` | The pictures in the README and on this page |
@@ -82,6 +82,7 @@ copies.
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
 | `screen.py` | Read the picture with ffmpeg: frames for on-screen text, the cut to black |
 | `prepare.py` | Build the work folder and the chunks |
+| `overlaps.py` | One subtitle on screen at a time: sort the lines shown together, apply the judge's answers |
 | `bible.py` | Questions, blind comparison and judging for the film bible; adds the voices |
 | `polish.py` | Start from a human Turkish subtitle: place it, list the cues to fix |
 | `assemble.py` | Join, check, cut review and listen parts, deliver |
@@ -110,6 +111,7 @@ instructions and your `CLAUDE.md` files.
 | Voice mapper | 4 | Decides which character each voice is |
 | Second reader | 5 | Answers the bible's questions without seeing the bible |
 | Bible judge | 5 | Settles the questions the two readers disagree on |
+| Overlap judge | 6–7 | Decides which line stays where the timing file shows two at once |
 | Translator | 6–7, 9, 10 | Translates one chunk; fixes cues that fail a check |
 | Polish fixer | 6–7, 10 | Fixes the flagged cues of a human Turkish file |
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's edits |
@@ -335,6 +337,18 @@ line two voices sing at once is one line, even where the file writes it
 once a voice. When no file marks the lyrics, the bible writer finds the
 songs in the film's lines.
 
+**One subtitle at a time.** Some timing files give two voices said at
+once a cue each, and a player stacks them into three or four lines with
+nothing to tell the speakers apart. `overlaps.py` ends the earlier of two
+lines said back to back where the later starts, and the overlap judge
+ranks the rest by what the story needs: the lower line ends where the
+higher starts, or is left out.
+
+No start time ever moves, so no line comes before its words. A line that
+ends early gets a room in characters, and one whose sentence is cut off
+ends with "...". The check holds both, and `deliver` refuses a file with
+two lines on screen at once.
+
 In **a polish run**, `polish.py seed` puts the human file's text on the
 timing file's cues, and `polish.py flags` lists the cues to fix. The
 reviewers read the film while the fixer works.
@@ -381,6 +395,8 @@ fail.
 | `line-join slash` | The Turkish holds a ` / ` that the source and English lines lack |
 | Only a sound description | With tags on `remove`, the cue has no words left once labels and descriptions are taken out |
 | `on-screen text` | On-screen text the build added as a cue has no cue that is delivered |
+| `overlap cut` | A line ended where another starts holds more than its room |
+| `overlap close` | A line whose sentence is cut off by another does not end with "..." |
 | `file format` | An output file is malformed, so its cues cannot be read |
 
 **Warnings about text that should not be there**

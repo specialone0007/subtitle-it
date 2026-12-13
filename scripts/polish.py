@@ -236,6 +236,7 @@ def seed(work: Path, tr_path: Path) -> dict:
     # A Turkish file cut like the timing file still sits on the times
     # `build --retime` moved the cues from, and is paired by those.
     came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in timing if rows.get(c.n, {}).get("came_with")}
+    turkish, under_left_out = _without_left_out_lines(work, rows, sound_only, turkish)
     view = prepare.pairing_view(timing, came_with, turkish)
     pairs = srt.pair(view, turkish)
     used = {id(o) for v in pairs.values() for o in v}
@@ -305,7 +306,46 @@ def seed(work: Path, tr_path: Path) -> dict:
         "rewrapped": rewrapped,
         "form_matched": reformed,
         "turkish_cues_unused": sum(1 for o in turkish if id(o) not in used),
+        "turkish_cues_of_lines_left_out": under_left_out,
     }
+
+
+def _without_left_out_lines(work: Path, rows: dict, sound_only: set[int], turkish: list[srt.Cue]) -> tuple[list[srt.Cue], int]:
+    """The Turkish cues without those that subtitle a line `overlaps.py`
+    left out, and how many went. Paired as they are, such a cue would join
+    the line it was said under. A Turkish cue goes when it overlaps a left-out
+    line more than any delivered cue, by the times `build` gave, and by
+    at least the share `srt.pair` asks: a tie keeps it."""
+    gone = {n for n, r in rows.items() if r.get("left_out") in prepare.OVERLAP_LEFT_OUT}
+    if not gone:
+        return turkish, 0
+    full, _ = srt.parse(work / "timing.srt")
+    cues = []
+    for c in full:
+        if c.n in sound_only and c.n not in gone:
+            continue
+        end = (rows.get(c.n, {}).get(prepare.OVERLAP) or {}).get("end_was", c.end)
+        cues.append(srt.Cue(c.n, c.start, end, c.ts, c.lines))
+    came_with = {c.n: tuple(rows[c.n]["came_with"]) for c in cues if rows.get(c.n, {}).get("came_with")}
+    view = prepare.pairing_view(cues, came_with, turkish)
+    left = [c for c in view if c.n in gone]
+    spoken = [c for c in view if c.n not in gone]
+
+    def over(a: srt.Cue, b: srt.Cue) -> int:
+        return min(a.end, b.end) - max(a.start, b.start)
+
+    keep = []
+    for o in turkish:
+        best = max(left, key=lambda c: over(o, c))
+        most = over(o, best)
+        if (
+            most > 0
+            and (most >= 0.3 * o.duration or most >= 0.3 * best.duration)
+            and all(over(o, c) < most for c in spoken if c.start < o.end and c.end > o.start)
+        ):
+            continue
+        keep.append(o)
+    return keep, len(turkish) - len(keep)
 
 
 def _words(lines: list[str] | None) -> list[str]:
