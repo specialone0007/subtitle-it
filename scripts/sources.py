@@ -288,13 +288,26 @@ def sidecar_language(sub: Path, video: Path) -> str:
     return "und"
 
 
+# The words of prepare.CREDIT_RE that name subtitles themselves, or a
+# subtitle site. Its other words ("sync", "translate", a ".com" name) turn
+# up in dialogue too ("Let's sync our watches."), so at the end of a file
+# they count only in the strict form `prepare.timing_credit` reads. Arabic
+# "ترجمة" (translation) counts only as the cue's first word.
+SUBTITLE_WORD_RE = re.compile(
+    r"subt[ií]t|sous-titr|untertitel|sottotitol|legendas|altyaz|napisy|azpititul|ikuskatzaile"
+    r"|çev[iİ]r(?:[iİ]|en)\s*[:;]|字幕|자막|субтитр|^\W*ترجمة|opensubtitles|www\.|https?:",
+    re.IGNORECASE,
+)
+
+
 def end_credits(cues: list[srt.Cue]) -> int:
     """How many cues at the end of the file are a subtitler's credit or a
-    site's advert, in any wording `prepare.py` knows (CREDIT_RE or
-    timing_credit), rather than lines of the film. The first cue is never
-    counted, so a file always keeps a last line."""
+    site's advert, rather than lines of the film: the build's strict credit
+    test (`prepare.timing_credit`) holds, or a word names subtitles
+    (SUBTITLE_WORD_RE). The first cue is never counted, so a file always
+    keeps a last line."""
     k = 0
-    while k < len(cues) - 1 and prepare.credit_words(cues[-1 - k].lines, [cues[-1 - k].plain]):
+    while k < len(cues) - 1 and (prepare.timing_credit(cues[-1 - k].lines) or SUBTITLE_WORD_RE.search(cues[-1 - k].plain)):
         k += 1
     return k
 

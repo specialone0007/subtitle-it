@@ -539,6 +539,18 @@ def test_a_song_mark_on_a_line_its_source_puts_in_italics_is_no_warning(unmarked
     assert not any(x["check"] == "song mark on speech" for x in assemble.run_checks(unmarked)["warnings"])
 
 
+def test_a_song_mark_on_a_line_a_track_marks_with_a_hash_is_no_warning(unmarked: Path):
+    # Some files mark a lyric with # rather than ♪.
+    _keep_the_harbour_song(unmarked)
+    (unmarked / "out").mkdir(exist_ok=True)
+    (unmarked / "out" / "tr_01.txt").write_text(SUNG_TR.replace("Neredeydin?", "♪ Neredeydin? ♪"), encoding="utf-8")
+    cues = json.loads((unmarked / "cues.json").read_text(encoding="utf-8"))
+    row = next(r for r in cues if r["n"] == 3)
+    row["en"] = [f"# {ln} #" for ln in row["source"]]
+    (unmarked / "cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")
+    assert not any(x["check"] == "song mark on speech" for x in assemble.run_checks(unmarked)["warnings"])
+
+
 def test_a_song_mark_a_track_shows_is_no_warning(mixed: Path):
     # Cue 3 mixes a kept lyric, marked ♪ in the file, with speech.
     (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 4, "why": "sung on screen"}]}))

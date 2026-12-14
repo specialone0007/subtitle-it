@@ -646,7 +646,13 @@ def _ending(text: str) -> str:
 
 @pytest.mark.parametrize(
     "credit",
-    ["***Subtitles by Nell Avery***", "Downloaded from www.harbour-subs.example", "Captioned by Harbour Access"],
+    [
+        "***Subtitles by Nell Avery***",
+        "Downloaded from www.harbour-subs.example",
+        "Captioned by Harbour Access",
+        "Çeviri: Nell Avery",
+        "Altyazı Nell Avery",
+    ],
 )
 def test_a_credit_or_advert_past_the_end_of_the_video_does_not_fail_the_file(tmp_path: Path, credit: str):
     p = tmp_path / "x.srt"
@@ -656,9 +662,11 @@ def test_a_credit_or_advert_past_the_end_of_the_video_does_not_fail_the_file(tmp
     assert r["cues"] == 61 and r["last_end"] == "00:03:20,000"
 
 
-def test_a_line_of_the_film_past_the_end_of_the_video_still_fails_the_file(tmp_path: Path):
+@pytest.mark.parametrize("line", ["Goodbye, Mara.", "Let's sync our watches.", "Send it to harbour.com, Mara."])
+def test_a_line_of_the_film_past_the_end_of_the_video_still_fails_the_file(tmp_path: Path, line: str):
+    # A loose credit word ("sync", ".com") in dialogue is no credit.
     p = tmp_path / "x.srt"
-    p.write_text(_ending("Goodbye, Mara."), encoding="utf-8")
+    p.write_text(_ending(line), encoding="utf-8")
     r = sources.validate(p, duration_ms=70_000)
     assert r["end_credits"] == 0
     assert any("after the video ends" in i for i in r["issues"])

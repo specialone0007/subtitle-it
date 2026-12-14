@@ -25,12 +25,14 @@ without its mark fails the check until it is fixed.
   a speaker's label in a hearing-impaired file. On 1.16 million lines of
   earlier runs' tracks it matched 175 lines, all credits or adverts.
 - `sources.py validate` sets aside the credits and adverts at the end of
-  a file (any wording `prepare.credit_words` knows) before it checks
-  where the file ends and how much of the video it covers. Its result
-  lists how many it set aside under `end_credits`. A line of the
-  film past the end of the video still fails the file. Over 967 subtitle
-  files from earlier runs, every cue it set aside was a credit or an
-  advert.
+  a file before it checks where the file ends and how much of the video
+  it covers. A cue counts when `prepare.timing_credit` reads it as a
+  credit, or a word in it names subtitles or a subtitle site; a word
+  that also turns up in dialogue, such as "sync", does not count alone.
+  Its result lists how many it set aside under `end_credits`. A line of
+  the film past the end of the video still fails the file. Over 1,181
+  subtitle files from earlier runs it set aside 225 cues, all credits or
+  adverts.
 - A cue the bible writer found sung and kept gets a `song:` line in its
   chunk and a `song:` note in the review part, even where its source
   shows plain text.
