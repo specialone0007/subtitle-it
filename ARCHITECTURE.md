@@ -84,7 +84,6 @@ copies.
 | `prepare.py` | Build the work folder and the chunks |
 | `overlaps.py` | One subtitle on screen at a time: sort the lines shown together, apply the judge's answers |
 | `bible.py` | Questions, blind comparison and judging for the film bible; adds the voices |
-
 | `assemble.py` | Join, check, cut review and listen parts, deliver |
 | `layout.py` | Lay out each cue as it is shown: lines, splits, time on screen |
 | `turkish.py` | Turkish rules as code: where a line may break, spelling, name suffixes |
@@ -106,14 +105,12 @@ instructions and your `CLAUDE.md` files.
 | Agent | Step | What it does |
 | --- | --- | --- |
 | Screen reader | 2 | Reads the text shown in frames from the video |
-
 | Bible writer | 4 | Reads the film once and writes the film bible |
 | Voice mapper | 4 | Decides which character each voice is |
 | Second reader | 5 | Answers the bible's questions without seeing the bible |
 | Bible judge | 5 | Settles the questions the two readers disagree on |
 | Overlap judge | 6–7 | Decides which line stays where the timing file shows two at once |
 | Translator | 6–7, 9, 10 | Translates one chunk; fixes cues that fail a check |
-
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's edits |
 | Listener | 11 | Reads the Turkish as a native viewer and rewrites lines that sound translated |
 
@@ -372,7 +369,6 @@ fail.
 | --- | --- |
 | `left-out cue` | The Turkish has text for a cue the build left out. That text is never delivered |
 | `sound-only cue` | The same, for a cue that holds only sounds |
-
 | `song mark on speech` | The Turkish puts `♪` on a cue that is no kept song and that no track marks as a lyric (`♪` or `#` in any track, italics in its source) |
 | `sound turn` | A sound turn is one speaker's turn that is only a sound. Its dash was removed, but the sound still stands as a sentence of its own ("Kapı açık. Haa.") |
 
@@ -530,6 +526,5 @@ number into its delivered number and time.
 | Agent | A separate Claude started for one job, such as translating one chunk. It reads its own files and replies with a short summary |
 | Chunk | The stretch of the film that one translator gets, about 250 cues |
 | Timing file | The one subtitle file that gives every cue its time. [Step 2](#step-2-source-subtitles) says how it is picked |
-
 | Ceiling | The reading speed above which no viewer can follow a line. [Every check, by name](#steps-89-assemble-and-check) gives the number |
 | Work folder | The folder a run keeps for one film, outside your film folders. [Where files go](README.md#where-files-go) says where it is |
