@@ -422,7 +422,10 @@ def transcribe(wav: Path, model_name: str, language: str | None) -> tuple[list[W
             condition_on_previous_text=False,
         )
         # segments is lazy: CUDA library errors surface here, inside the try.
-        words = [Word(w.start, w.end, w.word) for s in segments for w in (s.words or [])]
+        words = []
+        for s in segments:
+            result.progress()
+            words += [Word(w.start, w.end, w.word) for w in s.words or []]
         return words, info.language, info.language_probability
 
     found, device = on_gpu_or_cpu(attempt)
@@ -563,7 +566,11 @@ def span_words(
                 part, language=language, vad_filter=vad, word_timestamps=True, condition_on_previous_text=False
             )
             # segments is lazy: CUDA library errors surface here, inside the try.
-            out.append([Word(a / 1000 + w.start, a / 1000 + w.end, w.word) for s in segments for w in s.words or []])
+            words = []
+            for s in segments:
+                result.progress()
+                words += [Word(a / 1000 + w.start, a / 1000 + w.end, w.word) for w in s.words or []]
+            out.append(words)
         return out
 
     return on_gpu_or_cpu(attempt)

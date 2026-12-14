@@ -287,6 +287,7 @@ def emissions(samples, name: str, device: str):
     audio = torch.from_numpy(samples)
     parts = []
     for a, b, drop, keep in pieces(len(audio)):
+        result.progress()
         with torch.inference_mode():
             em, _ = model(audio[a:b].unsqueeze(0).to(device))
             if name != MANY:

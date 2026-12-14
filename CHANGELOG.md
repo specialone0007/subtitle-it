@@ -16,15 +16,20 @@ stops it and goes on another way.
 - `usage.py` finds the idle stretches between the first mark and the
   last `done`: gaps of over `IDLE_GAP_MIN` minutes between signs of work.
   A sign is a usage line, a change to any file under the work folder, or
-  a span from `work/busy/*.json`. `summarize` adds `idle_minutes`,
-  `work_minutes`, `idle_gap_minutes`, `idle` (each stretch) and each
-  step's `idle_minutes`, all null for a run not marked done. The report's
-  table gains an "Of which idle" column when a run has any.
-- New `result.busy(work, name)`: while a long script runs, a thread
-  rewrites `work/busy/<name>-<pid>.json` every 60 seconds, so a long
-  transcription never looks idle. `transcribe.py` (words, run, relisten),
-  `align.py read` and `speakers.py run` use it, and a new run clears the
-  old files.
+  a moment of progress in `work/busy/*.json`. `summarize` adds
+  `idle_minutes`, `work_minutes`, `idle_gap_minutes`, `idle` (each
+  stretch) and each step's `idle_minutes`. For a run not marked done,
+  `idle_minutes`, `work_minutes` and each step's `idle_minutes` are null
+  and `idle` is empty. The report's table gains an "Of which idle" column
+  when a run has any.
+- New `result.busy(work, name)` and `result.progress()`: while a long
+  script runs, a thread rewrites `work/busy/<name>-<pid>.json` every 60
+  seconds with each time the script made progress, called once per
+  transcribed segment, chunk of audio read and diarization step. A long
+  transcription never looks idle, while one stuck alive on a stalled
+  download adds no progress and its wait counts as idle.
+  `transcribe.py` (words, run, relisten), `align.py read` and
+  `speakers.py run` use it, and a new run clears the old files.
 - The translate skill stops a command that should take seconds once the
   Bash tool moves it to the background, and never ends a turn waiting on
   one.

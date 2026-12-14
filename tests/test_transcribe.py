@@ -192,9 +192,12 @@ def test_a_gpu_library_error_falls_back_to_the_cpu(tmp_path: Path, monkeypatch):
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
     monkeypatch.setattr(transcribe.speakers, "read_wav", lambda wav: [0.0])
     monkeypatch.setattr(transcribe.speakers, "_device", lambda: "cuda")
+    moved = []
+    monkeypatch.setattr(transcribe.result, "progress", lambda: moved.append(1))
     words, lang, prob, device = transcribe.transcribe(tmp_path / "a.wav", "large-v3-turbo", None)
     assert devices == [("cuda", "float16"), ("cpu", "int8")]
     assert (lang, device) == ("en", "cpu") and [w.text for w in words] == [" Hi."]
+    assert len(moved) == 2  # the message that it falls back, and the 1 segment the CPU says
 
 
 def test_an_error_unrelated_to_the_gpu_is_raised_not_retried(tmp_path: Path, monkeypatch):
@@ -544,10 +547,13 @@ def test_span_words_takes_the_given_audio_and_can_turn_the_speech_filter_off(tmp
     # can drop a quiet line from a short cut.
     seen = _fake_whisper(monkeypatch, [[(1.0, " Did")], [(2.5, " sail")]])
     monkeypatch.setattr(transcribe.speakers, "_device", lambda: "cpu")
+    moved = []
+    monkeypatch.setattr(transcribe.result, "progress", lambda: moved.append(1))
     centre = ["-af", "pan=mono|c0=FC"]
     spans = [(12_000, 17_500), (22_000, 27_000)]
     per, device = transcribe.span_words(tmp_path / "v.mkv", spans, "small", "en", how=centre, vad=False)
     assert device == "cpu"
+    assert len(moved) == 4  # each of the 2 cuts it announces, and the 1 segment each says
     assert [[(w.start, w.text) for w in ws] for ws in per] == [[(13.0, " Did")], [(24.5, " sail")]]
     assert seen.hows == [centre, centre]
     assert [(kw["vad_filter"], kw["language"]) for kw in seen.options] == [(False, "en"), (False, "en")]

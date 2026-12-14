@@ -32,8 +32,9 @@ needs the split.
 
 `summary` also finds the idle time: every stretch of over 20 minutes
 (IDLE_GAP_MIN) with no sign of work. A sign is a mark or agent line in
-the log, a file in W that changed, or a long script's busy record in
-W/busy (see `result.busy`). A run waits like that for an answer, for a
+the log, a file in W that changed, or a moment a long script's busy
+record in W/busy saw it make progress (see `result.busy`), so a script
+stuck alive counts as idle too. A run waits like that for an answer, for a
 download to finish, or on a command that never ends, and nothing wakes
 it. On 68 runs, a run at work was never quiet for more than 15 minutes.
 Each step's minutes stay wall-clock; its idle minutes are given beside
@@ -179,13 +180,12 @@ def _minutes(a: str, b: str) -> float:
 Span = tuple[datetime, datetime]
 
 
-def activity(work: Path) -> tuple[list[datetime], list[Span]]:
+def activity(work: Path) -> list[datetime]:
     """Signs of work in the work folder: when each file in it last changed,
-    and the spans the long scripts' busy records cover."""
+    and each time a long script's busy record saw it make progress."""
     points: list[datetime] = []
-    spans: list[Span] = []
     if not work.is_dir():
-        return points, spans
+        return points
     for f in work.rglob("*"):
         try:
             if f.is_file():
@@ -195,21 +195,20 @@ def activity(work: Path) -> tuple[list[datetime], list[Span]]:
     for f in (work / result.BUSY_DIR).glob("*.json"):
         try:
             b = json.loads(f.read_text(encoding="utf-8"))
-            spans.append((_at(b["started"]), _at(b["last"])))
-        except (OSError, ValueError, KeyError, TypeError):
+            points += [_at(t) for t in [b["started"], *b.get("progress", []), b["last"]]]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
-    return points, spans
+    return points
 
 
-def idle_stretches(start: datetime, end: datetime, points: list[datetime], spans: list[Span]) -> list[Span]:
+def idle_stretches(start: datetime, end: datetime, points: list[datetime]) -> list[Span]:
     """The stretches between start and end longer than IDLE_GAP_MIN minutes
-    with no point in them and no span over them."""
-    signs = sorted((max(a, start), min(b, end)) for a, b in [*((p, p) for p in points), *spans] if b >= start and a <= end)
+    with no point in them."""
     out, reach = [], start
-    for a, b in [*signs, (end, end)]:
-        if (a - reach).total_seconds() > IDLE_GAP_MIN * 60:
-            out.append((reach, a))
-        reach = max(reach, b)
+    for p in [*sorted(p for p in points if start <= p <= end), end]:
+        if (p - reach).total_seconds() > IDLE_GAP_MIN * 60:
+            out.append((reach, p))
+        reach = max(reach, p)
     return out
 
 
@@ -217,9 +216,9 @@ def _overlap(stretches: list[Span], a: datetime, b: datetime) -> float:
     return round(sum(max(0.0, (min(e, b) - max(s, a)).total_seconds()) for s, e in stretches) / 60, 1)
 
 
-def summarize(rows: list[dict], points: list[datetime] | None = None, spans: list[Span] | None = None) -> dict:
-    """The run's figures from its log. points and spans are the other signs
-    of work, from `activity`; the log's own lines always count as signs."""
+def summarize(rows: list[dict], points: list[datetime] | None = None) -> dict:
+    """The run's figures from its log. points are the other signs of work,
+    from `activity`; the log's own lines always count as signs."""
     marks = [r for r in rows if r["event"] == "step"]
     ends = [m["at"] for m in marks if m["name"] == END]
     ended = bool(ends)
@@ -227,7 +226,7 @@ def summarize(rows: list[dict], points: list[datetime] | None = None, spans: lis
     stretches: list[Span] = []
     if wall is not None:
         signs = [_at(r["at"]) for r in rows] + list(points or [])
-        stretches = idle_stretches(_at(marks[0]["at"]), _at(ends[-1]), signs, list(spans or []))
+        stretches = idle_stretches(_at(marks[0]["at"]), _at(ends[-1]), signs)
     idle = round(sum((e - s).total_seconds() for s, e in stretches) / 60, 1) if wall is not None else None
     steps = []
     for i, m in enumerate(marks):
@@ -360,7 +359,7 @@ def markdown(s: dict) -> str:
 
 
 def summary(work: Path) -> dict:
-    s = summarize(read(work), *activity(work))
+    s = summarize(read(work), activity(work))
     (work / "usage.json").write_text(json.dumps(s, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return {"usage": s, "markdown": markdown(s), "saved": str(work / "usage.json")}
 
