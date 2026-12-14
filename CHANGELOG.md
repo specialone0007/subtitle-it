@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.21.1 (2026-12-14)
+
+A run no longer turns down a good English subtitle because of its
+credit line. Many files end with a "Subtitles by" line or a site's advert
+that stays on screen after the video ends, and the check read that as a
+file made for a longer cut. On one test film this threw out the fullest
+English file. A subtitler's credit in the film's own timing file is no
+longer translated as dialogue and delivered in the Turkish file.
+
+Every song the film keeps now looks the same. Some subtitle files show a
+song as plain text with no music mark, so the translator could not tell
+it was sung, and one test film got the mark on 1 of its 5 songs. Each
+song is now marked for the translator and the reviewer, and a song
+without its mark fails the check until it is fixed.
+
+- New `prepare.timing_credit`: a timing-file cue whose first line opens
+  with a credit word and names someone after a colon or "by"
+  ("Subtitles: ...", "Captioned by ..."), or any of whose lines gives a
+  web address, is left out (`left_out: "credit"`) unless the source or
+  the English has words of the film there. `build` counts them in
+  `subtitle_credit_cues_dropped`, and `check` reports
+  `credits_left_out`. Person nouns ("Translator:") stay, since they are
+  a speaker's label in a hearing-impaired file. On 1.16 million lines of
+  earlier runs' tracks it matched 175 lines, all credits or adverts.
+- `sources.py validate` sets aside the credits and adverts at the end of
+  a file before it checks where the file ends and how much of the video
+  it covers. A cue counts when `prepare.timing_credit` reads it as a
+  credit, or a word in it names subtitles or a subtitle site; a word
+  that also turns up in dialogue, such as "sync", does not count alone.
+  Its result lists how many it set aside under `end_credits`. A line of
+  the film past the end of the video still fails the file. Over 1,181
+  subtitle files from earlier runs it set aside 225 cues, all credits or
+  adverts.
+- A cue the bible writer found sung and kept gets a `song:` line in its
+  chunk and a `song:` note in the review part, even where its source
+  shows plain text.
+- The pack's Songs rule counts a cue with a `song:` line as a song, even
+  where its source is plain text. The translator, the reviewer and the
+  polish fixer follow that rule, and the reviewer never takes a song's
+  `♪` off.
+- New hard fail `song mark`: a kept song with no `♪`, or with no
+  italics in a musical. New warning `song mark on speech`: a `♪` on a cue
+  that is no kept song and that no track marks as a lyric, with `♪` or
+  `#` in any track or italics in its source. Replayed on 14 earlier runs
+  with kept songs, the hard fail found only the 28 unmarked song cues of
+  the one test film, and the warning only a lyric of a song the film did
+  not keep.
+
 ## 0.21.0 (2026-12-14)
 
 A run's report now tells working time apart from waiting. Any stretch of

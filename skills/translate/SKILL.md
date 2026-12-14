@@ -143,7 +143,9 @@ false and is used like any other. A candidate whose `repairs` is
 above 0 still passes validation: the file was malformed (a missing or a
 stray blank line, or an end time that runs far past the lines after it)
 and is read as meant; `build` warns about it for the
-report.
+report. A subtitler's credit or a site's advert at the end of a file
+(`end_credits`) is not its end: the file still passes when its last line
+of the film ends in time, even if the credit stays up past the video.
 
 Pick the text to translate from: the timing file itself when it is in the
 original language; otherwise the best original-language candidate. Pick

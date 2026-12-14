@@ -162,6 +162,39 @@ def song_cue(row: dict) -> bool:
     return bool(row.get("song")) or any("♪" in ln or "♫" in ln for ln in lines)
 
 
+def _has_note(lines: list[str]) -> bool:
+    return any("♪" in ln or "♫" in ln for ln in lines)
+
+
+def song_mark_missing(row: dict, tr: list[str], musical: bool) -> str | None:
+    """What a kept song cue's Turkish lacks of the mark that shows it is
+    sung: ♪, or italics in a musical, where they are its only mark. A cue
+    is a kept song when `prepare.py` marked it `song` and did not leave it
+    out, also one the bible writer found sung where the files mark no
+    lyric. None when the mark is there or the cue is no kept song."""
+    if not row.get("song"):
+        return None
+    if musical:
+        return None if ITALIC_RE.search("".join(tr)) else "a kept song in a musical: put it in italics, with no ♪"
+    return None if _has_note(tr) else "a kept song: put ♪ and a space at its start and end, in italics: <i>♪ ... ♪</i>"
+
+
+def note_on_speech(row: dict, tr: list[str], musical: bool) -> bool:
+    """The Turkish puts ♪ on a cue that is no kept song and that no track
+    marks as a lyric: ♪, ♫ or a # lyric mark in any track, or italics in its
+    source, which the pack's Songs rule counts too (in saved runs, every
+    such ♪ on an italic source line was a lyric). A source may mark a lyric
+    in other ways, so this is a warning, not a hard fail. A cue whose song
+    is left out has its own check ("left-out song")."""
+    if musical or row.get("song") or row.get(prepare.LYRIC_LEFT_OUT) or not _has_note(tr):
+        return False
+    source = [*(row.get("timing_lines") or []), *(row.get("source") or [])]
+    if any(ITALIC_RE.search(ln) for ln in source):
+        return False
+    lines = [srt.strip_tags(ln) for ln in [*source, *(row.get("en") or [])]]
+    return not (_has_note(lines) or any(srt.LYRIC_HASH_RE.search(ln) for ln in lines))
+
+
 def speech_of(lines: list[str]) -> list[str]:
     """The lines of a cue that are speech: neither a song lyric nor a line
     with no words. Empty when the whole cue is sung."""
@@ -847,7 +880,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     # or the human file had, or an agent copied, is never delivered.
     texts = {n: srt.drop_override_tags(t) for n, t in texts.items()}
     # In a musical the songs are the story: no ♪ on any line.
-    if prepare.is_musical(work):
+    musical = prepare.is_musical(work)
+    if musical:
         texts = {n: srt.drop_music_notes(t) for n, t in texts.items()}
     remove_hi = hi_mode(work) == "remove"
     hard: list[dict] = []
@@ -939,6 +973,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             # Say which way, so a fix round knows to add them or drop them.
             has = "has italics" if src_italic else "has no italics"
             h(c.n, "italic tags", f"{marks_of} {has}, the Turkish {'has' if tr_italic else 'has none'}")
+        no_song_mark = song_mark_missing(rows[c.n], tr, musical)
+        if no_song_mark:
+            h(c.n, "song mark", no_song_mark)
+        if note_on_speech(rows[c.n], tr, musical):
+            w(c.n, "song mark on speech", "no track marks this cue as sung and it is no kept song: leave the ♪ out")
         src_dashes = 0 if speech and srt.dash_lines(src) < 2 else srt.dialogue_dashes(src, prev_lines.get(c.n))
         # A human file may put two speakers on one line ("- Yes. - No."),
         # which counts as one dash line: a rewrite with one line a speaker,
@@ -1441,6 +1480,11 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
             notes.setdefault(r["n"], []).append(OVERLAP_CUT_REVIEW)
         if close:
             notes.setdefault(r["n"], []).append(OVERLAP_CLOSE_REVIEW)
+    # Every kept song, first among its notes: where the files mark no lyric
+    # the source column shows it as plain text, and only this says it is sung.
+    for r in rows:
+        if r.get("song"):
+            notes.setdefault(r["n"], []).insert(0, f"{prepare.SONG_MARK}: {prepare.SONG_NOTE}")
     chunks_file = work / "chunks.json"
     chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() and not seeded else []
     joins = {c["first"] for c in chunks[1:]}

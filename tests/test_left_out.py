@@ -459,6 +459,108 @@ def test_unmarked_songs_follow_skip_and_all_too(unmarked: Path):
         prepare.songs(unmarked, "story")
 
 
+def _keep_the_harbour_song(w: Path, musical: bool = False) -> None:
+    """The bible writer finds the song sung on screen (4-5) and keeps it."""
+    song = [{"first": 4, "last": 5, "why": "sung on screen"}]
+    (w / "songs.json").write_text(json.dumps({"sung": song, "keep": song, **({"musical": True} if musical else {})}))
+    prepare.songs(w, "story")
+    prepare.chunks(w, 250)
+
+
+# The Turkish of the unmarked film, the harbour song (4-5) as plain text.
+UNMARKED_TR = "1\nSudaki fenerler\n\n2\nBu gece götür beni\n\n3\nNeredeydin?\n\n4\nLiman duvarının dibinde\n\n"
+UNMARKED_TR += "5\nBütün gece bekledim\n\n7\nHoşça kal.\n"
+SUNG_TR = UNMARKED_TR.replace("Liman duvarının dibinde", "<i>♪ Liman duvarının dibinde ♪</i>")
+SUNG_TR = SUNG_TR.replace("Bütün gece bekledim", "<i>♪ Bütün gece bekledim ♪</i>")
+
+
+def test_a_kept_song_the_files_show_as_plain_text_is_marked_for_its_translator(unmarked: Path):
+    # One test film delivered one of its five songs with ♪ and four
+    # without: its files showed every lyric as plain text, so only the
+    # bible writer knew they were sung, and the agents after it guessed.
+    _keep_the_harbour_song(unmarked)
+    chunk = (unmarked / "chunks" / "chunk_01.txt").read_text(encoding="utf-8")
+    assert f"# '{prepare.SONG_MARK}: ...'" in chunk
+    note = f"\n{prepare.SONG_MARK}: {prepare.SONG_NOTE}\n"
+    assert chunk.count(note) == 2
+    assert f"src: Down by the harbour wall{note}" in chunk and f"src: I waited all night long{note}" in chunk
+
+
+def test_a_kept_song_without_its_mark_fails_the_check(unmarked: Path):
+    _keep_the_harbour_song(unmarked)
+    (unmarked / "out").mkdir(exist_ok=True)
+    assert _check(unmarked, UNMARKED_TR) == [(4, "song mark"), (5, "song mark")]
+    assert _check(unmarked, SUNG_TR) == []
+    # The ♪ alone is the mark: italics are welcome, never required here.
+    assert _check(unmarked, SUNG_TR.replace("<i>", "").replace("</i>", "")) == []
+
+
+def test_in_a_musical_a_kept_song_is_marked_by_its_italics(unmarked: Path):
+    _keep_the_harbour_song(unmarked, musical=True)
+    (unmarked / "out").mkdir(exist_ok=True)
+    assert _check(unmarked, UNMARKED_TR) == [(4, "song mark"), (5, "song mark")]
+    # The delivery takes the ♪ off a musical's lines, so italics are enough.
+    assert _check(unmarked, SUNG_TR.replace("♪ ", "").replace(" ♪", "")) == []
+    assert _check(unmarked, SUNG_TR) == []
+
+
+def test_the_review_part_says_which_cues_are_kept_songs(unmarked: Path):
+    _keep_the_harbour_song(unmarked)
+    (unmarked / "out").mkdir(exist_ok=True)
+    (unmarked / "out" / "tr_01.txt").write_text(SUNG_TR, encoding="utf-8")
+    assemble.run_checks(unmarked)
+    part = Path(assemble.review_parts(unmarked)["parts"][0]["file"]).read_text(encoding="utf-8")
+    notes = {ln.split("\t")[0]: ln.split("\t")[-1] for ln in part.splitlines() if ln[:1].isdigit()}
+    song = f"{prepare.SONG_MARK}: {prepare.SONG_NOTE}"
+    assert notes["4"].startswith(song) and notes["5"].startswith(song)
+    assert song not in notes["3"]
+
+
+def test_a_song_mark_on_speech_is_a_warning(unmarked: Path):
+    _keep_the_harbour_song(unmarked)
+    (unmarked / "out").mkdir(exist_ok=True)
+    (unmarked / "out" / "tr_01.txt").write_text(SUNG_TR.replace("Neredeydin?", "♪ Neredeydin? ♪"), encoding="utf-8")
+    r = assemble.run_checks(unmarked)
+    assert [(x["cue"], x["check"]) for x in r["warnings"] if x["check"] == "song mark on speech"] == [(3, "song mark on speech")]
+    assert r["hard_fail_count"] == 0, r["hard"]
+
+
+def test_a_song_mark_on_a_line_its_source_puts_in_italics_is_no_warning(unmarked: Path):
+    # The pack counts source italics as a lyric's mark: in saved runs, a
+    # lyric a file marked only with italics, between two kept song cues,
+    # was warned about though its ♪ was right.
+    _keep_the_harbour_song(unmarked)
+    (unmarked / "out").mkdir(exist_ok=True)
+    (unmarked / "out" / "tr_01.txt").write_text(SUNG_TR.replace("Neredeydin?", "<i>♪ Neredeydin? ♪</i>"), encoding="utf-8")
+    cues = json.loads((unmarked / "cues.json").read_text(encoding="utf-8"))
+    row = next(r for r in cues if r["n"] == 3)
+    row["source"] = row["timing_lines"] = [f"<i>{ln}</i>" for ln in row["source"]]
+    (unmarked / "cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")
+    assert not any(x["check"] == "song mark on speech" for x in assemble.run_checks(unmarked)["warnings"])
+
+
+def test_a_song_mark_on_a_line_a_track_marks_with_a_hash_is_no_warning(unmarked: Path):
+    # Some files mark a lyric with # rather than ♪.
+    _keep_the_harbour_song(unmarked)
+    (unmarked / "out").mkdir(exist_ok=True)
+    (unmarked / "out" / "tr_01.txt").write_text(SUNG_TR.replace("Neredeydin?", "♪ Neredeydin? ♪"), encoding="utf-8")
+    cues = json.loads((unmarked / "cues.json").read_text(encoding="utf-8"))
+    row = next(r for r in cues if r["n"] == 3)
+    row["en"] = [f"# {ln} #" for ln in row["source"]]
+    (unmarked / "cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")
+    assert not any(x["check"] == "song mark on speech" for x in assemble.run_checks(unmarked)["warnings"])
+
+
+def test_a_song_mark_a_track_shows_is_no_warning(mixed: Path):
+    # Cue 3 mixes a kept lyric, marked ♪ in the file, with speech.
+    (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 4, "why": "sung on screen"}]}))
+    prepare.songs(mixed, "story")
+    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
+    tr += "4\n- Nerede?\n<i>- ♪ Limanın orada ♪</i>\n\n5\nHoşça kal.\n"
+    (mixed / "out" / "tr_01.txt").write_text(tr, encoding="utf-8")
+    assert not any(x["check"] == "song mark on speech" for x in assemble.run_checks(mixed)["warnings"])
+
+
 SOURCE_DE = """1
 00:00:01,000 --> 00:00:02,000
 Wer war das?

@@ -39,7 +39,8 @@ label you see in the hint was one of them. `[Lena · V3]` adds the voice heard i
 with two dash lines gets one name per line, `?` where it is unknown:
 `[? / Theo]`. A `sound turn: 2` line under a cue says its second turn is
 only a sound; the pack says when to leave it out. The speaker hint still
-shows both names.
+shows both names. A `song:` line under a cue says it is sung in the film,
+even where its `src:` is plain text: write it in the pack's Songs form.
 
 `[on-screen text]` marks a line the timing file lacks: a title card, a
 sign or a dedication, found in tracks in other languages or read from

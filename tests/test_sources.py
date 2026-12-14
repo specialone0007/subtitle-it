@@ -5,6 +5,7 @@ import pytest
 
 import opensubtitles
 import sources
+import srt
 
 
 def test_find_matches_name_and_flags_extras(tmp_path: Path):
@@ -635,6 +636,56 @@ def test_validate_counts_repairs_without_failing_the_file(tmp_path: Path):
     assert r["cues"] == 60 and r["repairs"] == 1 and r["issues"] == []
     p.write_text(_hi_srt(60, every=100), encoding="utf-8")
     assert sources.validate(p, duration_ms=70_000)["repairs"] == 0
+
+
+def _ending(text: str) -> str:
+    """Sixty lines of a film over its 70 seconds, then one more cue that
+    stays up from 1:05 to 3:20, far past the end of the video."""
+    return _srt(60) + f"61\n00:01:05,000 --> 00:03:20,000\n{text}\n\n"
+
+
+@pytest.mark.parametrize(
+    "credit",
+    [
+        "***Subtitles by Nell Avery***",
+        "Downloaded from www.harbour-subs.example",
+        "Captioned by Harbour Access",
+        "Çeviri: Nell Avery",
+        "Altyazı Nell Avery",
+    ],
+)
+def test_a_credit_or_advert_past_the_end_of_the_video_does_not_fail_the_file(tmp_path: Path, credit: str):
+    p = tmp_path / "x.srt"
+    p.write_text(_ending(credit), encoding="utf-8")
+    r = sources.validate(p, duration_ms=70_000)
+    assert r["issues"] == [] and r["end_credits"] == 1
+    assert r["cues"] == 61 and r["last_end"] == "00:03:20,000"
+
+
+@pytest.mark.parametrize("line", ["Goodbye, Mara.", "Let's sync our watches.", "Send it to harbour.com, Mara."])
+def test_a_line_of_the_film_past_the_end_of_the_video_still_fails_the_file(tmp_path: Path, line: str):
+    # A loose credit word ("sync", ".com") in dialogue is no credit.
+    p = tmp_path / "x.srt"
+    p.write_text(_ending(line), encoding="utf-8")
+    r = sources.validate(p, duration_ms=70_000)
+    assert r["end_credits"] == 0
+    assert any("after the video ends" in i for i in r["issues"])
+
+
+def test_a_credit_at_the_end_does_not_hide_a_partial_file(tmp_path: Path):
+    # Sixty lines in the first minute of a 100-minute film, then a credit
+    # near its end: the film's lines still stop at 1%.
+    p = tmp_path / "x.srt"
+    p.write_text(_srt(60) + "61\n01:39:50,000 --> 01:39:55,000\nSubtitles: Nell Avery\n\n", encoding="utf-8")
+    r = sources.validate(p, duration_ms=6_000_000)
+    assert r["end_credits"] == 1
+    assert any("under 60%" in i and "00:01:00,500" in i for i in r["issues"])
+
+
+def test_end_credits_never_counts_the_whole_file():
+    cues = [srt.Cue(n=i, start=i * 1000, end=i * 1000 + 500, ts="", lines=["Subtitles by Nell Avery"]) for i in (1, 2)]
+    assert sources.end_credits(cues) == 1
+    assert sources.end_credits([]) == 0
 
 
 TR_TEXT = "1\n00:00:01,000 --> 00:00:02,000\nBuraya gel.\n\n2\n00:00:03,000 --> 00:00:04,000\nIşık soğuk.\n"

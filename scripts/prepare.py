@@ -307,6 +307,13 @@ def overlap_marks(row: dict) -> tuple[int | None, bool]:
     return info.get("cut"), bool(info.get("close"))
 
 
+# The chunk line and the review note of a kept song cue. A file can mark no
+# lyric at all, and then only the bible writer knows the line is sung: one
+# test film delivered one of its five songs with ♪ and four without.
+SONG_MARK = "song"
+SONG_NOTE = "sung in the film, also where src marks no lyric: the pack's Songs form"
+
+
 def track_arg(text: str) -> tuple[str, Path]:
     """`fr=path/to/file.srt` for --track and --forced-track."""
     lang, sep, path = text.partition("=")
@@ -2016,7 +2023,8 @@ def chunks(work: Path, target: int) -> list[dict]:
             f.write(f"# '{SOUND_TURN_MARK}: N' = turn N is only a sound, still heard in the film:")
             f.write(" the translation leaves it out unless the line before or after needs it\n")
             f.write("# 'cut' and 'close' = another voice talks at the same time; '# left out' = a line said under another,")
-            f.write(" for the scene only: never translate it or put its words in a neighbour\n\n")
+            f.write(" for the scene only: never translate it or put its words in a neighbour\n")
+            f.write(f"# '{SONG_MARK}: ...' = a lyric sung in the film: the pack's Songs form, even where src marks none\n\n")
             for r in rows[first - 1 : last]:
                 if r.get("left_out") in OVERLAP_LEFT_OUT and not r.get("sound_only"):
                     text = _one_line(r["source"] or r["timing_lines"])
@@ -2034,6 +2042,8 @@ def chunks(work: Path, target: int) -> list[dict]:
                         f.write(f"also: {lang}: " + _one_line(lines) + "\n")
                 if r.get("sound_turn"):
                     f.write(f"{SOUND_TURN_MARK}: {r['sound_turn']}\n")
+                if r.get("song"):
+                    f.write(f"{SONG_MARK}: {SONG_NOTE}\n")
                 if r.get(HEARD):
                     f.write(f"{HEARD}: {HEARD_NOTE}\n")
                 room, close = overlap_marks(r)

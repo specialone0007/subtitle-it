@@ -106,10 +106,9 @@ English habits that give a translation away, one per line:
 
 ## Songs
 
-Only songs that carry the story reach your chunk (Netflix Turkish style
-guide, I.20). A lyric with no `♪` in its source or English and no
-italics in its source is plain speech: no `♪`, no italics. For a song
-you do get:
+Only songs that carry the story reach your chunk (I.20). A lyric with no
+`song:` line, no `♪` in its source or English and no italics in its
+source is plain speech: no `♪`, no italics. For a song you do get:
 
 - A short, loose paraphrase that keeps the meaning; a rhyme is welcome, never at the cost of the meaning.
 - In italics, with `♪` and a space at the start and at the end of each cue: `<i>♪ Fener yanıyor kıyıda ♪</i>`. In a musical (the bible says so) no `♪` at all: the italics alone; the delivery removes any left.
