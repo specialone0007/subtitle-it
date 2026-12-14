@@ -205,5 +205,67 @@ def test_the_pieces_keep_every_frame_of_the_film_once(frames):
     assert len(align.pieces(samples)) == math.ceil(frames / align.CHUNK)
 
 
+class _Tensor:
+    """Just enough of a torch tensor for `emissions`, numpy underneath."""
+
+    def __init__(self, a):
+        self.a = np.asarray(a)
+
+    def __len__(self):
+        return len(self.a)
+
+    def __getitem__(self, at):
+        return _Tensor(self.a[at])
+
+    def unsqueeze(self, dim):
+        return _Tensor(np.expand_dims(self.a, dim))
+
+    def to(self, device):
+        return self
+
+    def float(self):
+        return self
+
+    def cpu(self):
+        return self
+
+    def numpy(self):
+        return self.a
+
+
+def test_emissions_reports_progress_for_each_piece_of_the_film(monkeypatch):
+    import contextlib
+    import sys
+    import types
+
+    def answered(samples):
+        return max(0, (samples - align.WINDOW_SAMPLES) // align.FRAME_SAMPLES + 1)
+
+    class Model:
+        def to(self, device):
+            return self
+
+        def eval(self):
+            return self
+
+        def __call__(self, x):
+            return _Tensor(np.zeros((1, answered(x.a.shape[1]), len(LABELS)), dtype=np.float32)), None
+
+    bundle = types.SimpleNamespace(get_model=lambda with_star: Model(), get_dict=lambda star: LABELS)
+    pipes = types.SimpleNamespace(MMS_FA=bundle)
+    torch = types.SimpleNamespace(from_numpy=_Tensor, inference_mode=contextlib.nullcontext)
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "torchaudio", types.SimpleNamespace(pipelines=pipes))
+    monkeypatch.setitem(sys.modules, "torchaudio.pipelines", pipes)
+    moved = []
+    monkeypatch.setattr(align.result, "progress", lambda: moved.append(1))
+
+    frames = 3 * align.CHUNK + 17
+    samples = (frames - 1) * align.FRAME_SAMPLES + align.WINDOW_SAMPLES
+    em, labels = align.emissions(np.zeros(samples, dtype=np.float32), align.MANY, "cpu")
+    assert em.shape == (frames, len(LABELS)) and labels == LABELS
+    assert len(moved) == len(align.pieces(samples)) == 4  # each piece is progress
+
+
 def test_a_models_letters_are_read_in_lower_case_with_one_more_column_for_any_sound():
     assert align.letter_columns(("-", "|", "E", "T", "'")) == {"-": 0, "|": 1, "e": 2, "t": 3, "'": 4, "*": 5}

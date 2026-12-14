@@ -76,7 +76,7 @@ Each step below says when to mark it. Join the mark to that step's first
 script command with `&&`, so it costs no extra call. Never make a call
 only to mark a step. A wait needs no mark: the summary counts any long
 stretch with no sign of work (no mark, no file in WORK changed, no long
-audio script running) as idle, and gives the working time apart.
+audio script making progress) as idle, and gives the working time apart.
 
 A subagent's completion notice ends with its usage: its tokens
 (`subagent_tokens` or `total_tokens`) and `duration_ms`. Keep them for

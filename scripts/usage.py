@@ -321,7 +321,7 @@ def markdown(s: dict) -> str:
             f"Wall-clock time: {s['wall_minutes']} minutes. Working time: {s['work_minutes']} minutes, "
             f"leaving out {idle} idle minutes: {n} {'stretch' if n == 1 else 'stretches'} of over "
             f"{s['idle_gap_minutes']} minutes with no sign of work (no step marked, no file in the work folder "
-            "changed, no long script running).",
+            "changed, no long script making progress).",
             "",
         ]
     if s["steps"]:

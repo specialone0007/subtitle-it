@@ -515,7 +515,7 @@ def test_speech_starts_offsets_each_window_and_drops_its_edges(monkeypatch):
 
     rate = speakers.SAMPLE_RATE
     audio = list(range(60 * rate))  # samples are just their own index here
-    seen = []
+    seen, moved = [], []
 
     class Model:
         def __init__(self, name, device, compute_type):
@@ -530,8 +530,10 @@ def test_speech_starts_offsets_each_window_and_drops_its_edges(monkeypatch):
     monkeypatch.setattr(speakers, "_device", lambda: "cpu")
     monkeypatch.setattr(speakers, "read_wav", lambda wav: audio)
     monkeypatch.setattr(speakers, "sync_windows", lambda n: [(10 * rate, 20 * rate), (40 * rate, 50 * rate)])
+    monkeypatch.setattr(speakers.result, "progress", lambda: moved.append(1))
     assert speakers.speech_starts(Path("a.wav")) == [15000, 45000]
     assert seen == [10 * rate, 40 * rate]
+    assert len(moved) == 6  # each segment heard is progress, an edge one too
 
 
 def test_setup_config_with_a_tilde_means_the_home_folder(tmp_path: Path, monkeypatch):
