@@ -70,8 +70,8 @@ Never read, print or edit `CONFIG/credentials.json`; only
 
 Each run records how long its steps took and what its subagents used,
 for the report. `usage.py step --work 'WORK' --name <group>` marks the
-start of a step group; the groups are `find`, `hints_bible`, `translate`
-or `polish`, `check`, `review`, `listen` and `deliver`, and `done` ends the run.
+start of a step group; the groups are `find`, `hints_bible`, `translate`,
+`check`, `review`, `listen` and `deliver`, and `done` ends the run.
 Each step below says when to mark it. Join the mark to that step's first
 script command with `&&`, so it costs no extra call. Never make a call
 only to mark a step. A wait needs no mark: the summary counts any long
@@ -89,7 +89,7 @@ shows what listening costs apart from the review. Write
 
 The notice can come many minutes after the agent wrote its last file, so
 never wait for it once the output is written. Whenever a step below
-starts a translator, the fixer or the reviewers, start in the same message,
+starts translators or reviewers, start in the same message,
 in the background (the Bash tool's `run_in_background`),
 `usage.py wait --file '<output file>' [--file ...]` with every file that
 step names as the agents' output. It ends once those files exist and
@@ -199,26 +199,8 @@ first run
 and pair the shifted file. When `fits` is false, leave that file out and
 say why in one line, from its `reason`.
 
-Then look for a human-made Turkish subtitle to polish instead of
-translating every line. Skip this when the timing file came from the
-audio. Take a Turkish text track or file that `sources.py local` found,
-except the destination file of step 12 and any file whose `confidence` is
-"this plugin's earlier delivery, not a source", else run `subsites.py search`
-as above with `--languages tr` (it leaves out machine and AI translations)
-and download the first result as `WORK/sources/dl_tr.srt`. Run
-`srt.py fit TIMING TURKISH` and shift it the same way when `offset_ms` is
-not 0 or `scale` is not 1. Try at most 2 Turkish files, in the order of
-`results` (a hash match comes first), the second as `dl_tr2.srt`; a
-download that fails counts as a try. Stop at the first that fits.
-A file fits when it covers at least 80% of the spoken cues; the cues it
-leaves uncovered get no Turkish from it, and the fixer translates them in
-step 6–7 (`polish.py flags` lists them as `cue count: missing`). When one
-fits, this is a polish run (steps 6–7 say what changes); say so in one
-line, with its `covered` share. When a file does not fit, say why in one
-line from its `reason` (for example "covers 74.8% of the spoken cues,
-needs 80.0%").
-When nothing is found or none fits, say why in one line and translate as
-usual.
+Every line is translated from the source: a Turkish subtitle that already
+exists is never a source, and the run does not look for one.
 
 Then: `prepare.py build --work WORK --timing T [--source S] [--en E] --hi <remove|keep>` and
 `prepare.py chunks --work WORK` (for a video input, `chunks` waits for the picture, below). `--hi` is the preferences' "Hearing-impaired
@@ -272,23 +254,14 @@ of them must show it, since some tracks also subtitle signs in the
 background. Every text it finds, added or left out, is a
 row of `WORK/on_screen.json` with its time, its text per language and,
 when left out, a reason (one language only, too few languages, no room, a subtitle credit,
-a song line, shown during a song or a sound, only in the human Turkish file). From its `on_screen`, keep
+a song line, shown during a song or a sound). From its `on_screen`, keep
 only the tracks that did not fit for the report: the report's on-screen
 section comes from `deliver` at step 12 alone, so no entry is reported
 twice. With one candidate in all, pass no `--track`.
 
-In a polish run for a video input, every `build` of step 2 also takes
-`--human <the fitted Turkish file>`: the shifted one once item 5 of "The
-picture" shifted the files. A line of it that lands on no timing cue and
-under no track's line is an entry of its own, left out as only in the
-human Turkish file: it may be a card the tracks lack, or a line the timing
-file does not have. Only the picture or the audio adds one (item 8);
-`on_screen`'s `human_only` counts those still left out.
-
 The picture. For a video input, the on-screen text is also read from the
 frames at the two ends of the film and around the lines the tracks leave
-unsure (one language alone, or too few languages), and in a polish run
-around the human file's lines no cue holds. An `.srt` input skips all of this: say in one line
+unsure (one language alone, or too few languages). An `.srt` input skips all of this: say in one line
 of the report that the picture was not read, since the input is a
 subtitle file. In this order:
 
@@ -316,9 +289,7 @@ subtitle file. In this order:
    2.5 minutes from each end, one every 1.5 s, 300 at most) and the batch
    files the readers read. Fully dark frames and repeats of a held
    picture are not sent: `sent` says how many of `frames` the readers
-   get. In a polish run the human file's lines no cue holds get frames
-   after the unsure entries, from what those leave (`human` counts the
-   lines), so there may be one reader more. With an `error`, say it in one line of the
+   get. With an `error`, say it in one line of the
    report and leave items 4, 6 and 7 out: the entries stay as `build` found
    them. Its `notes` go in the report.
 4. Start one `subtitle-it:screen-reader` subagent per item of its
@@ -353,14 +324,13 @@ subtitle file. In this order:
      `subtitles drift` (late at one end of the film and early at the
      other, by an offset that changes steadily): shift every
      file you passed to `build` as `--timing`, `--source`, `--en` or
-     `--forced-track`, and in a polish run the fitted Turkish file, by its
-     `shift_ms` and `scale`:
+     `--forced-track` by its `shift_ms` and `scale`:
      `srt.py shift '<file>' 'WORK/sources/<name>_synced.srt' --ms <shift_ms> --scale <scale>`.
      Do not build here: the builds of items 6 and 8 take the shifted
      files in their places (the `--track` files stay as they are: `build`
      lines them up itself). Nothing cites a cue number yet, so those are
      plain builds, not the `--shift-ms` rebuild of step 3–5. From here on
-     the shifted files are the timing, source, English and Turkish files.
+     the shifted files are the timing, source and English files.
      Say the shift in one line, and the stretch when `scale` is not 1.
    - `in sync`: nothing to change.
    - Any other verdict (too little speech matched, no steady offset, an
@@ -389,9 +359,7 @@ subtitle file. In this order:
    as `--retime 'WORK/retime.json'`: do not build here. T is the timing file
    as `build` gets it: the shifted one after a shift, for `read` and for
    `plan` alike. `plan` takes every
-   `--track <language>=<path>` that `build` got, and in a polish run
-   `--track tr=<the Turkish file>` too, as it now stands: the shifted
-   one after a shift, else the fitted one. `plan` lines each track up
+   `--track <language>=<path>` that `build` got. `plan` lines each track up
    itself, so a track that sits off the timing file is still read. A
    `--forced-track` is not passed. A line the soundtrack placed for
    sure (two speech models put its words at the same moment, or one does
@@ -447,44 +415,19 @@ subtitle file. In this order:
    `redo` is set, start one more `subtitle-it:screen-reader` with the
    `Film:` line and that batch file, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
-8. Speech the timing file lacks comes first. In a polish run where
-   item 5's line timing ran, and the last build's `on_screen.human_only`
-   is above 0, listen again at those lines. That needs a build with the
-   new times: item 6's, or item 2's when item 5 changed nothing. When
-   item 5 shifted the files or made a plan and item 6 did not run, first
-   run `prepare.py build` with item 6's options, without `--keep-screen`.
-   Then run
-   `transcribe.py relisten --video V --work WORK --language <the timing file's language>`
-   in the background (the Bash tool's `run_in_background`) and wait for
-   its notice: it uses the Whisper model `words` downloaded, about a
-   minute on a GPU. When its `candidates` is above 0, start one
-   `subtitle-it:speech-checker` subagent whose prompt is the path
-   `WORK/heard.json` and nothing else, and wait for it. A failure is one
-   line in the report, and the build below then leaves `--heard` out.
-
-   Then `prepare.py build` once more, then
+8. Then `prepare.py build` once more, then
    `prepare.py chunks --work WORK`, in one Bash call. The build takes the
    options of the last build (item 6's without `--keep-screen`, else
-   item 2's), `--screen 'WORK/screen/readings.json'`, and
-   `--heard 'WORK/heard.json'` when `relisten` found candidates and the
-   checker wrote its file. A line the checker confirmed becomes a cue,
-   with the words heard as its source, and the fixer keeps its human
-   Turkish. It joins what
+   item 2's) and `--screen 'WORK/screen/readings.json'`. It joins what
    the picture showed to the entries: an unsure entry the picture shows
    is added, and a story text that no track and no timing cue holds
-   becomes a cue of its own. In a polish run a human line a story reading
-   names is added too, with what the frame shows as its text, unless that
-   reading also names a track's entry, or the cue just before or after it
-   says those words (said by the cue next to it); the fixer keeps only the
-   Turkish of what the frame shows. Keep its `on_screen.picture` counts for the
+   becomes a cue of its own. Keep its `on_screen.picture` counts for the
    report. When `frames` gave an `error`, in item 3 or in item 6, leave
    `--screen` out: the build takes the shifted files and `--retime` as
-   item 6 lists them, and when item 5 changed nothing and there is no
-   `--heard`, run only `chunks`.
+   item 6 lists them, and when item 5 changed nothing, run only `chunks`.
 
-The readers' and the speech checker's usage goes with the `hints_bible`
-mark, as `--agent screen-reader:<tokens>:<ms>` and
-`--agent speech-checker:<tokens>:<ms>`, so the report counts them in the
+The readers' usage goes with the `hints_bible` mark, as
+`--agent screen-reader:<tokens>:<ms>`, so the report counts them in the
 `find` group.
 
 ## 3–5. Speaker hints, film bible and bible check, side by side
@@ -536,8 +479,7 @@ Mark `hints_bible` with this step's first command.
    - `sync.verdict` starting `subtitles are` (more than 300 ms off; with
      `sync.agrees_with_tracks` true, the audio and the other tracks agreed
      on it, so say so in the report): move the
-     subtitles to the audio. Shift every file you passed to `build`, and in
-     a polish run the fitted Turkish file, by minus
+     subtitles to the audio. Shift every file you passed to `build` by minus
      `sync.median_offset_ms`, with
      `srt.py shift '<file>' 'WORK/sources/<name>_shifted.srt' --ms <minus median_offset_ms>`;
      run `prepare.py build --work WORK --timing <shifted> [--source <shifted>] [--en <shifted>] --hi <the same> --keep-bible-check --shift-ms <minus median_offset_ms>`
@@ -546,7 +488,7 @@ Mark `hints_bible` with this step's first command.
      finding them again, so every cue keeps its number. It always counts from the files of the first build, so
      running the same rebuild again moves nothing twice. This rebuild never takes `--retime`: line timing went on
      only when step 2's check gave `line_timing` true, and the audio step then ran with
-     `--no-sync-check`. Never pass `--screen`, `--human` or `--heard` here: an entry read from the picture
+     `--no-sync-check`. Never pass `--screen` here: an entry read from the picture
      keeps its video times and its number, and is shown at its own time, or left out, by where the shifted lines now fall around that time; the draft is written in time order. Then run `speakers.py run` once
      more (in the foreground), since the voices were matched on the old
      times. The bible stays: a shift moves times, not cue numbers. Do not
@@ -582,7 +524,7 @@ questions without seeing the bible, and a judge settles any difference
 from the cited cues.
 
 1. The second reader: one `subtitle-it:second-reader` subagent with the paths (WORK, `WORK/questions.json`) and the film facts, started in item 3 above. It writes `WORK/second.json`. With voices, the voice round from item 5 writes `WORK/second.voices.json`.
-2. When the second reader is done, and with voices also the voice round and `bible.py voices`, run `bible.py compare --work WORK`. It reads both answer files and writes `WORK/compare.json`. In a polish run, run `polish.py seed --work WORK --tr <the fitted Turkish file, or its _shifted.srt copy when step 3–5 shifted the files>` first, in the same Bash call: the human file is the evidence for sen and siz, so `compare` counts its sen and siz lines per pair for the judge, and sends a pair to the judge when 3 or more of the human file's lines use another form than both readers give; the judge then weighs the counts. Step 6–7 seeds again. If `bible.py voices` gave up in item 5, delete `WORK/second.voices.json` first, after the voice round is done, so the judge is not handed every voice.
+2. When the second reader is done, and with voices also the voice round and `bible.py voices`, run `bible.py compare --work WORK`. It reads both answer files and writes `WORK/compare.json`. If `bible.py voices` gave up in item 5, delete `WORK/second.voices.json` first, after the voice round is done, so the judge is not handed every voice.
    When `unanswered` lists question ids, the second reader skipped them. Start the same `subtitle-it:second-reader` once more with the same paths and the line `Answer these questions you left out, keeping your other answers in the file: <ids>` (for a `voice:` id, point it at `WORK/second.voices.json` and `WORK/questions.voices.json` instead), then run `compare` again. Once only: questions still unanswered go to the judge as before; name them in the report.
 3. If `to_judge` is above 0, start one `subtitle-it:bible-judge` subagent with the paths (WORK, `WORK/compare.json`) and this command for reading cues, with the paths filled in: `uv run 'SCRIPTS/bible.py' --result '${CLAUDE_PLUGIN_DATA}/results/bible-cues.json' cues --work 'WORK' --cues <numbers>`, and the note that it must read the result file, not the printed output. It writes `WORK/judged.json` and updates `bible.md`.
 4. Run `bible.py apply --work WORK`. Keep its `ties` for the report. Its `term_conflicts` lists generic entries that give a family word ("brother") another rendering than a pair's family-word decision ("abi"); the checks follow the pair's decision, so name them in the report and go on.
@@ -598,7 +540,7 @@ agreed on, how many the judge settled, and how many were ties.
 
 ## 6–7. Translate in parallel
 
-Mark `translate`, or `polish` in a polish run, with this step's first
+Mark `translate` with this step's first
 command, passing the agents of steps 3–5. That first command is
 `prepare.py songs --work WORK --mode <the preferences' "Songs">` (`story`
 when the section is missing), then `overlaps.py find --work WORK`, in
@@ -632,34 +574,7 @@ run `apply` and `chunks` in one Bash call. Keep `apply`'s `trimmed`, `cut`, `lef
 characters and a line whose sentence it cut off ends with "...": `check`
 fails a line that breaks either, and the fix rounds mend it.
 
-In a polish run, start no translators. After the overlap step, run
-`polish.py seed --work WORK --tr <the fitted Turkish file, or its _shifted.srt copy when step 3–5 shifted the files>`, then
-`polish.py flags --work WORK`, then `assemble.py reviewparts --work WORK`,
-in one Bash call. Where the human file says two or three short cues as
-one line, `seed` keeps them as one cue for the whole run: the earliest
-holds the line, so it never starts late, and the others are carried
-(`carried_cues`). Tell the user in one line how many cues were seeded,
-how many are carried, how many are flagged and how many of those have no
-Turkish (`missing`). Keep `reviewparts`' `above_25` and `above_30` for
-the report.
-Then, in ONE message, start the fixer and the reviewers, so they work at
-the same time:
-
-- When `flagged` is above 0, one `subtitle-it:polish-fixer`
-  subagent with the paths: pack, bible, preferences, WORK. It writes
-  `WORK/out/fix_polish.txt`.
-- The step 10 reviewers, one per part in `reviewparts`' `parts`, with the
-  polish run's lines. They leave the flagged problems to the fixer. Where
-  the fixer and a reviewer write the same cue, the reviewer's version
-  wins: `check` applies the review's fix files after `fix_polish.txt`
-  whichever was written first.
-
-In the same message, start `usage.py wait` in the background for
-`WORK/out/fix_polish.txt` (when the fixer runs) and every part's
-`write_to` and `notes_to`. Go on to step 8 when the wait ends ready or
-every agent's notice has come.
-
-Otherwise, read `WORK/chunks.json`. In ONE message, start one
+Then read `WORK/chunks.json`. In ONE message, start one
 `subtitle-it:translator` subagent per chunk. Use the model from the
 preferences' "Translator model" (`session` means do not set a model). Each
 prompt is:
@@ -691,7 +606,7 @@ Run `assemble.py check --work WORK`, joined after the `check` mark with
 the agents of steps 6–7. Its result has counts and the first hard
 fails.
 
-- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output or, in a polish run, the seed, with every fix file so far applied), and, for a cue that keeps the human file's marks, that file's line. For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
+- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output, with every fix file so far applied). For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
 - Still failing after 2 rounds: one more round the same way, with the model set to `opus`.
 - Still failing after that: go on. Step 12 delivers with `--force` and lists the failing cues in the report. If `check` wrote no draft (a cue is missing or a file is malformed), there is nothing to deliver: stop and tell the user which cues are missing (its result's `missing_cues` names every one).
 - Warnings never block. They go to the reviewers.
@@ -741,9 +656,9 @@ only the Turkish makes too fast. Each row shows how many characters its
 cue `fits`. A line above the ceiling is the only one that may lose
 content: its reviewer brings it down to `fits` and says what it left out
 on a `#short:` line. Keep the result's `above_25` and `above_30` for the
-report (in a polish run, the ones from step 6–7). In ONE message, start one
+report. In ONE message, start one
 `subtitle-it:reviewer` subagent per part in its result's `parts`, each
-with this prompt (in a polish run, add the last two lines):
+with this prompt:
 
 ```
 Language pack: ${CLAUDE_SKILL_DIR}/pack-tr.md
@@ -751,8 +666,6 @@ Bible: WORK/bible.md
 Your part: <file>   (cues <first>-<last>)
 Write fixes to: <write_to>
 Write notes to: <notes_to>
-Preferences: CONFIG/preferences.md
-Polish run
 ```
 
 In the same message, start `usage.py wait` in the background with every
@@ -760,14 +673,6 @@ part's `write_to` and `notes_to`, and go on when it ends ready or every
 reviewer's notice has come. Then run `assemble.py reviews --work WORK`:
 it joins the parts' notes into `WORK/review.md`. When its `notes_missing`
 names a part, start that part's reviewer once more with the same prompt.
-
-In a polish run the reviewers already ran beside the fixer (step 6–7), so
-start none here: run `assemble.py reviews --work WORK` (as above, for a
-part with no notes) and `polish.py soft --work WORK`. When `left` is
-above 0, start the `subtitle-it:polish-fixer` once more with the same
-paths plus the lines `Flags: WORK/polish_soft.txt` and
-`Write to: WORK/out/fix_soft.txt`, then run `soft` again and keep its
-`left` and `cue_numbers` for the report.
 
 Run `check` again; a new
 hard fail gets one fix round as in step 9, with `--round post`, written to
@@ -777,19 +682,13 @@ written, so that round's files win over the review's.
 ## 11. Listen
 
 Mark `listen` with this step's first command, passing step 10's agents
-(the reviewers, or in a polish run the soft pass's fixer, if it ran). Run `assemble.py listenparts --work WORK`. It saves the Turkish
+(the reviewers). Run `assemble.py listenparts --work WORK`. It saves the Turkish
 as it is now and cuts the spoken cues into parts of about 250, with the
 source beside every line. Each part's listener reads the finished
 Turkish first, as a native viewer would, then the source for the lines
 it stops on, and rewrites the lines that read like a translation. It
 writes each change with its kind and a short reason, one JSON line a
-change. In a polish run the listener changes only the
-lines the run wrote: a line that still says the human file's words is
-marked `human`, read for the scene and left as it is, but for a word
-viewers would not know, which the listener swaps for a plain one (kind
-`rare`). A part with
-only human lines gets no listener (`parts_all_human`). When `parts` is
-empty, go on to step 12. In ONE message, start one
+change. When `parts` is empty, go on to step 12. In ONE message, start one
 `subtitle-it:listener` subagent per part in its result's `parts`, each
 with this prompt:
 
@@ -877,9 +776,7 @@ line starts; `cut_short_for_overlap` counts them.
 Write `WORK/report.md`: sources and timing confidence (for a file made
 from the audio, say so and name the model and device; when
 `transcribe.py cover` took another file, each candidate's `left_out` and
-`stretches_left_out`; in a polish run, the
-Turkish file it started from, how many cues the fixer and the reviewers
-changed, and how many lines are still softer than the source), the check
+`stretches_left_out`), the check
 of the timing file against the speech (its `offset_ms`, `matches`,
 `spread_ms` and verdict, and whether the files were shifted and by how
 much; or why it did not run), line timing (that it ran, or why not; when
@@ -910,19 +807,15 @@ how many of them the bible writer found when the lyrics were unmarked,
 translated, left out, and the `Songs` mode), the lines said at the same
 time (from `overlaps.py apply`: `pairs`, `trimmed`, each cue in `cut` with
 its time and its time on screen before and after, each in `left_out`
-with its time, reason and `why`, and the cues in `closed`), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text, and each line in `deliver`'s `heard` with its time, the words heard and its Turkish, under "Added from the audio"; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
-judged, ties, questions the second reader never answered), in a polish
-run the lines whose sen or siz differs from the human file
-(`address_changes` in `WORK/checks.json`, each with its reason, and those
-with none), the fast lines (how many lines read above 25 and above 30
+with its time, reason and `why`, and the cues in `closed`), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
+judged, ties, questions the second reader never answered), the fast lines (how many lines read above 25 and above 30
 characters a second before the review, from `reviewparts`' `above_25` and
 `above_30`, and as delivered, from the last `check`'s `above_25` and
 `above_30`; under `### Shortened on purpose` each cue in that check's
 `short_cuts` with its time, what was left out (`left_out`) and its speed
 before (`cps_before`), and the count of `cut below the ceiling` warnings;
 then each delivered line still above 25 from `above_25`, with its time
-and speed; in a polish run also `carried_cues` and the count of `carried
-cue` warnings), cue count
+and speed), cue count
 (work folder and delivered), how many short sentences cut in two are
 shown as one cue (`sentences_joined`), cues split per speaker, hard fails and
 warnings left, the review's summary from `review.md` (with the listener's
@@ -939,7 +832,7 @@ agents and their tokens, and the figures a run cannot see. It also saves `WORK/u
 films can be compared later. End the report with
 `## Check after watching`: each tie from `bible.py apply` (question,
 answer, timestamps), each pair in `overlaps.py apply`'s `unsettled` (settled
-by script, not by the judge) with its time, in a polish run each cue the last `soft` still listed, hard fails delivered with `--force`, translator flags
+by script, not by the judge) with its time, hard fails delivered with `--force`, translator flags
 the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
 check it lands well), each line in `retime.py check`'s `off` (its
