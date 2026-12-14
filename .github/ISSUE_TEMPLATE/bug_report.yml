@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Please **never attach video files, subtitle files you have no right to share, or credentials** (your OpenSubtitles key or login, your Hugging Face token, or `credentials.json`). A few lines of text are enough.
+        Thanks for reporting. Please **never attach video files, subtitle files you have no right to share, or credentials** (your OpenSubtitles, SubSource or SubDL key, your OpenSubtitles login, your Hugging Face token, or `credentials.json`). A few lines of text are enough.
   - type: input
     id: version
     attributes:

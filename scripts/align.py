@@ -287,6 +287,7 @@ def emissions(samples, name: str, device: str):
     audio = torch.from_numpy(samples)
     parts = []
     for a, b, drop, keep in pieces(len(audio)):
+        result.progress()
         with torch.inference_mode():
             em, _ = model(audio[a:b].unsqueeze(0).to(device))
             if name != MANY:
@@ -376,7 +377,9 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--language", help="the timing file's language, which must be the one the film is spoken in")
     result.add_argument(p)
     args = result.parse(p, argv)
-    result.emit(read(args.video, args.work, args.timing, args.language), args.result)
+    with result.busy(args.work, "align-read"):
+        found = read(args.video, args.work, args.timing, args.language)
+    result.emit(found, args.result)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import argparse
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -222,3 +222,156 @@ def test_wait_with_work_leaves_other_files_to_the_settle_time(tmp_path: Path):
     notes = tmp_path / "review.md"
     notes.write_text("done", encoding="utf-8")
     assert usage.wait([notes], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path)["ready"] is True
+
+
+T0 = datetime.fromisoformat("2026-11-12T20:00:00+01:00")
+
+
+def _t(minutes: float) -> datetime:
+    return T0 + timedelta(minutes=minutes)
+
+
+def _run(*steps: tuple[float, str]) -> list[dict]:
+    return [{"event": "step", "at": _t(m).isoformat(), "name": name} for m, name in steps]
+
+
+def test_a_quiet_stretch_of_over_twenty_minutes_is_idle(tmp_path: Path):
+    # The run sat waiting in the translation step from minute 12 to minute 65.
+    rows = _run((0, "find"), (5, "translate"), (65, "done"))
+    s = usage.summarize(rows, [_t(10), _t(12)])
+    assert s["wall_minutes"] == 65.0 and s["idle_minutes"] == 53.0 and s["work_minutes"] == 12.0
+    assert [(st["name"], st["idle_minutes"]) for st in s["steps"]] == [("find", 0.0), ("translate", 53.0)]
+    assert [i["minutes"] for i in s["idle"]] == [53.0]
+    assert datetime.fromisoformat(s["idle"][0]["from"]) == _t(12)
+
+
+def test_signs_of_work_every_fifteen_minutes_leave_no_idle_time(tmp_path: Path):
+    rows = _run((0, "find"), (60, "done"))
+    s = usage.summarize(rows, [_t(15), _t(30), _t(45)])
+    assert s["idle_minutes"] == 0.0 and s["work_minutes"] == 60.0 and s["idle"] == []
+
+
+def test_exactly_twenty_quiet_minutes_is_not_idle_but_more_is():
+    assert usage.idle_stretches(_t(0), _t(20), []) == []
+    assert usage.idle_stretches(_t(0), _t(20.5), []) == [(_t(0), _t(20.5))]
+
+
+def test_a_wait_in_each_of_two_steps_is_given_per_step():
+    rows = _run((0, "find"), (30, "hints_bible"), (31, "translate"), (90, "done"))
+    s = usage.summarize(rows, [_t(2), _t(60), _t(75)])
+    assert [(st["name"], st["idle_minutes"]) for st in s["steps"]] == [
+        ("find", 28.0),
+        ("hints_bible", 0.0),
+        ("translate", 29.0),
+    ]
+    assert s["idle_minutes"] == 57.0 and len(s["idle"]) == 2
+
+
+def test_a_long_script_that_makes_progress_is_not_idle():
+    # A CPU transcription ran from minute 3 to minute 70 and wrote no file
+    # until it ended; its busy record saw progress every minute.
+    rows = _run((0, "find"), (72, "done"))
+    assert usage.summarize(rows, [_t(m) for m in range(3, 71)])["idle_minutes"] == 0.0
+    # The same transcription stalled at minute 30, still alive, until it
+    # was stopped at minute 70: the wait from minute 30 is idle.
+    assert usage.summarize(rows, [_t(m) for m in range(3, 31)])["idle_minutes"] == 42.0
+    # Stalled from minute 10 to minute 50, then went on to the end.
+    stalled = [_t(m) for m in [*range(3, 11), *range(50, 71)]]
+    assert usage.summarize(rows, stalled)["idle_minutes"] == 40.0
+
+
+def test_signs_before_the_start_or_after_done_do_not_count():
+    rows = _run((0, "find"), (40, "done"))
+    s = usage.summarize(rows, [_t(-30), _t(-5), _t(-1), _t(41), _t(45), _t(90)])
+    assert s["idle_minutes"] == 40.0 and s["work_minutes"] == 0.0
+
+
+def test_a_run_never_marked_done_has_no_idle_figure():
+    s = usage.summarize(_run((0, "find"), (50, "check")), [])
+    assert s["idle_minutes"] is None and s["work_minutes"] is None and s["idle"] == []
+    assert [st["idle_minutes"] for st in s["steps"]] == [None, None]
+
+
+def test_summary_reads_the_work_folder_and_busy_records(tmp_path: Path):
+    import os
+
+    marks(
+        tmp_path,
+        ("2026-11-12T20:00:00+01:00", "find", []),
+        ("2026-11-12T20:05:00+01:00", "hints_bible", []),
+        ("2026-11-12T21:30:00+01:00", "done", []),
+    )
+    hints = tmp_path / "hints.json"
+    hints.write_text("{}", encoding="utf-8")
+    stamp = _t(10).timestamp()
+    os.utime(hints, (stamp, stamp))
+    s = usage.summary(tmp_path)["usage"]
+    assert s["idle_minutes"] == 80.0  # minute 10 to minute 90
+    busy = tmp_path / "busy" / "speakers-run-42.json"
+    busy.parent.mkdir()
+    moved = [_t(m).isoformat() for m in range(6, 89)]
+    record = {"name": "speakers-run", "started": moved[0], "last": moved[-1], "progress": moved}
+    busy.write_text(json.dumps(record), "utf-8")
+    assert usage.summary(tmp_path)["usage"]["idle_minutes"] == 0.0
+    # The same script alive the whole time, but moving on only until minute 40.
+    record["progress"], record["last"] = moved[:35], moved[34]
+    busy.write_text(json.dumps(record), "utf-8")
+    assert usage.summary(tmp_path)["usage"]["idle_minutes"] == 50.0  # minute 40 to minute 90
+
+
+def test_a_new_run_clears_the_last_runs_busy_records(tmp_path: Path):
+    busy = tmp_path / "busy" / "transcribe-words-7.json"
+    busy.parent.mkdir()
+    busy.write_text("{}", encoding="utf-8")
+    usage.record(tmp_path, "find", [], new=True)
+    assert not busy.exists()
+
+
+def test_the_report_gives_idle_time_apart():
+    s = usage.summarize(_run((0, "find"), (5, "translate"), (65, "done")), [_t(12)])
+    md = usage.markdown(s)
+    assert "Wall-clock time: 65.0 minutes. Working time: 12.0 minutes, leaving out 53.0 idle minutes: 1 stretch" in md
+    assert "| Steps | Minutes | Of which idle |" in md
+    assert "| 6–7 · translation | 60.0 | 53.0 |" in md
+    busy_free = usage.markdown(usage.summarize(_run((0, "find"), (10, "done")), []))
+    assert "Wall-clock time: 10.0 minutes, none of it idle." in busy_free and "Of which idle" not in busy_free
+
+
+def test_an_old_log_without_offsets_still_reads(tmp_path: Path):
+    rows = [
+        {"event": "step", "at": "2026-11-12T20:00:00", "name": "find"},
+        {"event": "step", "at": "2026-11-12T20:30:00", "name": "done"},
+    ]
+    s = usage.summarize(rows, [datetime(2026, 11, 12, 20, 15).astimezone()])
+    assert s["wall_minutes"] == 30.0 and s["idle_minutes"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "module, func, argv, name",
+    [
+        ("transcribe", "words_command", ["words", "--video", "v.mkv"], "transcribe-words"),
+        ("transcribe", "relisten", ["relisten", "--video", "v.mkv"], "transcribe-relisten"),
+        ("transcribe", "run", ["run", "--video", "v.mkv"], "transcribe-run"),
+        ("align", "read", ["read", "--video", "v.mkv", "--timing", "t.srt"], "align-read"),
+        ("speakers", "run", ["run", "--video", "v.mkv"], "speakers-run"),
+    ],
+)
+def test_the_long_audio_commands_keep_a_busy_record(tmp_path: Path, monkeypatch, module, func, argv, name):
+    import contextlib
+    import importlib
+
+    import result
+
+    mod = importlib.import_module(module)
+    seen = []
+
+    @contextlib.contextmanager
+    def fake_busy(work, label, beat_s=60):
+        seen.append((work, label))
+        yield
+
+    monkeypatch.setattr(result, "busy", fake_busy)
+    monkeypatch.setattr(mod, func, lambda *a, **k: {})
+    extra = ["--config", str(tmp_path)] if module == "speakers" else []
+    mod.main(["--result", str(tmp_path / "r.json"), *argv, "--work", str(tmp_path / "w"), *extra])
+    assert seen == [(tmp_path / "w", name)]

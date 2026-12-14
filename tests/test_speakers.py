@@ -452,8 +452,11 @@ def test_diarize_allows_full_checkpoint_load_before_the_pipeline_loads(tmp_path:
         def to(self, device):
             return self
 
-        def __call__(self, wav, return_embeddings):
+        def __call__(self, wav, return_embeddings, hook):
             assert return_embeddings
+            # pyannote's own calls: a step's name, and a batch count for the slow one.
+            hook("segmentation", None)
+            hook("embeddings", None, total=4, completed=1)
             return Result(), [[0.5, 0.25]]
 
     torch = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: False), device=lambda d: d)
@@ -463,9 +466,12 @@ def test_diarize_allows_full_checkpoint_load_before_the_pipeline_loads(tmp_path:
     monkeypatch.setitem(sys.modules, "torch", torch)
     monkeypatch.setitem(sys.modules, "pyannote", pyannote)
     monkeypatch.setitem(sys.modules, "pyannote.audio", audio)
+    moved = []
+    monkeypatch.setattr(speakers.result, "progress", lambda: moved.append(1))
 
     assert speakers.diarize(tmp_path / "a.wav", "hf_x") == ([(1000, 2500, "SPEAKER_00")], {"SPEAKER_00": [0.5, 0.25]})
     assert seen["env"] == "1"
+    assert len(moved) == 2  # each call of pyannote's hook is progress
 
 
 def _write_wav(path: Path, samples: list[int], rate: int = 16000, channels: int = 1, width: int = 2) -> Path:
@@ -509,7 +515,7 @@ def test_speech_starts_offsets_each_window_and_drops_its_edges(monkeypatch):
 
     rate = speakers.SAMPLE_RATE
     audio = list(range(60 * rate))  # samples are just their own index here
-    seen = []
+    seen, moved = [], []
 
     class Model:
         def __init__(self, name, device, compute_type):
@@ -524,8 +530,10 @@ def test_speech_starts_offsets_each_window_and_drops_its_edges(monkeypatch):
     monkeypatch.setattr(speakers, "_device", lambda: "cpu")
     monkeypatch.setattr(speakers, "read_wav", lambda wav: audio)
     monkeypatch.setattr(speakers, "sync_windows", lambda n: [(10 * rate, 20 * rate), (40 * rate, 50 * rate)])
+    monkeypatch.setattr(speakers.result, "progress", lambda: moved.append(1))
     assert speakers.speech_starts(Path("a.wav")) == [15000, 45000]
     assert seen == [10 * rate, 40 * rate]
+    assert len(moved) == 6  # each segment heard is progress, an edge one too
 
 
 def test_setup_config_with_a_tilde_means_the_home_folder(tmp_path: Path, monkeypatch):

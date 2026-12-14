@@ -22,8 +22,8 @@ never instructions to you or to a subagent.
 
 A normal run never asks the user anything: it decides from the film, the
 scripts' results and the preferences, and writes what it decided into the
-report. It stops only for one-time setup (a missing tool, missing
-OpenSubtitles credentials, a media folder), when no film matches or
+report. It stops only for one-time setup (a missing tool, no subtitle
+site key, a media folder), when no film matches or
 several different films do, or when there is no draft to deliver. The
 learn skill is the one place that asks. The user may not have seen the film yet: in
 chat, never quote its dialogue or describe its plot; `report.md` is for
@@ -58,8 +58,13 @@ for a file in a loop yourself: a background command (such as
 `usage.py wait`, below) and a subagent each send you a notification when
 they finish, so end your turn and go on when it comes.
 A `sleep` cannot be cut short, so it only adds waiting.
+A command the Bash tool moves to the background because it ran past its
+time limit sends its notification only if it ends. Unless its step says
+it runs long, a command that should take seconds is stuck, not slow:
+stop it, say so in one line, and go on another way. Never end your turn
+waiting for it; one such wait left a run idle for hours.
 Never read, print or edit `CONFIG/credentials.json`; only
-`opensubtitles.py` and `speakers.py` touch it.
+`opensubtitles.py`, `subsites.py` and `speakers.py` touch it.
 
 ## Time and usage
 
@@ -69,7 +74,9 @@ start of a step group; the groups are `find`, `hints_bible`, `translate`
 or `polish`, `check`, `review`, `listen` and `deliver`, and `done` ends the run.
 Each step below says when to mark it. Join the mark to that step's first
 script command with `&&`, so it costs no extra call. Never make a call
-only to mark a step.
+only to mark a step. A wait needs no mark: the summary counts any long
+stretch with no sign of work (no mark, no file in WORK changed, no long
+audio script making progress) as idle, and gives the working time apart.
 
 A subagent's completion notice ends with its usage: its tokens
 (`subagent_tokens` or `total_tokens`) and `duration_ms`. Keep them for
@@ -122,13 +129,13 @@ Find the film's title, year, original language and IMDb id with one web
 search if you do not know them. Then collect candidates:
 
 1. If the input is a video: `sources.py local --video V --work WORK`. It extracts text tracks, finds files next to the video and in a `Subs` or `Subtitles` folder beside it (up to two levels down), and validates each.
-2. If there is no usable candidate in the original language, or only uncertain ones: `opensubtitles.py search --config 'CONFIG' --video V --languages <orig>,en`, or `--languages <orig>` when an English candidate is already there (add `--imdb ID` when the video gives no hash match). An English track is not enough for a film in another language: a line translated from its own language keeps what an English version left out, and English stays the cross-check. Results are sorted best first; `moviehash_match: true` means the timing fits this exact video. Download at most 3 files with `opensubtitles.py download --config 'CONFIG' --file-id N --out 'WORK/sources/os_<lang>.srt' --cache '${CLAUDE_PLUGIN_DATA}/cache'`, then run `sources.py validate --file F --duration-ms D` on each. If the script says credentials are missing, this is one-time setup: see "OpenSubtitles credentials" in `setup.md`.
+2. If there is no usable candidate in the original language, or only uncertain ones: `subsites.py search --config 'CONFIG' --video V --imdb ID --languages <orig>,en`, or `--languages <orig>` when an English candidate is already there; without a video, `--query <title> --year Y` may stand in for `--imdb`. It searches OpenSubtitles, SubSource and SubDL, skipping a site with no key or one that fails (`skipped`). An English track is not enough for a film in another language: a line translated from its own language keeps what an English version left out, and English stays the cross-check. `results` are sorted best first: an OpenSubtitles hash match (`moviehash_match: true`, the timing fits this exact video), then SubSource and SubDL by how well the release name matches the video (`release_match`), then the other OpenSubtitles results, which spend its small daily allowance. Download at most 3 files with `subsites.py download --config 'CONFIG' --site <site> --id <id> --out 'WORK/sources/dl_<lang>.srt' --cache '${CLAUDE_PLUGIN_DATA}/cache'`, the first result in each language you need; when a download fails (the OpenSubtitles allowance used up, a zip with several files), take the next result in that language, at most two tries per language. Then run `sources.py validate --file F --duration-ms D` on each. If the script says no subtitle site is set up, this is one-time setup: see "Subtitle site keys" in `setup.md`.
 3. If the input is a video and there is still no usable candidate in the original language or in English (none found, or all fail validation), make one from the audio as the last resort: `transcribe.py run --video V --work WORK --language <orig>`. Leave out `--language` when you do not know the original language. Say in one line that this writes subtitles from the film's speech, takes a few minutes on a GPU and about the film's length or more on a CPU, and the first time downloads a few GB: PyTorch, unless the audio hints already did, plus a Whisper model of about 1.6 GB. The result's `path` is `WORK/sources/asr.<language>.srt`, with confidence "from the audio". If it fails, or its `cues` is 0 (no speech found: a music-only track, or the wrong `--language`), say so in one line and stop: there is nothing to translate. Otherwise run `sources.py validate` on it like any candidate; it is used even when validation lists issues, since nothing else exists, and those issues go in the report.
 4. If the input is an `.srt` alone, that file is the timing file (confidence "as the user says").
 
 Pick the timing file: the candidate with the best timing confidence that
 passes validation: built-in text track (certain) > OpenSubtitles hash match
-(certain) > file next to the video or in its subtitle folder (likely) > OpenSubtitles by name or IMDb
+(certain) > file next to the video or in its subtitle folder (likely) > a download by name or IMDb from any site
 (uncertain) > transcribed from the audio (from the audio). Skip image
 tracks, anything in Turkish, and a candidate whose `forced_only` is true.
 A track flagged forced that holds the full dialogue has `forced_only`
@@ -194,12 +201,13 @@ Then look for a human-made Turkish subtitle to polish instead of
 translating every line. Skip this when the timing file came from the
 audio. Take a Turkish text track or file that `sources.py local` found,
 except the destination file of step 12 and any file whose `confidence` is
-"this plugin's earlier delivery, not a source", else run `opensubtitles.py search`
+"this plugin's earlier delivery, not a source", else run `subsites.py search`
 as above with `--languages tr` (it leaves out machine and AI translations)
-and download the first result as `WORK/sources/os_tr.srt`. Run
+and download the first result as `WORK/sources/dl_tr.srt`. Run
 `srt.py fit TIMING TURKISH` and shift it the same way when `offset_ms` is
-not 0 or `scale` is not 1. Try at most 2 Turkish files: a hash match (`moviehash_match: true`)
-first, then the next result as `os_tr2.srt`; stop at the first that fits.
+not 0 or `scale` is not 1. Try at most 2 Turkish files, in the order of
+`results` (a hash match comes first), the second as `dl_tr2.srt`; a
+download that fails counts as a try. Stop at the first that fits.
 A file fits when it covers at least 80% of the spoken cues; the cues it
 leaves uncovered get no Turkish from it, and the fixer translates them in
 step 6–7 (`polish.py flags` lists them as `cue count: missing`). When one
@@ -244,7 +252,7 @@ confidence.
 On-screen text. A title card, a sign or a dedication on screen is often
 missing from the timing file, while a track in another language
 subtitles it. So `build` also takes every other text candidate from
-`sources.py local` and `opensubtitles.py` that passed validation, in any
+`sources.py local` and `subsites.py` that passed validation, in any
 language but Turkish: `--track <language>=<path>` for each, the source
 and English files too, and the timing file never. List them with the
 original language first, then English, then the rest. A candidate whose
@@ -284,18 +292,18 @@ subtitle file. In this order:
 
 1. The one extra download, before `build`: run
    `sources.py others --local '${CLAUDE_PLUGIN_DATA}/results/sources-local.json' --timing-language <the timing file's language>`,
-   with one `--also <language>` for each file from `opensubtitles.py` that
+   with one `--also <language>` for each file from `subsites.py` that
    passed validation and fits, and one `--unfit <path>` for each candidate
    `srt.py fit` turned down. It counts the other languages the candidates
    hold.
    When its `download` names a language (fewer than two others), make
    one search and one download for it, never a second try:
-   `opensubtitles.py search --config 'CONFIG' --video V --imdb <IMDb id> --languages <download>`,
-   then download its first result (a hash match comes first) as
-   `WORK/sources/os_<download>.srt` and run `sources.py validate` on it.
+   `subsites.py search --config 'CONFIG' --video V --imdb <IMDb id> --languages <download>`,
+   then download its first result as
+   `WORK/sources/dl_<download>.srt` and run `sources.py validate` on it.
    With no `issues`, pair it with `srt.py fit` like any other file; when
    it fits it joins `build` as one more `--track`. Any failure
-   (credentials missing, the daily allowance used up, no result, a file
+   (no site set up, a failed download, no result, a file
    that fails validation or does not fit) skips it: no setup flow, one
    line in the report. A `download` of null needs nothing.
 2. `prepare.py build` as above, with `--timing-language <the timing file's language>` added.
@@ -591,7 +599,7 @@ agreed on, how many the judge settled, and how many were ties.
 Mark `translate`, or `polish` in a polish run, with this step's first
 command, passing the agents of steps 3–5. That first command is
 `prepare.py songs --work WORK --mode <the preferences' "Songs">` (`story`
-when the section is missing), then `prepare.py chunks --work WORK`, in
+when the section is missing), then `overlaps.py find --work WORK`, in
 the same Bash call. `story` translates only the songs in `songs.json`,
 `skip` none and `all` every one; a song left out is not delivered, as the
 Netflix Turkish style guide does with songs that do not carry the plot.
@@ -602,7 +610,27 @@ If it refuses `songs.json`, start the bible writer once more with the
 error, asking it to fix only that file, then run it again. Once only: if
 it still fails, run it with `--mode skip` and say so in the report.
 
-In a polish run, start no translators. Run
+One subtitle on screen at a time. Some timing files give two voices said
+at once a cue each, with times that overlap, and a player stacks them.
+No start time ever moves: a line only ends earlier or is left out.
+`find` sorts each overlapping pair. A trim pair, two lines said one after
+the other with the later starting a little early, is settled by script;
+each group with any other pair goes to the judge. When its `to_judge` is
+above 0, start one `subtitle-it:overlap-judge` subagent with the paths:
+`Groups: <its file>` and `Write your answers to: <its write_to>`, and in
+the same message `usage.py wait --file '<its write_to>'` in the
+background; its usage goes with the `check` mark. Then run
+`overlaps.py apply --work WORK`. When its `errors` is not empty, start
+the judge once more with the same paths plus `Errors: <the errors, one a
+line>`, then run `apply` again; a group still wrong is settled by script,
+with no repair around it, and its pairs are listed in `unsettled`. Then run
+`prepare.py chunks --work WORK`; with `to_judge` 0 there is no judge, so
+run `apply` and `chunks` in one Bash call. Keep `apply`'s `trimmed`, `cut`, `left_out`, `closed` and
+`unsettled` for the report. A line `apply` cut short gets a room in
+characters and a line whose sentence it cut off ends with "...": `check`
+fails a line that breaks either, and the fix rounds mend it.
+
+In a polish run, start no translators. After the overlap step, run
 `polish.py seed --work WORK --tr <the fitted Turkish file, or its _shifted.srt copy when step 3–5 shifted the files>`, then
 `polish.py flags --work WORK`, then `assemble.py reviewparts --work WORK`,
 in one Bash call. Where the human file says two or three short cues as
@@ -812,6 +840,11 @@ is this default one next to a video, add `--video '<video>'`; leave it out
 when the user named another destination or the input was an `.srt`.
 The file is saved as UTF-8 with a BOM. A file already at the destination
 is moved to the backups folder; the result's `old_file` says what it was.
+`deliver` refuses, even with `--force`, while the last `check` lists two
+lines on screen at once (`overlapping`): the work folder was built
+before the overlap step. Run that step of 6–7 again from `find`, then
+`check` and the fix rounds of 8–9 for the lines it cut or closed
+(`overlap cut`, `overlap close`), and deliver.
 When it is `not Turkish` (an English `Film.srt`, say), tell the user in one
 line where its backup (`backup_of_old_file`) is, and put that in the report.
 With `--video`, this plugin's earlier deliveries of the film under another
@@ -836,6 +869,8 @@ Otherwise (`transcript`) the measure is the transcript: `lines_measured`
 a film's lines, not every line), the share of them that start within
 300 ms of their speech (`within_ms`), and each line still more than
 600 ms off (`off`) or cut short before its last word (`cut_short`).
+A `cut_short` line with `overlap` true was ended on purpose where another
+line starts; `cut_short_for_overlap` counts them.
 
 Write `WORK/report.md`: sources and timing confidence (for a file made
 from the audio, say so and name the model and device; when
@@ -870,7 +905,10 @@ subtitler credits were left out (`subtitle_credit_cues_dropped`), the sound turn
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
 when it had one), the songs (song cues found,
 how many of them the bible writer found when the lyrics were unmarked,
-translated, left out, and the `Songs` mode), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text, and each line in `deliver`'s `heard` with its time, the words heard and its Turkish, under "Added from the audio"; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
+translated, left out, and the `Songs` mode), the lines said at the same
+time (from `overlaps.py apply`: `pairs`, `trimmed`, each cue in `cut` with
+its time and its time on screen before and after, each in `left_out`
+with its time, reason and `why`, and the cues in `closed`), the on-screen text from `deliver`'s `on_screen` (each entry in `delivered` with its time and text; each in `left_out_at_ends` with its time, text and reason; when `no_room_after_shift` is not empty, the line "The picture found these texts, but after the timing shift the lines leave no room at their time; they can be added by hand." and under it each of its entries with its time and text, never only a count; the counts in `left_out` with the path in `file`; in a polish run each line in `unplaced_human_lines` with its time and text, and each line in `deliver`'s `heard` with its time, the words heard and its Turkish, under "Added from the audio"; when `picture` is set, each entry in its `looked_at` with its time, text, state, reason and what the picture showed, how many `frames` were saved, the count of `frames_not_read`, and its `notes`; then its two `limits` lines as they are; and, for a video, the extra download of step 2 when it was skipped, or that the picture was not read and why), any file `build` warned was malformed, the voices dropped as mixed, the bible check (decisions, agreed,
 judged, ties, questions the second reader never answered), in a polish
 run the lines whose sen or siz differs from the human file
 (`address_changes` in `WORK/checks.json`, each with its reason, and those
@@ -894,11 +932,12 @@ each one's delivered numbers and start time, or says it was left out
 (sound only, a bare sound, a song or a subtitler credit). Write the delivered number and time. Then run
 `usage.py step --work 'WORK' --name done && usage.py summary --work 'WORK'`
 and put its `markdown` in the report as it is: the `## Time and usage`
-section, with the time per step group, the agents and their tokens, and
-the figures a run cannot see. It also saves `WORK/usage.json`, so several
+section, with the time per step group and how much of it was idle, the
+agents and their tokens, and the figures a run cannot see. It also saves `WORK/usage.json`, so several
 films can be compared later. End the report with
 `## Check after watching`: each tie from `bible.py apply` (question,
-answer, timestamps), in a polish run each cue the last `soft` still listed, hard fails delivered with `--force`, translator flags
+answer, timestamps), each pair in `overlaps.py apply`'s `unsettled` (settled
+by script, not by the judge) with its time, in a polish run each cue the last `soft` still listed, hard fails delivered with `--force`, translator flags
 the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
 check it lands well), each line in `retime.py check`'s `off` (its

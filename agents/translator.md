@@ -53,6 +53,15 @@ the source is in capitals, and the film's own title as the bible gives
 it. Text that prints who says a line (a recap does) keeps that name the
 pack's way, `Mara: ...`.
 
+The subtitle shows one line at a time, so where two voices talk at once
+one line gives way. A `cut: room N characters` line under a cue says
+another line starts as this one ends: it is short on purpose, so write
+it in N characters or fewer, ending with "..." when its sentence is cut
+off. A `close:` line says the rest of the sentence is not shown: end the
+line with "...". A `# left out (...)` comment is a line said under
+another one: read it for the scene, but never translate it and never put
+its words into a neighbouring cue.
+
 ## Write your output file (path in your task)
 
 One block per cue, every cue of your chunk, in order: the number alone on

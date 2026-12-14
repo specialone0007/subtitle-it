@@ -85,3 +85,82 @@ def test_path_arguments_expand_a_tilde(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     assert result.path("~/work") == tmp_path / "work"
     assert result.path("plain/work") == Path("plain/work")
+
+
+def test_a_quick_script_leaves_no_busy_record(tmp_path: Path):
+    with result.busy(tmp_path, "transcribe-words", beat_s=60):
+        pass
+    assert not (tmp_path / result.BUSY_DIR).exists()
+
+
+def test_a_long_script_records_when_it_started_and_last_made_progress(tmp_path: Path):
+    import time
+    from datetime import datetime
+
+    with result.busy(tmp_path, "transcribe-words", beat_s=0.02):
+        time.sleep(0.2)
+    (record,) = (tmp_path / result.BUSY_DIR).glob("transcribe-words-*.json")
+    b = json.loads(record.read_text(encoding="utf-8"))
+    assert b["name"] == "transcribe-words"
+    assert datetime.fromisoformat(b["started"]) <= datetime.fromisoformat(b["last"])
+    assert b["progress"][0] == b["started"] and b["progress"][-1] == b["last"]
+    assert not list((tmp_path / result.BUSY_DIR).glob("*.tmp"))
+
+
+def _record_when(path: Path, check, timeout_s: float = 5.0) -> dict:
+    """The busy record once `check` holds for it, read between rewrites."""
+    import time
+
+    end = time.monotonic() + timeout_s
+    while time.monotonic() < end:
+        try:
+            b = json.loads(path.read_text(encoding="utf-8"))
+            if check(b):
+                return b
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.005)
+    raise AssertionError(f"the busy record never got there: {path}")
+
+
+def test_a_busy_record_moves_only_when_the_script_makes_progress(tmp_path: Path, monkeypatch):
+    import os
+
+    clock = {"now": "2026-12-14T10:00:00+03:00"}
+    monkeypatch.setattr(result, "_now", lambda: clock["now"])
+    path = tmp_path / result.BUSY_DIR / f"speakers-run-{os.getpid()}.json"
+    with result.busy(tmp_path, "speakers-run", beat_s=0.01):
+        # Five minutes pass with no progress, as on a stalled download.
+        clock["now"] = "2026-12-14T10:05:00+03:00"
+        b = _record_when(path, lambda b: True)
+        assert b["last"] == "2026-12-14T10:00:00+03:00" and b["progress"] == ["2026-12-14T10:00:00+03:00"]
+        result.progress()
+        _record_when(path, lambda b: b["last"] == "2026-12-14T10:05:00+03:00")
+        # Stalled again for 40 minutes: the record keeps the last progress.
+        clock["now"] = "2026-12-14T10:45:00+03:00"
+        b = _record_when(path, lambda b: True)
+        assert b["last"] == "2026-12-14T10:05:00+03:00"
+    b = json.loads(path.read_text(encoding="utf-8"))
+    # Finishing is progress too, so the gap from 10:05 to 10:45 is all that is missing.
+    assert b["progress"] == ["2026-12-14T10:00:00+03:00", "2026-12-14T10:05:00+03:00", "2026-12-14T10:45:00+03:00"]
+    assert b["started"] == "2026-12-14T10:00:00+03:00" and b["last"] == "2026-12-14T10:45:00+03:00"
+
+
+def test_each_long_step_reports_progress(monkeypatch):
+    import speakers
+
+    calls = []
+    monkeypatch.setattr(result, "progress", lambda: calls.append(1))
+    speakers._say("speakers: a step")
+    speakers._progress_hook("embeddings", None, total=10, completed=3)
+    assert len(calls) == 2
+
+
+def test_a_busy_record_that_cannot_be_written_never_stops_the_script(tmp_path: Path):
+    import time
+
+    work = tmp_path / "a-file"
+    work.write_text("", encoding="utf-8")  # the record's folder cannot be made inside a file
+    with result.busy(work, "align-read", beat_s=0.02):
+        time.sleep(0.1)
+    assert work.read_text(encoding="utf-8") == ""

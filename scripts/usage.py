@@ -30,6 +30,16 @@ session's own tokens, the split into new and cached tokens, and any agent
 whose notice gave no number. It never gives a cost in money, since that
 needs the split.
 
+`summary` also finds the idle time: every stretch of over 20 minutes
+(IDLE_GAP_MIN) with no sign of work. A sign is a mark or agent line in
+the log, a file in W that changed, or a moment a long script's busy
+record in W/busy saw it make progress (see `result.busy`), so a script
+stuck alive counts as idle too. A run waits like that for an answer, for a
+download to finish, or on a command that never ends, and nothing wakes
+it. On 68 runs, a run at work was never quiet for more than 15 minutes.
+Each step's minutes stay wall-clock; its idle minutes are given beside
+them, and the total working time apart.
+
 `wait` returns once every file exists and none has changed for
 `--settle-s` seconds: a subagent's output is written. A subagent's
 completion notice can come many minutes after its last file, so the skill
@@ -49,7 +59,7 @@ import json
 import re
 import sys
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -67,6 +77,7 @@ GROUPS = {
     "deliver": "12 · delivery and report",
 }
 END = "done"
+IDLE_GAP_MIN = 20
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,40}$")
 NOT_SEEN = [
     "the main session's own tokens: a run cannot read them",
@@ -133,6 +144,9 @@ def record(
         mark_at = found or mark_at
     if new:
         _log(work).unlink(missing_ok=True)
+        # A script still running rewrites its whole record at its next beat.
+        for f in (work / result.BUSY_DIR).glob("*.json"):
+            f.unlink(missing_ok=True)
     rows = [{"event": "agent", "at": at or now, **a} for a in agents]
     if step is not None:
         row = {"event": "step", "at": mark_at, "name": step}
@@ -153,12 +167,67 @@ def read(work: Path) -> list[dict]:
     return rows
 
 
+def _at(text: str) -> datetime:
+    """A logged time; one written without an offset is local time."""
+    t = datetime.fromisoformat(text)
+    return t if t.tzinfo else t.astimezone()
+
+
 def _minutes(a: str, b: str) -> float:
-    return round((datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() / 60, 1)
+    return round((_at(b) - _at(a)).total_seconds() / 60, 1)
 
 
-def summarize(rows: list[dict]) -> dict:
+Span = tuple[datetime, datetime]
+
+
+def activity(work: Path) -> list[datetime]:
+    """Signs of work in the work folder: when each file in it last changed,
+    and each time a long script's busy record saw it make progress."""
+    points: list[datetime] = []
+    if not work.is_dir():
+        return points
+    for f in work.rglob("*"):
+        try:
+            if f.is_file():
+                points.append(datetime.fromtimestamp(f.stat().st_mtime, UTC))
+        except OSError:
+            continue
+    for f in (work / result.BUSY_DIR).glob("*.json"):
+        try:
+            b = json.loads(f.read_text(encoding="utf-8"))
+            points += [_at(t) for t in [b["started"], *b.get("progress", []), b["last"]]]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return points
+
+
+def idle_stretches(start: datetime, end: datetime, points: list[datetime]) -> list[Span]:
+    """The stretches between start and end longer than IDLE_GAP_MIN minutes
+    with no point in them."""
+    out, reach = [], start
+    for p in [*sorted(p for p in points if start <= p <= end), end]:
+        if (p - reach).total_seconds() > IDLE_GAP_MIN * 60:
+            out.append((reach, p))
+        reach = max(reach, p)
+    return out
+
+
+def _overlap(stretches: list[Span], a: datetime, b: datetime) -> float:
+    return round(sum(max(0.0, (min(e, b) - max(s, a)).total_seconds()) for s, e in stretches) / 60, 1)
+
+
+def summarize(rows: list[dict], points: list[datetime] | None = None) -> dict:
+    """The run's figures from its log. points are the other signs of work,
+    from `activity`; the log's own lines always count as signs."""
     marks = [r for r in rows if r["event"] == "step"]
+    ends = [m["at"] for m in marks if m["name"] == END]
+    ended = bool(ends)
+    wall = _minutes(marks[0]["at"], ends[-1]) if ended and marks[0]["name"] != END else None
+    stretches: list[Span] = []
+    if wall is not None:
+        signs = [_at(r["at"]) for r in rows] + list(points or [])
+        stretches = idle_stretches(_at(marks[0]["at"]), _at(ends[-1]), signs)
+    idle = round(sum((e - s).total_seconds() for s, e in stretches) / 60, 1) if wall is not None else None
     steps = []
     for i, m in enumerate(marks):
         if m["name"] == END:
@@ -170,11 +239,9 @@ def summarize(rows: list[dict]) -> dict:
                 "label": GROUPS.get(m["name"], m["name"]),
                 "started": m["at"],
                 "minutes": _minutes(m["at"], nxt) if nxt else None,
+                "idle_minutes": _overlap(stretches, _at(m["at"]), _at(nxt)) if nxt and wall is not None else None,
             }
         )
-    ends = [m["at"] for m in marks if m["name"] == END]
-    ended = bool(ends)
-    wall = _minutes(marks[0]["at"], ends[-1]) if ended and marks[0]["name"] != END else None
 
     kinds: dict[str, dict] = {}
     for r in rows:
@@ -204,6 +271,17 @@ def summarize(rows: list[dict]) -> dict:
         missing.insert(0, "the time before the film was found: step 0's result file was missing")
     return {
         "wall_minutes": wall,
+        "idle_minutes": idle,
+        "work_minutes": round(wall - idle, 1) if wall is not None else None,
+        "idle_gap_minutes": IDLE_GAP_MIN,
+        "idle": [
+            {
+                "from": s.astimezone().isoformat(timespec="seconds"),
+                "to": e.astimezone().isoformat(timespec="seconds"),
+                "minutes": round((e - s).total_seconds() / 60, 1),
+            }
+            for s, e in stretches
+        ],
         "steps": steps,
         "agents": {
             name: {
@@ -226,14 +304,35 @@ def _num(n) -> str:
     return "not given" if n is None else f"{n:,}"
 
 
+def _known(n) -> str:
+    return "not known" if n is None else str(n)
+
+
 def markdown(s: dict) -> str:
     out = ["## Time and usage", ""]
-    wall = "not known" if s["wall_minutes"] is None else f"{s['wall_minutes']} minutes"
-    out += [f"Wall-clock time: {wall}.", ""]
+    idle = s["idle_minutes"]
+    if s["wall_minutes"] is None:
+        out += ["Wall-clock time: not known.", ""]
+    elif not idle:
+        out += [f"Wall-clock time: {s['wall_minutes']} minutes, none of it idle.", ""]
+    else:
+        n = len(s["idle"])
+        out += [
+            f"Wall-clock time: {s['wall_minutes']} minutes. Working time: {s['work_minutes']} minutes, "
+            f"leaving out {idle} idle minutes: {n} {'stretch' if n == 1 else 'stretches'} of over "
+            f"{s['idle_gap_minutes']} minutes with no sign of work (no step marked, no file in the work folder "
+            "changed, no long script making progress).",
+            "",
+        ]
     if s["steps"]:
-        out += ["| Steps | Minutes |", "| --- | --- |"]
-        for st in s["steps"]:
-            out.append(f"| {st['label']} | {'not known' if st['minutes'] is None else st['minutes']} |")
+        if idle:
+            out += ["| Steps | Minutes | Of which idle |", "| --- | --- | --- |"]
+            for st in s["steps"]:
+                out.append(f"| {st['label']} | {_known(st['minutes'])} | {_known(st['idle_minutes'])} |")
+        else:
+            out += ["| Steps | Minutes |", "| --- | --- |"]
+            for st in s["steps"]:
+                out.append(f"| {st['label']} | {_known(st['minutes'])} |")
         out.append("")
     if s["agents"]:
         out += ["| Agent | Count | Tokens | Agent minutes |", "| --- | --- | --- | --- |"]
@@ -260,7 +359,7 @@ def markdown(s: dict) -> str:
 
 
 def summary(work: Path) -> dict:
-    s = summarize(read(work))
+    s = summarize(read(work), activity(work))
     (work / "usage.json").write_text(json.dumps(s, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return {"usage": s, "markdown": markdown(s), "saved": str(work / "usage.json")}
 

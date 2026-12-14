@@ -35,10 +35,14 @@ songs.json and the preferences' "Songs". A file can mark no lyric at all
 (no ♪, ♫ or #, no song in italics): `build` then finds no song and says
 `lyrics_unmarked`, the bible writer lists the songs it finds in the
 script under songs.json's `sung`, and `songs` marks those cues `song`
-(`song_by: "bible"`) before it chooses. The timing file's own subtitler
-credit ("Subtitles: ...", "Subtitling by ...") or a site's advert is
-marked `left_out: "credit"`, unless the source or the English file has
-words of the film there: the plugin delivers only its own credit.
+(`song_by: "bible"`) before it chooses. `overlaps.py apply`, after
+`songs`, leaves out a line said under a more important one
+(`left_out: "background speech"` or `"under another line"`); `songs`
+leaves those alone, and `chunks` shows them as comments for the scene.
+The timing file's own subtitler credit ("Subtitles: ...", "Subtitling
+by ...") or a site's advert is marked `left_out: "credit"` by `build`,
+unless the source or the English file has words of the film there: the
+plugin delivers only its own credit.
 
 `--retime` gives each line the times `retime.py plan` found for it: the
 plan lists each cue whose times change, by its number and the times it
@@ -282,6 +286,25 @@ FRAMES_FILE = Path("screen") / "frames.json"
 ON_SCREEN_MARK = "on-screen text"
 # The chunk line under a cue whose one speaker's turn is only a sound.
 SOUND_TURN_MARK = "sound turn"
+# One subtitle on screen at a time (`overlaps.py`): a line shown at the same
+# time as a more important one is left out with one of these reasons, and a
+# row whose end or text the rule changed holds what changed under OVERLAP
+# (`cut`, its room in characters; `close`; `end_was`; `rank`).
+BACKGROUND_SPEECH = "background speech"
+UNDER_LINE = "under another line"
+OVERLAP_LEFT_OUT = (BACKGROUND_SPEECH, UNDER_LINE)
+OVERLAP = "overlap"
+# The chunk lines under a cue the rule shortened, and over a line it left out.
+OVERLAP_CUT_NOTE = "cut: room {room} characters: another line starts, so this one is short on purpose"
+OVERLAP_CLOSE_NOTE = "close: the rest of this sentence is not shown: end the line with ..."
+OVERLAP_LEFT_NOTE = "# left out ({reason}), not translated: {text}"
+
+
+def overlap_marks(row: dict) -> tuple[int | None, bool]:
+    """A row's room in characters when the overlap rule cut it short (None
+    otherwise), and whether its sentence must end with "..."."""
+    info = row.get(OVERLAP) or {}
+    return info.get("cut"), bool(info.get("close"))
 
 
 def track_arg(text: str) -> tuple[str, Path]:
@@ -1828,6 +1851,12 @@ SONG_BY_BIBLE = "bible"
 LYRIC_LEFT_OUT = "lyric_left_out"
 
 
+def _left_out_by_build(r: dict) -> bool:
+    """Left out before the overlap step. A line `overlaps.py` left out keeps
+    its song marks: the step runs after this one and may keep it next time."""
+    return bool(r.get("left_out")) and r.get("left_out") not in OVERLAP_LEFT_OUT
+
+
 def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
     """Mark the cues in the `sung` ranges as songs, `song_by: "bible"`, after
     taking back the marks an earlier run made, so running it again
@@ -1842,7 +1871,7 @@ def mark_sung(rows: list[dict], sung: list[tuple[int, int]]) -> int:
                 r.pop("left_out")
     marked = 0
     for r in rows:
-        if r.get("song") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only") or r.get("left_out"):
+        if r.get("song") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only") or _left_out_by_build(r):
             continue
         if any(a <= r["n"] <= b for a, b in sung):
             r["song"] = True
@@ -1912,7 +1941,10 @@ def songs(work: Path, mode: str) -> dict:
     for r in song_rows:
         kept = mode == "all" or any(a <= r["n"] <= b for a, b in keep)
         if kept:
-            r.pop("left_out", None)
+            # A kept song line left out under another line stays left out:
+            # `overlaps.py apply` decided that after this step.
+            if r.get("left_out") not in OVERLAP_LEFT_OUT:
+                r.pop("left_out", None)
         else:
             r["left_out"] = "song"
     # A cue that mixes a lyric line with speech is translated for its
@@ -1923,7 +1955,7 @@ def songs(work: Path, mode: str) -> dict:
     mixed = 0
     for i, r in enumerate(rows):
         r.pop(LYRIC_LEFT_OUT, None)
-        if r.get("song") or r.get("left_out") or r.get("on_screen") or r.get(HEARD) or r.get("sound_only"):
+        if r.get("song") or _left_out_by_build(r) or r.get("on_screen") or r.get(HEARD) or r.get("sound_only"):
             continue
         if not any(srt.lyric_lines(r["timing_lines"])):
             continue
@@ -1974,8 +2006,13 @@ def chunks(work: Path, target: int) -> list[dict]:
             f.write("# [on-screen text] = text on screen the timing file lacks, from other tracks or the picture;")
             f.write(" 'also' = the same line in other tracks\n")
             f.write(f"# '{SOUND_TURN_MARK}: N' = turn N is only a sound, still heard in the film:")
-            f.write(" the translation leaves it out unless the line before or after needs it\n\n")
+            f.write(" the translation leaves it out unless the line before or after needs it\n")
+            f.write("# 'cut' and 'close' = another voice talks at the same time; '# left out' = a line said under another,")
+            f.write(" for the scene only: never translate it or put its words in a neighbour\n\n")
             for r in rows[first - 1 : last]:
+                if r.get("left_out") in OVERLAP_LEFT_OUT and not r.get("sound_only"):
+                    text = _one_line(r["source"] or r["timing_lines"])
+                    f.write(OVERLAP_LEFT_NOTE.format(reason=r["left_out"], text=text) + "\n\n")
                 if left_out(r):
                     continue
                 hint = ON_SCREEN_MARK if r.get("on_screen") else speaker_hint(speakers.get(str(r["n"]), {}))
@@ -1991,6 +2028,11 @@ def chunks(work: Path, target: int) -> list[dict]:
                     f.write(f"{SOUND_TURN_MARK}: {r['sound_turn']}\n")
                 if r.get(HEARD):
                     f.write(f"{HEARD}: {HEARD_NOTE}\n")
+                room, close = overlap_marks(r)
+                if room is not None:
+                    f.write(OVERLAP_CUT_NOTE.format(room=room) + "\n")
+                if close:
+                    f.write(OVERLAP_CLOSE_NOTE + "\n")
                 f.write("\n")
         _swap(tmp, path)
         cue_numbers = [r["n"] for r in rows[first - 1 : last] if not left_out(r)]

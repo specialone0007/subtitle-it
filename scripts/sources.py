@@ -54,6 +54,11 @@ SUB_EXT = {".srt", ".ass", ".ssa", ".vtt"}
 TEXT_CODECS = {"subrip", "srt", "ass", "ssa", "mov_text", "webvtt", "text"}
 IMAGE_CODECS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}
 SKIP_WORDS = {"trailer", "sample", "teaser", "featurette"}
+# Above this share of its cues overlapping another, a file holds two
+# streams of lines and fails validation. One file with a second language
+# under every line had 98.5%; of 953 other source files the highest had
+# 10.8%, and 924 had no overlap at all.
+TWO_STREAMS_SHARE = 0.30
 
 # Common language codes seen in file names and track tags -> ISO 639-1
 LANG = {
@@ -292,9 +297,17 @@ def validate(path: Path, duration_ms: int | None) -> dict:
         issues.append(f"last cue ends at {srt.fmt_ms(cues[-1].end)}, after the video ends ({srt.fmt_ms(duration_ms)})")
     if cues and duration_ms and cues[-1].end < duration_ms * 0.6:
         issues.append(f"last cue at {srt.fmt_ms(cues[-1].end)} covers under 60% of the video; may be partial or forced-only")
-    overlaps = sum(1 for a, b in zip(cues, cues[1:]) if b.start < a.start)
-    if overlaps:
-        issues.append(f"{overlaps} cues out of time order")
+    out_of_order = sum(1 for a, b in zip(cues, cues[1:]) if b.start < a.start)
+    if out_of_order:
+        issues.append(f"{out_of_order} cues out of time order")
+    # A file that gives every line a second line of its own, in another
+    # language or for every voice of a crowd, holds two streams: one
+    # subtitle on screen at a time cannot be made from it.
+    pairs = srt.overlapping_pairs(cues)
+    in_pairs = {id(c) for pair in pairs for c in pair}
+    share = len(in_pairs) / len(cues) if cues else 0.0
+    if share > TWO_STREAMS_SHARE:
+        issues.append(f"{share:.0%} of its cues overlap another cue: it holds two streams of lines, not one")
     mid = len(cues) // 2
     hi = srt.hearing_impaired(cues)
     return {
@@ -309,6 +322,10 @@ def validate(path: Path, duration_ms: int | None) -> dict:
         # Faults the parser put right (a missing or a stray blank line): the
         # file is read as meant, so they are not issues and it still passes.
         "repairs": len(repairs),
+        "overlapping_pairs": len(pairs),
+        # The same line twice at the same time: a copy, not a second voice.
+        "same_time_copies": sum(1 for a, b in pairs if (a.start, a.end) == (b.start, b.end)),
+        "overlap_share": round(share, 3),
         "sample": [c.text for c in cues[mid : mid + 4]],
     }
 
