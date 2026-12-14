@@ -21,7 +21,7 @@ The exact rules and thresholds live in the scripts and in
 
 ## The ideas behind it
 
-![Nine film frames, one for each idea a run rests on: one right answer is a script's job, decide once before anyone translates, a second reader who never sees the answer, the conversation never reads the film, read it twice in two directions, the safety net is code, a human translator's work is evidence, meaning before reading speed, and an honest report kept out of the chat](docs/assets/ideas-nine.svg)
+![Eight film frames, one for each idea a run rests on: one right answer is a script's job, decide once before anyone translates, a second reader who never sees the answer, the conversation never reads the film, read it twice in two directions, the safety net is code, meaning before reading speed, and an honest report kept out of the chat](docs/assets/ideas-eight.svg)
 
 Each idea comes back below, in the step that uses it. Three things were
 tried and turned down:
@@ -39,7 +39,7 @@ session uses.
 Anything with one right answer is a script. Anything that needs a feel
 for language is an agent.
 
-![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as eleven kinds of agent](docs/assets/cast.svg)
+![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as nine kinds of agent](docs/assets/cast.svg)
 
 Three things follow from that split:
 
@@ -55,7 +55,7 @@ Three things follow from that split:
 | Folder | What is there |
 | --- | --- |
 | `skills/` | The two commands, `translate` and `learn`, and the Turkish language rules |
-| `agents/` | The eleven agent types: their instructions and allowed tools |
+| `agents/` | The nine agent types: their instructions and allowed tools |
 | `scripts/` | The Python scripts, one job each |
 | `tests/` | The pytest suite |
 | `docs/assets/` | The pictures in the README and on this page |
@@ -76,7 +76,7 @@ copies.
 | `opensubtitles.py` | OpenSubtitles login, search and download; the setup of every site's key |
 | `subsites.py` | Search OpenSubtitles, SubSource and SubDL as one list; download from any of them |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
-| `transcribe.py` | Check the timing file against the speech; weigh the timing files by the speech they hold; save the film's words; listen again where the human Turkish file has a line the timing file lacks; write subtitles from audio as the last resort |
+| `transcribe.py` | Check the timing file against the speech; weigh the timing files by the speech they hold; save the film's words; write subtitles from audio as the last resort |
 | `align.py` | Find where in the soundtrack each line's own words are said |
 | `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
@@ -84,7 +84,7 @@ copies.
 | `prepare.py` | Build the work folder and the chunks |
 | `overlaps.py` | One subtitle on screen at a time: sort the lines shown together, apply the judge's answers |
 | `bible.py` | Questions, blind comparison and judging for the film bible; adds the voices |
-| `polish.py` | Start from a human Turkish subtitle: place it, list the cues to fix |
+
 | `assemble.py` | Join, check, cut review and listen parts, deliver |
 | `layout.py` | Lay out each cue as it is shown: lines, splits, time on screen |
 | `turkish.py` | Turkish rules as code: where a line may break, spelling, name suffixes |
@@ -106,14 +106,14 @@ instructions and your `CLAUDE.md` files.
 | Agent | Step | What it does |
 | --- | --- | --- |
 | Screen reader | 2 | Reads the text shown in frames from the video |
-| Speech checker | 2 | Judges whether words heard again in the audio say a line only the human Turkish file has |
+
 | Bible writer | 4 | Reads the film once and writes the film bible |
 | Voice mapper | 4 | Decides which character each voice is |
 | Second reader | 5 | Answers the bible's questions without seeing the bible |
 | Bible judge | 5 | Settles the questions the two readers disagree on |
 | Overlap judge | 6–7 | Decides which line stays where the timing file shows two at once |
 | Translator | 6–7, 9, 10 | Translates one chunk; fixes cues that fail a check |
-| Polish fixer | 6–7, 10 | Fixes the flagged cues of a human Turkish file |
+
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's edits |
 | Listener | 11 | Reads the Turkish as a native viewer and rewrites lines that sound translated |
 
@@ -123,13 +123,6 @@ instructions and your `CLAUDE.md` files.
 
 The numbers are the step numbers of `skills/translate/SKILL.md`, the
 skill Claude follows for `/subtitle-it:translate`.
-
-### Two kinds of run
-
-![Two kinds of run. A translate run starts from the source subtitles, with translators, then reviewers and listeners. A polish run starts from a human-made Turkish file placed on the timing file's cues, with one polish fixer and reviewers at the same time, then listeners](docs/assets/arch-two-runs.svg)
-
-A human file is used when it lines up with the video and covers most of
-the spoken lines.
 
 ### Act 1: Find
 
@@ -173,9 +166,6 @@ for a file in the film's language, even when the video has an English
 one. The translation starts from the original, and English stays the
 cross-check.
 
-**A human-made Turkish subtitle.** Step 2 also looks for one, on disk
-and on the subtitle sites. The first one that fits makes the run a polish
-run.
 
 **The work folder.** `prepare.py` writes `cues.json` and `chunks.json`,
 which every later step uses. Sound descriptions and cues that are only a
@@ -262,16 +252,6 @@ Why it is built this way:
   track alone, and the run had missed them all.
 - **Dark and repeated frames are skipped.** On one film that sent 241 of
   300 frames, and the readings were the same.
-- **A human line no cue holds is only a lead.** In a polish run, each
-  line of the human Turkish file that lands on no timing cue and under no
-  track's line gets frames too, after the unsure texts. It becomes a cue
-  only when a reader names it as story text, and the cue holds the
-  frame's words, of which the fixer keeps only the Turkish.
-- **Speech the timing file lacks is heard twice.** When line timing ran,
-  those lines are heard again from the dialogue channel, and words no
-  timing line covers go to a speech checker. A line it confirms becomes a
-  cue with the heard words as its source, and the fixer keeps the human
-  Turkish, since the words may be misheard.
 
 ### Act 2: Understand
 
@@ -324,7 +304,7 @@ question, the judge picks a safe default, and the report lists it.
 Every chunk is translated at the same time, then a script checks every
 cue.
 
-![Four film frames for steps 6 to 9. Songs first: by default only the songs that carry the story are translated. The translators: one per chunk, all started at once. Assemble and check: a script joins the chunks and checks every cue. Fix rounds: a failing cue goes back to its own translator, and in round 3 to a stronger model. A polish run has no translators: one fixer changes only the flagged cues of a human-made Turkish subtitle](docs/assets/act3-storyboard.svg)
+![Four film frames for steps 6 to 9. Songs first: by default only the songs that carry the story are translated. The translators: one per chunk, all started at once. Assemble and check: a script joins the chunks and checks every cue. Fix rounds: a failing cue goes back to its own translator, and in round 3 to a stronger model](docs/assets/act3-storyboard.svg)
 
 #### Steps 6–7: Translate
 
@@ -348,20 +328,6 @@ No start time ever moves, so no line comes before its words. A line that
 ends early gets a room in characters, and one whose sentence is cut off
 ends with "...". The check holds both, and `deliver` refuses a file with
 two lines on screen at once.
-
-In **a polish run**, `polish.py seed` puts the human file's text on the
-timing file's cues, and `polish.py flags` lists the cues to fix. The
-reviewers read the film while the fixer works.
-
-Where the fixer and a reviewer change the same cue, the reviewer's
-version wins. The human file is the evidence for *sen* and *siz*: a line
-keeps its form unless the English line itself shows the other one.
-
-**Carried cues.** A human subtitler often says two short cues in one
-line. `seed` keeps such a group as one cue for the whole run: the
-earliest cue holds the line, and the others are carried with no text of
-their own. The line shows from the holder's own start, so it never
-starts late.
 
 #### Steps 8–9: Assemble and check
 
@@ -406,7 +372,7 @@ fail.
 | --- | --- |
 | `left-out cue` | The Turkish has text for a cue the build left out. That text is never delivered |
 | `sound-only cue` | The same, for a cue that holds only sounds |
-| `carried cue` | The same, in a polish run, for a cue its neighbour carries |
+
 | `song mark on speech` | The Turkish puts `♪` on a cue that is no kept song and that no track marks as a lyric (`♪` or `#` in any track, italics in its source) |
 | `sound turn` | A sound turn is one speaker's turn that is only a sound. Its dash was removed, but the sound still stands as a sentence of its own ("Kapı açık. Haa.") |
 
@@ -445,7 +411,7 @@ fail.
 | `bible echo` | A line the bible says comes back with a word changed does not share its Turkish with the first time |
 | `split sentence` | A sentence that runs over several cues is broken badly |
 | *Sen* or *siz* | A line uses another form than the bible gives for that pair |
-| `address changed` | In a polish run, a fix changes the human file's *sen* or *siz* and gives no reason |
+
 
 </details>
 
@@ -471,7 +437,7 @@ The translation is read twice, in two different ways, and then delivered.
 #### Step 10: Review
 
 A reviewer reads its part of the checked draft, the language pack and
-the bible. In a polish run it also reads your preferences.
+the bible.
 
 What a reviewer asks of each line:
 
@@ -497,8 +463,6 @@ cases:
   then by dropping detail the scene does not need. The report lists each
   cut under "Shortened on purpose".
 
-In a polish run the reviewers keep the human translator's wording where
-it is right.
 
 #### Step 11: Listen
 
@@ -524,10 +488,6 @@ what a reviewer cut.
 line before it and the listener's reason. It keeps the edit, or writes
 the old line back. It never writes a third version, which no check would
 see.
-
-**In a polish run** the listeners work only on the lines the run wrote.
-A human line takes one kind of edit: a rare word swapped for a plain
-one.
 
 #### Step 12: Deliver
 
@@ -570,6 +530,6 @@ number into its delivered number and time.
 | Agent | A separate Claude started for one job, such as translating one chunk. It reads its own files and replies with a short summary |
 | Chunk | The stretch of the film that one translator gets, about 250 cues |
 | Timing file | The one subtitle file that gives every cue its time. [Step 2](#step-2-source-subtitles) says how it is picked |
-| Polish run | A run that starts from a human-made Turkish subtitle and changes only what is missing or wrong |
+
 | Ceiling | The reading speed above which no viewer can follow a line. [Every check, by name](#steps-89-assemble-and-check) gives the number |
 | Work folder | The folder a run keeps for one film, outside your film folders. [Where files go](README.md#where-files-go) says where it is |
