@@ -246,6 +246,12 @@ def test_check_delivers_without_the_sound_only_cue_and_maps_the_numbers(films: P
     assert [ln.split("\t")[0] for ln in rows] == ["1", "3", "4"]
 
 
+def _hard_but_song_mark(w: Path) -> list[dict]:
+    """The hard fails other than the song mark: cue 4 is a song, and these
+    tests write speech on it to try the label and description checks."""
+    return [x for x in assemble.run_checks(w)["hard"] if x["check"] != "song mark"]
+
+
 def test_check_hard_fails_a_label_or_description_put_back(films: Path):
     w = built(films)
     bad = "1\nMARA: Gel.\n\n3\n[Theo] Orada mısın?\n\n4\n[Kapı çarpar]\n"
@@ -253,7 +259,7 @@ def test_check_hard_fails_a_label_or_description_put_back(films: Path):
     hard = {(x["cue"], x["check"]) for x in assemble.run_checks(w)["hard"]}
     assert {(1, "speaker label"), (3, "speaker label"), (4, "sound description")} <= hard
     (w / "out" / "tr_01.txt").write_text("1\nGel.\n\n3\nEvet (iç çeker).\n\n4\nOrada mısın?\n", encoding="utf-8")
-    hard = {(x["cue"], x["check"]) for x in assemble.run_checks(w)["hard"]}
+    hard = {(x["cue"], x["check"]) for x in _hard_but_song_mark(w)}
     assert hard == {(3, "sound description")}
 
 
@@ -264,13 +270,13 @@ def test_check_reads_capitals_and_parentheses_as_text_where_the_source_had_no_ta
     w = built(films)
     for text in ("BÖLÜM 1: Gece", "Evet (iç çeker).", "(Orada mısın?)", "MARA: Gel."):
         (w / "out" / "tr_01.txt").write_text(f"1\nGel.\n\n3\nOrada mısın?\n\n4\n{text}\n", encoding="utf-8")
-        assert assemble.run_checks(w)["hard"] == [], text
+        assert _hard_but_song_mark(w) == [], text
     (w / "out" / "tr_01.txt").write_text("1\nGel.\n\n3\nOrada mısın?\n\n4\nEvet [iç çeker].\n", encoding="utf-8")
-    assert [(x["cue"], x["check"]) for x in assemble.run_checks(w)["hard"]] == [(4, "sound description")]
+    assert [(x["cue"], x["check"]) for x in _hard_but_song_mark(w)] == [(4, "sound description")]
     (w / "out" / "tr_01.txt").write_text("1\nGel.\n\n3\nOrada mısın?\n\n4\n[Theo] Gel.\n", encoding="utf-8")
-    assert [(x["cue"], x["check"]) for x in assemble.run_checks(w)["hard"]] == [(4, "speaker label")]
+    assert [(x["cue"], x["check"]) for x in _hard_but_song_mark(w)] == [(4, "speaker label")]
     (w / "out" / "tr_01.txt").write_text("1\nGel.\n\n3\nOrada mısın?\n\n4\n(iç çeker)\n", encoding="utf-8")
-    assert assemble.run_checks(w)["hard"] == []
+    assert _hard_but_song_mark(w) == []
 
 
 def _srt(texts: list[str]) -> str:

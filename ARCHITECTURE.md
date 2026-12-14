@@ -388,6 +388,7 @@ fail.
 | --- | --- |
 | Missing, extra or empty cue | The Turkish has a cue the source lacks, lacks one, or leaves one empty |
 | `italic tags` | Italics differ from the source |
+| `song mark` | A kept song has no `♪`, or no italics in a musical, even where its source shows plain text |
 | `dialogue dashes` | The dashes that mark two speakers differ from the source, except a marked sound turn left out with its dash |
 | Layout | The cue cannot be laid out in two lines of 42 characters |
 | Square brackets | With hearing-impaired tags on `remove` (the default), the Turkish holds `[` or `]` |
@@ -406,6 +407,7 @@ fail.
 | `left-out cue` | The Turkish has text for a cue the build left out. That text is never delivered |
 | `sound-only cue` | The same, for a cue that holds only sounds |
 | `carried cue` | The same, in a polish run, for a cue its neighbour carries |
+| `song mark on speech` | The Turkish puts `♪` on a cue that is no kept song and that no track marks as a lyric (`♪` or `#` in any track, italics in its source) |
 | `sound turn` | A sound turn is one speaker's turn that is only a sound. Its dash was removed, but the sound still stands as a sentence of its own ("Kapı açık. Haa.") |
 
 **Warnings about reading**
