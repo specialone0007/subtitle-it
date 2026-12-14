@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.22.0 (2026-12-14)
+
+Every subtitle is now translated from scratch. Until now, a run that
+found a human-made Turkish subtitle fitting the video kept that file's
+lines and changed only what a check or a reviewer found wrong. Across
+the polish runs measured, 57% of the delivered lines were the human
+file's words, unchanged. In one test film three poor lines came through
+that way: the reviewer was told to keep human wording, and the listener
+was not allowed to change it.
+
+Those runs were not faster or cheaper either: the two kinds of run took
+about the same time and the same tokens for each cue. A run no longer
+looks for a Turkish subtitle at all, so every line of a delivery is the
+plugin's own, and every line is open to the reviewers and the listeners.
+
+- Removed `polish.py`, the polish fixer and the speech checker. There
+  are nine agent types now.
+- Removed `build --human` and `--heard`, `transcribe.py relisten`, and
+  the human file's sen and siz as evidence for the bible judge.
+- `check` no longer knows carried cues, and the `carried cue` and
+  `address changed` warnings are gone. So is the report's list of lines
+  softer than the source, which only a polish run had.
+- A fix file's reason lines are `#short:` only. The `#address:` reason
+  explained a change to a human file's sen or siz.
+- What a run no longer finds: on-screen text that only a Turkish
+  subtitle showed (9 cues in 3 of the 6 runs that had such lines), and
+  the 17 sen or siz answers in 13 runs that the human file had changed.
+
 ## 0.21.1 (2026-12-14)
 
 A run no longer turns down a good English subtitle because of its

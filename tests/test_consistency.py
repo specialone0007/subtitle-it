@@ -9,7 +9,6 @@ import pytest
 
 import assemble
 import bible
-import polish
 import prepare
 import srt
 import turkish
@@ -601,15 +600,6 @@ def test_check_flags_a_bible_term_on_every_cue_that_says_it(tmp_path: Path):
     assert got[5] == "'blockade' is 'abluka' in the bible; this cue has no form of it"
 
 
-def test_polish_flags_send_bible_terms_to_the_fixer(tmp_path: Path):
-    english = ["Hello.", "Sit down.", "Wait.", "Go on.", "Blockade or no blockade."]
-    w = make_work(tmp_path, english, ["Merhaba.", "Otur.", "Bekle.", "Devam et.", "Kuşatma olsun ya da olmasın."])
-    (w / "bible.md").write_text(BIBLE, encoding="utf-8")
-    out = polish.flags(w)
-    assert out["by_check"].get("term rendering") == 1
-    assert "flag: term rendering: 'blockade' is 'abluka'" in (w / polish.FLAG_FILE).read_text(encoding="utf-8")
-
-
 # --- a line the bible says is said word for word ---------------------------
 
 
@@ -861,9 +851,7 @@ def test_a_line_that_comes_back_with_a_word_changed_is_a_bible_echo(tmp_path: Pa
         f'"Uzak iskeleye kürek çekmek ne uzun yol." at cue 2, here over cues 4-5 together: {assemble.BIBLE_ECHO_ASK}'
     )
     assert "tense, person and mood this cue's source means" in assemble.BIBLE_ECHO_ASK
-    # The fixer copies a wording; only the reviewer weighs a changed word.
-    polish.flags(w)
-    assert "bible echo" not in (w / polish.FLAG_FILE).read_text(encoding="utf-8")
+    assemble.run_checks(w)
     part = Path(assemble.review_parts(w)["parts"][0]["file"]).read_text(encoding="utf-8")
     rows = {int(ln.split("\t")[0]): ln for ln in part.splitlines() if ln[:1].isdigit()}
     assert "bible echo: " in rows[4] and "repeat match: keep this wording; cue 4, 5 says this line again" in rows[2]
@@ -925,14 +913,9 @@ def test_a_repeat_the_bible_names_is_a_bible_repeat(tmp_path: Path):
     assert sorted(loose) == [10] and loose[10]["ref"] == 5
 
 
-def test_polish_sends_a_bible_repeat_to_the_fixer_and_both_sides_to_the_reviewer(tmp_path: Path):
+def test_a_bible_repeat_shows_both_sides_to_the_reviewer(tmp_path: Path):
     w = repeat_work(tmp_path)
-    out = polish.flags(w)
-    assert out["by_check"].get("bible repeat") == 2 and "repeat drift" not in out["by_check"]
-    flags = (w / polish.FLAG_FILE).read_text(encoding="utf-8")
-    entry = flags.split("#8 ")[1].split("\n\n")[0]
-    # Both wordings side by side: this cue's tr: line and the one to match.
-    assert "tr: Tutuklusun." in entry and 'flag: bible repeat: "Tutuklusunuz." at cue 1' in entry
+    assemble.run_checks(w)
     part = Path(assemble.review_parts(w)["parts"][0]["file"]).read_text(encoding="utf-8")
     rows = {int(ln.split("\t")[0]): ln for ln in part.splitlines() if ln[:1].isdigit()}
     # The cue to match is told to keep its wording; the other to match it.
@@ -1150,5 +1133,3 @@ def test_ve_opening_warns_on_a_spoken_line_only(tmp_path: Path):
     w = make_work(tmp_path, english, turkish)
     warned = sorted(x["cue"] for x in assemble.run_checks(w)["warnings"] if x["check"] == "ve opening")
     assert warned == [1, 2]
-    # Polish runs leave it to the reviewers, as they do reading speed.
-    assert "ve opening" in polish.REVIEWER_ONLY

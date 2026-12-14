@@ -187,9 +187,8 @@ def test_a_retimed_line_keeps_its_own_english_when_a_card_before_it_renumbers_th
     rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
     assert "on_screen" in rows[0] and rows[0]["start"] == 5_000
     assert [r["en"] for r in rows[1:]] == [[f"Row {k}, here."] for k in range(1, 41)]
-    # The moved line is cue 3 now, and its old times went with it.
-    assert (rows[2]["n"], rows[2]["start"], rows[2]["came_with"]) == (3, 22_000, [20_000, 21_500])
-    assert [r["n"] for r in rows if "came_with" in r] == [3]
+    # The moved line is cue 3 now, on its new times.
+    assert (rows[2]["n"], rows[2]["start"]) == (3, 22_000)
 
 
 # --- a short sentence the timing file cuts into two cues ---
@@ -306,7 +305,7 @@ def test_build_joins_the_sentence_after_the_lines_are_retimed(tmp_path: Path):
     summary = prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt", retime_path=tmp_path / "retime.json")
     assert (summary["retimed_cues"], summary["sentences_joined"]) == (1, 1)
     row = json.loads((w / "cues.json").read_text(encoding="utf-8"))[1]
-    assert (row["start"], row["end"], row["came_with"]) == (4000, 6200, [4000, 6500])
+    assert (row["start"], row["end"]) == (4000, 6200)
 
 
 def _ghost_file(ghost_text: str, before_end: int = 15_981) -> str:

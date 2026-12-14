@@ -7,14 +7,12 @@ end ("..., right?"), a suggestion ("Why don't you sit?" → "Otursana."),
 a name called out, an exclamation, a song, a "?" moved to the cue next to
 it. It never leaves one out while the Turkish still asks with a word (mı,
 mi, mu, mü, "değil mi"): there only the mark went missing. Measured on 46
-delivered films, translated and polished: about 2 warnings a film, 1 in 3
+delivered films: about 2 warnings a film, 1 in 3
 needs a fix, and every real error a hand count found is kept.
 
 The source is read as a hearing-impaired file's, whatever its own flag:
 a line in brackets that is really dialogue loses its "?" and is not
-checked, so the warning may miss a line but never invents one. A line
-heard from the audio (`heard`) is not checked: its punctuation is the
-speech model's, not the source's.
+checked, so the warning may miss a line but never invents one.
 """
 
 from __future__ import annotations
@@ -162,7 +160,7 @@ def lost(order: list[int], texts: dict[int, list[str]], rows: dict[int, dict], s
     """The cues, in `order` (shown order, each with Turkish in `texts`),
     whose source asks and whose Turkish says it without a question mark,
     and not on purpose by `meant` or `moved`."""
-    sources = {n: [] if rows[n].get("heard") else _source(rows[n]) for n in order}
+    sources = {n: _source(rows[n]) for n in order}
     out = []
     for n in order:
         src, tr = sources[n], texts[n]

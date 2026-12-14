@@ -10,7 +10,7 @@
     uv run usage.py wait    --file F [--file ...] [--work W] [--settle-s 20] [--timeout-min 60]
 
 `step` marks the start of a group of steps (`find`, `hints_bible`,
-`translate`, `polish`, `check`, `review`, `listen`, `deliver`), and `done` marks the
+`translate`, `check`, `review`, `listen`, `deliver`), and `done` marks the
 end of the run. A group lasts until the next mark. Each mark is a line in
 W/usage.jsonl with the time it was made. `--new` starts the log afresh,
 for the first mark of a run, so a film translated again does not add to
@@ -70,7 +70,6 @@ GROUPS = {
     "find": "0–2 · film and source subtitles",
     "hints_bible": "3–5 · speaker hints, bible and bible check",
     "translate": "6–7 · translation",
-    "polish": "6–7 · polish: seed and fix",
     "check": "8–9 · assemble and check",
     "review": "10 · review in parts",
     "listen": "11 · listen",

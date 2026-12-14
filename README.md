@@ -152,10 +152,8 @@ matches several films.
 
 A run has thirteen steps in four acts. Scripts do everything that has
 one right answer. Claude does only the language, as separate agents that
-each read their own files.
-
-When a human-made Turkish subtitle already exists and fits the video,
-the run polishes that file instead of translating from scratch.
+each read their own files. Every line is translated from the source
+subtitles: a Turkish subtitle that already exists is never used.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) walks through every step and the
 ideas behind it. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a
@@ -172,7 +170,7 @@ already there was moved to `backups/` in your
 
 **The report.** The run's last message gives the path of `report.md`.
 
-![A sample of "Check after watching" for an invented film, Harbour Lights. Five items, each with a timestamp: a decision settled by a safe default, in a polish run a line softer than the English, a cue that still fails a check, a translator's flag, and the goodbye's time](docs/assets/after-report.svg)
+![A sample of "Check after watching" for an invented film, Harbour Lights. Four items, each with a timestamp: a decision settled by a safe default, a cue that still fails a check, a translator's flag, and the goodbye's time](docs/assets/after-report.svg)
 
 The sections before "Check after watching" count the fast lines, the
 on-screen text, the lines said at the same time and the line timing. They also give the time each step
@@ -212,9 +210,7 @@ on the line below.
 
 Line timing transcribes the whole film on your computer, so it takes as
 long as speech-to-text does. Its first run downloads one or two more
-speech models, about 1.2 GB each. When you polish a human Turkish file,
-it also listens again where that file has a line the timing file lacks,
-and adds each line a check confirms is said there.
+speech models, about 1.2 GB each.
 
 ## Files and privacy
 
@@ -239,8 +235,7 @@ to report a security problem.
 | Download requests, with no key or token | Hugging Face, PyPI, download.pytorch.org, dl.fbaipublicfiles.com | The first time a script or a model is needed. uv may also download a Python build |
 
 The frames come from the film's opening, its last minutes and around
-each unsure on-screen text, and in a polish run around the human
-subtitle's lines that the timing file lacks. The last row has one exception, a Hugging
+each unsure on-screen text. The last row has one exception, a Hugging
 Face login already set up on your machine, which
 [SECURITY.md](SECURITY.md#the-speech-model-and-your-hugging-face-login)
 explains.
@@ -267,18 +262,20 @@ subtitle as it appears on screen.
 Half the runs took 25 to 38 minutes, and the measured cost ran from $7
 to $33. No film is named, on purpose.
 
-![A strip of film for each stretch of a run, one frame for each median minute. Steps 0 to 2, find the film and its subtitles: 7 minutes. Steps 3 to 5, audio hints, the film bible and its check: 11. Steps 6 to 7, translate from scratch: 4, or polish a human subtitle: 10. Steps 8 to 9, assemble and check: under a minute. Step 10, review: about a minute. Step 11, listen pass: 3. Step 12, deliver and write the report: under a minute](docs/assets/numbers-time.svg)
+![A strip of film for each stretch of a run, one frame for each median minute. Steps 0 to 2, find the film and its subtitles: 7 minutes. Steps 3 to 5, audio hints, the film bible and its check: 11. Steps 6 to 7, translate: 4. Steps 8 to 9, assemble and check: under a minute. Step 10, review: about 3. Step 11, listen pass: 3. Step 12, deliver and write the report: under a minute](docs/assets/numbers-time.svg)
 
-The step numbers are the ones on [the run map](#how-a-run-works). A
-review step of about one minute holds about 13 minutes of reviewers'
-work, because agents run side by side.
+The step numbers are the ones on [the run map](#how-a-run-works). Steps
+6 to 7 and step 10 show the runs that translated from scratch. A step
+holds far more agents' work than its own minutes, because agents run
+side by side.
 
 <details>
 <summary><b>How the figures were measured, and their limits</b></summary>
 
 - **The runs** are from 13 November to 7 December 2026, on one Windows
-  PC. 43 polished a human Turkish subtitle, with a median of 33 minutes,
-  and 11 translated from scratch, with a median of 27. The longest run took 217
+  PC. 43 polished a human Turkish subtitle, a kind of run removed in
+  0.22.0, with a median of 33 minutes, and 11 translated from scratch,
+  with a median of 27. The longest run took 217
   minutes, because clock time also counts a session that sat waiting.
 - **Tokens** were counted from the saved sessions of 16 runs. The other
   sessions were gone, or also held other work. A run reads about 18

@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 import assemble
-import polish
 import prepare
 import srt
 
@@ -160,28 +159,3 @@ def test_a_sound_turn_trailing_off_carries_no_sentence_into_the_next_cue():
     assert assemble.sentence_groups(kept, rows) == []
     del rows[1]["sound_turn"]
     assert assemble.sentence_groups(kept, rows) == [[1, 2]]
-
-
-def test_a_cue_that_holds_the_next_is_not_counted_or_called_kept(tmp_path: Path):
-    # The human file puts the next cue on the marked one: the line left has
-    # two speakers again, so its dashes cannot tell whether the sound is gone.
-    en = "1\n00:00:01,000 --> 00:00:02,000\n- Hartley!\n- Ah.\n\n2\n00:00:02,100 --> 00:00:03,000\n- Come in.\n- Thanks.\n"
-    tr = "1\n00:00:01,000 --> 00:00:03,000\n- Hartley! Gel içeri.\n- Sağ ol.\n"
-    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
-    (tmp_path / "tr.srt").write_text(tr, encoding="utf-8")
-    w = tmp_path / "work"
-    prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt")
-    polish.seed(w, tmp_path / "tr.srt")
-    assert json.loads((w / polish.PLACEMENT_FILE).read_text(encoding="utf-8"))["carried"] == {"1": [2]}
-    r = assemble.run_checks(w)
-    assert r["hard_fail_count"] == 0, r["hard"]
-    assert r["sound_turns"] == {"marked": 0, "dropped": 0}
-    part = Path(assemble.review_parts(w)["parts"][0]["file"]).read_text(encoding="utf-8")
-    assert "sound turn 2: drop it unless the line before or after needs it" in part
-    assert "kept" not in part
-
-
-def test_polish_leaves_one_speakers_two_lines_without_dashes():
-    src, tr = ["- Hartley!", "- Ah."], ["Hartley, buraya gel,", "hemen şimdi!"]
-    assert polish.match_form(src, tr, sound_turn=True) == (tr, False)
-    assert polish.match_form(src, tr) == (["- Hartley, buraya gel,", "- hemen şimdi!"], True)

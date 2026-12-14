@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 import assemble
-import polish
 import prepare
 import srt
 
@@ -144,30 +143,3 @@ def test_on_screen_card_with_two_speakers_keeps_its_dash_check(work: Path):
 )
 def test_dialogue_dashes(prev, lines, dashes):
     assert srt.dialogue_dashes(lines, prev) == dashes
-
-
-def test_match_form_keeps_song_italics_and_drops_continuation_dash():
-    assert polish.match_form(["I know you well"], ["<i>♪ Seni iyi tanırım ♪</i>"], song=True) == (
-        ["<i>♪ Seni iyi tanırım ♪</i>"],
-        False,
-    )
-    assert polish.match_form(["Plain."], ["<i>Düz.</i>"]) == (["Düz."], True)
-    src = ["- og færgen sejlede", "sin sidste tur."]
-    out = polish.match_form(src, ["- ve vapur", "son seferini yaptı."], prev=["lukkede, -"])
-    assert out == (["ve vapur", "son seferini yaptı."], True)
-
-
-def test_seed_keeps_song_italics_and_drops_a_continuation_dash(work: Path, tmp_path: Path):
-    tr = tmp_path / "tr.srt"
-    tr.write_text(
-        "1\n00:00:01,000 --> 00:00:03,000\n<i>♪ Seni iyi tanırım ♪</i>\n\n"
-        "2\n00:00:03,500 --> 00:00:06,000\n<i>Düz satır.</i>\n\n"
-        "3\n00:00:07,000 --> 00:00:09,000\n1998'de eski iskele kapandı...\n\n"
-        "4\n00:00:09,500 --> 00:00:12,000\n- ve vapur\nson seferini yaptı.\n",
-        encoding="utf-8",
-    )
-    polish.seed(work, tr)
-    texts, _ = assemble.load_translation(work)
-    assert texts[1] == ["<i>♪ Seni iyi tanırım ♪</i>"]
-    assert texts[2] == ["Düz satır."]
-    assert texts[4] == ["ve vapur", "son seferini yaptı."]

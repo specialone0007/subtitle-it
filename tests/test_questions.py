@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 import assemble
-import polish
 import prepare
 import questions
 import turkish
@@ -101,10 +100,6 @@ def test_a_mark_moved_to_the_next_cue_is_left_out():
     assert lost(("You staying?", "Kalıyorsun,"), ("Or going?", "yoksa gidiyor musun?")) == []
 
 
-def test_a_heard_line_is_not_checked():
-    assert lost(("Are you coming?", "Geliyorsun.", {"heard": True})) == []
-
-
 def make_work(tmp_path: Path, english: list[str], tr: list[str]) -> Path:
     blocks = [f"{i}\n00:00:{(i - 1) * 3:02d},000 --> 00:00:{(i - 1) * 3 + 2:02d},500\n{en}\n" for i, en in enumerate(english, 1)]
     src = tmp_path / "film.en.srt"
@@ -130,7 +125,6 @@ def test_the_checks_warn_with_the_note_the_reviewer_reads(tmp_path: Path):
 
 
 def test_only_the_reviewer_weighs_a_lost_question():
-    # A statement is often what the line means: the fixer never gets it,
-    # and a fix round's gate never stops on it.
-    assert "question lost" in polish.REVIEWER_ONLY
+    # A statement is often what the line means: a fix round's gate never
+    # stops on it.
     assert "question lost" not in assemble.GATE_WARNINGS

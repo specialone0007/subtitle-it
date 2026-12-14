@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 import assemble
-import polish
 import prepare
 import srt
 
@@ -616,34 +615,8 @@ def test_deliver_reports_each_entry_delivered_and_left_out_at_the_ends(tmp_path:
     ]
     assert report["left_out"] == {prepare.ONE_LANGUAGE: 1}
     assert report["file"] == str(w / prepare.ON_SCREEN_FILE) and report["limits"] == list(assemble.ON_SCREEN_LIMITS)
-    assert report["unplaced_human_lines"] == []
+
     assert json.loads((w / "delivered.json").read_text(encoding="utf-8"))["on_screen"] == report
-
-
-def test_deliver_lists_human_lines_placed_nowhere_unless_a_card_is_delivered_there(tmp_path: Path):
-    w = tmp_path / "work"
-    prepare.build(w, _timing(tmp_path), None, None, tracks=_two(tmp_path, [(*CARD, "UN JOUR")], [(*CARD, "UN DÍA")]))
-    # A polish run: the human file's lines that landed on no cue, with times.
-    _translate(w)
-    (w / "out" / "tr_01.txt").rename(w / "out" / "tr_00.txt")
-    unplaced = [
-        {"near": [1], "start": CARD[0], "end": CARD[1], "text": "BİR GÜN"},
-        {"near": [36, 37], "start": MIDDLE[0], "end": MIDDLE[1], "text": "MERKEZ"},
-    ]
-    (w / "polish_placement.json").write_text(json.dumps({"joined": [], "unplaced": unplaced}), encoding="utf-8")
-    assert assemble.run_checks(w)["hard_fail_count"] == 0
-    info = assemble.deliver(w, tmp_path / "Film.srt", tmp_path / "backups", force=False)
-    assert info["on_screen"]["unplaced_human_lines"] == [{"at": "00:02:32,600", "text": "MERKEZ"}]
-
-
-def test_a_polish_seed_records_when_each_unplaced_line_is_shown(tmp_path: Path):
-    w = tmp_path / "work"
-    prepare.build(w, _timing(tmp_path), None, None)
-    tr = tmp_path / "tr.srt"
-    tr.write_text(f"1\n{srt.fmt_ms(MIDDLE[0])} --> {srt.fmt_ms(MIDDLE[1])}\nMERKEZ\n", encoding="utf-8")
-    polish.seed(w, tr)
-    placement = json.loads((w / polish.PLACEMENT_FILE).read_text(encoding="utf-8"))
-    assert placement["unplaced"] == [{"near": [36, 37], "start": MIDDLE[0], "end": MIDDLE[1], "text": "MERKEZ"}]
 
 
 def test_a_sign_under_a_sound_and_a_spoken_line_at_once_is_only_counted(tmp_path: Path):

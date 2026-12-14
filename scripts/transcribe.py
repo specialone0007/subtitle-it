@@ -21,7 +21,6 @@ subtitle file exists on disk or on the subtitle sites.
     uv run transcribe.py run   --video V --work W [--language xx] [--model NAME]
     uv run transcribe.py words --video V --work W [--language xx] [--model NAME]
     uv run transcribe.py sync  --timing T (--video V | --words W/words.json) [--language xx] [--model NAME]
-    uv run transcribe.py relisten --video V --work W [--language xx] [--model NAME]
     uv run transcribe.py cover --words W/words.json --timing A [--timing B ...]
 
 `run` extracts the audio with ffmpeg and transcribes it with faster-whisper
@@ -61,18 +60,6 @@ transcribing stretches, and gives an offset for each sixth of the film.
 --language is the timing file's language; the check needs the film's
 speech to be in that language.
 
-`relisten` listens again where a polish run's human Turkish file has a
-line the timing file lacks: the entries of W/on_screen.json that `build
---human` left out (`evidence: human`), at most RELISTEN_MAX_LINES,
-earliest first. It cuts each line's time and RELISTEN_PAD_MS on either
-side from the dialogue (dialogue_input) and transcribes the cuts with one
-model load, without Whisper's own speech filter. A word said in the line's
-time that lies in no spoken cue's time is uncovered, and a line with
-RELISTEN_MIN_WORDS of them is a candidate. W/heard.json lists the
-candidates, each with its human line, what was heard and the lines around
-it, for the speech-checker agent, which writes its verdicts to the file
-named in `out`; `prepare.py build --heard` adds the lines it confirmed.
-
 `cover` weighs candidate timing files in the film's spoken language,
 listed most certain first, by the speech each holds: every word in
 W/words.json that no cue saying something holds, once the file is moved
@@ -95,16 +82,13 @@ import statistics
 import subprocess
 import sys
 import tempfile
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import prepare  # noqa: E402
 import result  # noqa: E402
-import screen  # noqa: E402
 import sources  # noqa: E402
 import speakers  # noqa: E402
 import srt  # noqa: E402
@@ -529,41 +513,31 @@ def dialogue_input(video: Path) -> tuple[list[str], str]:
     return (["-af", "pan=mono|c0=FC"] if centre else ["-ac", "1"]), ("centre channel" if centre else "mono mix")
 
 
-def _cut(video: Path, a: int, b: int, dest: Path, how: list[str] | None = None) -> Path:
-    """The audio from a to b ms as 16 kHz mono wav: the first audio stream
-    taken as dialogue_input says (`how`), or every stream mixed down.
+def _cut(video: Path, a: int, b: int, dest: Path) -> Path:
+    """The audio from a to b ms as 16 kHz mono wav, every stream mixed down.
     Seeking before -i is fast, and exact since the audio is decoded."""
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{a / 1000:.3f}", "-t", f"{(b - a) / 1000:.3f}", "-i", str(video)]
-    take = ["-map", "0:a:0", *how] if how else ["-ac", "1"]
-    subprocess.run([*cmd, "-vn", *take, "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
+    subprocess.run([*cmd, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
     return dest
 
 
-def span_words(
-    video: Path,
-    spans: list[tuple[int, int]],
-    model_name: str,
-    language: str | None,
-    how: list[str] | None = None,
-    vad: bool = True,
-) -> tuple[list[list[Word]], str]:
+def span_words(video: Path, spans: list[tuple[int, int]], model_name: str, language: str | None) -> tuple[list[list[Word]], str]:
     """The words said in each span, in film time, one list per span, and
-    the device used. `how` takes the audio (_cut); `vad` is Whisper's own
-    speech filter, which can drop a quiet line from a short cut."""
+    the device used."""
     from faster_whisper import WhisperModel
 
     with tempfile.TemporaryDirectory() as tmp:
         audio = []
         for i, (a, b) in enumerate(spans):
             speakers._say(f"transcribe: cutting stretch {i + 1} of {len(spans)}")
-            audio.append(speakers.read_wav(_cut(video, a, b, Path(tmp) / f"w{i}.wav", how)))
+            audio.append(speakers.read_wav(_cut(video, a, b, Path(tmp) / f"w{i}.wav")))
 
     def attempt(device: str) -> list[list[Word]]:
         model = WhisperModel(model_name, device=device, compute_type="float16" if device == "cuda" else "int8")
         out = []
         for (a, _), part in zip(spans, audio):
             segments, _ = model.transcribe(
-                part, language=language, vad_filter=vad, word_timestamps=True, condition_on_previous_text=False
+                part, language=language, vad_filter=True, word_timestamps=True, condition_on_previous_text=False
             )
             # segments is lazy: CUDA library errors surface here, inside the try.
             words = []
@@ -703,17 +677,6 @@ def cover(timings: list[Path], words_path: Path) -> dict:
     return {"pick": rows[pick]["timing"], "changed": pick != 0, "candidates": rows}
 
 
-# Listening again at a polish run's human-only lines (`relisten`): at most
-# this many lines, earliest first, each cut with this much on either side.
-RELISTEN_MAX_LINES = 100
-RELISTEN_PAD_MS = 2000
-# A word is in the line when its middle lies this close to the line's
-# time, and covered when it lies this close to a spoken cue's time.
-RELISTEN_NEAR_MS = 300
-# A line with this many uncovered words goes to the speech checker.
-RELISTEN_MIN_WORDS = 3
-# The timing and human lines shown with it, this far on either side.
-RELISTEN_NEARBY_MS = 6000
 # A token Whisper writes for a sound, not a word said: "[Music]",
 # "(laughs)"; one with no letter or digit, such as "♪", is none either.
 SOUND_TOKEN_RE = re.compile(r"[\[(].*[\])]\W*")
@@ -722,95 +685,6 @@ SOUND_TOKEN_RE = re.compile(r"[\[(].*[\])]\W*")
 def is_speech(word: str) -> bool:
     w = word.strip()
     return bool(re.search(r"[^\W_]", w)) and not SOUND_TOKEN_RE.fullmatch(w)
-
-
-def line_words(words: list[Word], start: int, end: int, spans: list[tuple[int, int]]) -> list[dict]:
-    """The words said in a line's time, each with its middle (`at`, ms)
-    and whether it lies outside every spoken cue's time."""
-    near = RELISTEN_NEAR_MS
-    out = []
-    for w in words:
-        mid = round((w.start + w.end) * 500)
-        if start - near <= mid <= end + near and is_speech(w.text):
-            outside = not any(a - near <= mid <= b + near for a, b in spans)
-            out.append({"at": mid, "word": w.text.strip(), "outside_every_cue": outside})
-    return out
-
-
-def _nearby(lines: list[tuple[int, int, str]], start: int, end: int) -> list[dict]:
-    span = RELISTEN_NEARBY_MS
-    return [{"at": srt.fmt_ms(a), "text": text} for a, b, text in lines if a <= end + span and b >= start - span]
-
-
-def relisten_candidates(
-    entries: list[dict],
-    heard: dict[str, list[Word]],
-    spans: list[tuple[int, int]],
-    timing_lines: list[tuple[int, int, str]],
-    human_lines: list[dict],
-) -> list[dict]:
-    """The human-only entries whose time holds RELISTEN_MIN_WORDS or more
-    uncovered words (line_words), with what the speech checker reads.
-    `heard` holds the words of each entry's cut, by its id; `timing_lines`
-    the spoken cues as (start, end, text)."""
-    out = []
-    for e in entries:
-        words = heard.get(e["id"], [])
-        found = line_words(words, e["start"], e["end"], spans)
-        uncovered = sum(1 for w in found if w["outside_every_cue"])
-        if uncovered < RELISTEN_MIN_WORDS:
-            continue
-        others = [(x["start"], x["end"], prepare._one_line(x["texts"]["tr"])) for x in human_lines if x["id"] != e["id"]]
-        out.append(
-            {
-                "id": e["id"],
-                "line_time": f"{srt.fmt_ms(e['start'])} --> {srt.fmt_ms(e['end'])}",
-                "human_turkish": prepare._one_line(e["texts"]["tr"]),
-                "heard_in_window": " ".join(w.text.strip() for w in words if is_speech(w.text)),
-                "heard_words_in_line_time": [{**w, "at": srt.fmt_ms(w["at"])} for w in found],
-                "uncovered": uncovered,
-                "timing_file_lines_nearby": _nearby(timing_lines, e["start"], e["end"]),
-                "human_turkish_lines_nearby": _nearby(others, e["start"], e["end"]),
-            }
-        )
-    return out
-
-
-def relisten(video: Path, work: Path, language: str | None, model_name: str) -> dict:
-    """Listen again at the human-only entries and write W/heard.json (see
-    the module docstring). The checker's verdicts of an earlier run go."""
-    began = time.monotonic()
-    entries = json.loads((work / prepare.ON_SCREEN_FILE).read_text(encoding="utf-8"))
-    human = sorted(
-        (e for e in entries if e.get("evidence") == prepare.HUMAN and e.get("state") != "cue"),
-        key=lambda e: (e["start"], e["id"]),
-    )
-    listened = human[:RELISTEN_MAX_LINES]
-    rows = json.loads((work / "cues.json").read_text(encoding="utf-8"))
-    lines_path = work / prepare.HUMAN_LINES_FILE
-    lines = json.loads(lines_path.read_text(encoding="utf-8")) if lines_path.exists() else []
-    (work / prepare.HEARD_OUT).unlink(missing_ok=True)
-    heard, device, audio = {}, None, None
-    if listened:
-        how, audio = dialogue_input(video)
-        cuts = [(max(e["start"] - RELISTEN_PAD_MS, 0), e["end"] + RELISTEN_PAD_MS) for e in listened]
-        speakers._say(f"relisten: transcribing {len(cuts)} short stretches")
-        per, device = span_words(video, cuts, model_name, language, how=how, vad=False)
-        heard = {e["id"]: words for e, words in zip(listened, per)}
-    said = [r for r in rows if r.get("timing_lines") and not r.get("on_screen")]
-    timing = [(r["start"], r["end"], prepare._one_line(r["timing_lines"])) for r in said]
-    candidates = relisten_candidates(listened, heard, screen.spoken_spans(rows), timing, lines)
-    data = {"audio": audio, "device": device, "model": model_name, "out": str(work / prepare.HEARD_OUT), "candidates": candidates}
-    (work / prepare.HEARD_FILE).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    return {
-        "heard": str(work / prepare.HEARD_FILE),
-        "entries": len(listened),
-        "candidates": len(candidates),
-        "skipped": len(human) - len(listened),
-        "audio": audio,
-        "device": device,
-        "seconds": round(time.monotonic() - began, 1),
-    }
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -838,11 +712,6 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument(
         "--timing", type=result.path, action="append", required=True, help="a candidate timing file; most certain first"
     )
-    h = sub.add_parser("relisten")
-    h.add_argument("--video", type=result.path, required=True)
-    h.add_argument("--work", type=result.path, required=True)
-    h.add_argument("--language", help="the timing file's language as a two-letter code")
-    h.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default {MODEL})")
     result.add_argument(p)
     a = result.parse(p, argv)
     if a.cmd == "sync":
@@ -854,7 +723,7 @@ def main(argv: list[str] | None = None) -> None:
         result.emit(cover(a.timing, a.words), a.result)
     else:
         # The commands that transcribe a whole film can run for an hour on a CPU.
-        do = {"words": words_command, "relisten": relisten, "run": run}[a.cmd]
+        do = {"words": words_command, "run": run}[a.cmd]
         with result.busy(a.work, f"transcribe-{a.cmd}"):
             found = do(a.video, a.work, a.language, a.model)
         result.emit(found, a.result)

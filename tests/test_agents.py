@@ -127,20 +127,9 @@ def test_only_the_reviewer_may_cut_a_line_and_only_above_the_ceiling():
     assert wording < voices < detail
     assert "each keeping its dash line" in above and "The point of the line never goes" in above
     assert "`#short: <what was left out>`" in above and "`fits`" in above
-    fixer = (ROOT / "agents" / "polish-fixer.md").read_text(encoding="utf-8")
-    assert "never write a `#short:` line" in fixer and "`fits:`" in fixer
     pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
-    for other in (pack, fixer, *((ROOT / "agents" / f"{a}.md").read_text(encoding="utf-8") for a in ("translator", "listener"))):
+    for other in (pack, *((ROOT / "agents" / f"{a}.md").read_text(encoding="utf-8") for a in ("translator", "listener"))):
         assert "talk over each other" not in other and "drop detail" not in other.lower()
-
-
-def test_the_briefs_say_how_a_group_of_cues_is_written():
-    # Text for a carried cue is rejected, so both agents that write in a
-    # polish run are told to write the holder, with the human file's dashes.
-    for name in ("reviewer", "polish-fixer"):
-        text = (ROOT / "agents" / f"{name}.md").read_text(encoding="utf-8")
-        assert "also holds cue N" in text and "is rejected" in text
-        assert "human file's, not the source's" in text
 
 
 def test_the_listener_reads_the_turkish_first_and_writes_a_kind_per_change():
@@ -165,20 +154,10 @@ def test_the_listener_check_asks_whether_the_edit_reads_as_well():
     assert "reads at least as naturally" in check and "breaks the grammar" in check
 
 
-def test_a_sync_rebuild_shifts_the_human_file_with_the_others():
-    # A polish run whose files step 3–5 moves to the audio must seed from
-    # the moved Turkish file too, or every human line lands off its cue.
-    text = SKILL.read_text(encoding="utf-8")
-    step = text.split("## 3–5.")[1].split("## 6–7.")[0]
-    assert re.search(r"Shift every file you passed to `build`, and in\s+a polish run the fitted Turkish file", step)
-    seeds = re.findall(r"`polish\.py seed --work WORK --tr <([^>]+)>`", text)
-    assert len(seeds) == 2 and all("_shifted.srt copy when step 3–5 shifted the files" in s for s in seeds)
-
-
 def test_the_briefs_say_a_line_that_gives_way_stays_short():
     # A line ended where another voice starts: an agent that lengthens it,
     # or moves a left-out line's words into it, brings the overlap back.
-    for name in ("translator", "reviewer", "listener", "polish-fixer"):
+    for name in ("translator", "reviewer", "listener"):
         text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
         assert "short on purpose" in text or "gives way" in text, name
         assert "left out" in text and '"..."' in text, name

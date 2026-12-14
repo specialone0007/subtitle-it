@@ -452,8 +452,7 @@ def delivered_here(work: Path) -> set[str]:
     (`Film.srt`) and an older one (`Film.tr.srt`), from this work folder's
     record, the other work folders' records (a run started afresh under
     another name) and the pre-rename turkish-subtitles plugin's. A run
-    takes none of them as a source or as a Turkish file to polish, as long
-    as it still holds Turkish."""
+    takes none of them as a source, as long as it still holds Turkish."""
     return srt.all_delivered_paths(work)
 
 
