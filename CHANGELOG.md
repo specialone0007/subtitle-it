@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.21.0 (2026-12-14)
+
+A run's report now tells working time apart from waiting. Any stretch of
+over 20 minutes in which nothing happened, such as a run waiting for an
+answer or for a download, counts as idle, and the report gives the
+working time without it. One test run had sat idle for over 13 hours on
+a command that hung, which made it look like the slowest run of all.
+
+Across 68 finished runs, a run at work was never quiet for more than 15
+minutes, so the line leaves room. A command that should take seconds but
+the Bash tool moves to the background is now treated as stuck: the run
+stops it and goes on another way.
+
+- `usage.py` finds the idle stretches between the first mark and the
+  last `done`: gaps of over `IDLE_GAP_MIN` minutes between signs of work.
+  A sign is a usage line, a change to any file under the work folder, or
+  a moment of progress in `work/busy/*.json`. `summarize` adds
+  `idle_minutes`, `work_minutes`, `idle_gap_minutes`, `idle` (each
+  stretch) and each step's `idle_minutes`. For a run not marked done,
+  `idle_minutes`, `work_minutes` and each step's `idle_minutes` are null
+  and `idle` is empty. The report's table gains an "Of which idle" column
+  when a run has any.
+- New `result.busy(work, name)` and `result.progress()`: while a long
+  script runs, a thread rewrites `work/busy/<name>-<pid>.json` every 60
+  seconds with each time the script made progress, called once per
+  transcribed segment, chunk of audio read and diarization step. A long
+  transcription never looks idle, while one stuck alive on a stalled
+  download adds no progress and its wait counts as idle.
+  `transcribe.py` (words, run, relisten), `align.py read` and
+  `speakers.py run` use it, and a new run clears the old files.
+- The translate skill stops a command that should take seconds once the
+  Bash tool moves it to the background, and never ends a turn waiting on
+  one.
+
 ## 0.20.0 (2026-12-13)
 
 Only one subtitle is on screen at a time now. Some subtitle files give

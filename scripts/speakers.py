@@ -373,7 +373,15 @@ def extract_audio(video: Path, dest: Path) -> Path:
 
 
 def _say(msg: str) -> None:
+    """Tell the user which step a long script is on; a new step is progress."""
+    result.progress()
     print(msg, file=sys.stderr, flush=True)
+
+
+def _progress_hook(*_step, **_counts) -> None:
+    """pyannote calls this through each step of diarization, and once per
+    batch of its slowest one."""
+    result.progress()
 
 
 def diarize(wav: Path, token: str) -> tuple[list[Turn], dict[str, list[float]]]:
@@ -389,7 +397,7 @@ def diarize(wav: Path, token: str) -> tuple[list[Turn], dict[str, list[float]]]:
     if pipe is None:
         raise SystemExit(f"Could not load {DIARIZATION_MODEL}: accept its terms on huggingface.co with the token's account.")
     pipe.to(torch.device(_device()))
-    annotation, embeddings = pipe(str(wav), return_embeddings=True)
+    annotation, embeddings = pipe(str(wav), return_embeddings=True, hook=_progress_hook)
     turns = [(int(t.start * 1000), int(t.end * 1000), str(who)) for t, _, who in annotation.itertracks(yield_label=True)]
     # Rows follow annotation.labels(), the order pyannote documents.
     centroids = {str(who): [float(x) for x in row] for who, row in zip(annotation.labels(), embeddings)}
@@ -454,7 +462,10 @@ def speech_starts(wav: Path) -> list[int]:
             part = audio if (a, b) == (0, len(audio)) else audio[a:b]
             segments, _ = model.transcribe(part, vad_filter=True, word_timestamps=False)
             # segments is lazy: CUDA library errors surface here, inside the try.
-            at = [int(s.start * 1000) for s in segments]
+            at = []
+            for s in segments:
+                result.progress()
+                at.append(int(s.start * 1000))
             if len(windows) > 1:
                 end_ms = (b - a) * 1000 // SAMPLE_RATE
                 at = [ms for ms in at if EDGE_MS <= ms <= end_ms - EDGE_MS]
@@ -551,7 +562,8 @@ def main(argv: list[str] | None = None) -> None:
     if a.cmd == "setup":
         setup(a.config)
     else:
-        out = run(a.video, a.work, a.config, not a.no_sync_check, a.expect_offset_ms)
+        with result.busy(a.work, "speakers-run"):
+            out = run(a.video, a.work, a.config, not a.no_sync_check, a.expect_offset_ms)
         result.emit(out, a.result)
         if out.get("skipped") == "token missing":
             raise SystemExit(TOKEN_MISSING)

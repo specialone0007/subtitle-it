@@ -422,7 +422,10 @@ def transcribe(wav: Path, model_name: str, language: str | None) -> tuple[list[W
             condition_on_previous_text=False,
         )
         # segments is lazy: CUDA library errors surface here, inside the try.
-        words = [Word(w.start, w.end, w.word) for s in segments for w in (s.words or [])]
+        words = []
+        for s in segments:
+            result.progress()
+            words += [Word(w.start, w.end, w.word) for w in s.words or []]
         return words, info.language, info.language_probability
 
     found, device = on_gpu_or_cpu(attempt)
@@ -563,7 +566,11 @@ def span_words(
                 part, language=language, vad_filter=vad, word_timestamps=True, condition_on_previous_text=False
             )
             # segments is lazy: CUDA library errors surface here, inside the try.
-            out.append([Word(a / 1000 + w.start, a / 1000 + w.end, w.word) for s in segments for w in s.words or []])
+            words = []
+            for s in segments:
+                result.progress()
+                words += [Word(a / 1000 + w.start, a / 1000 + w.end, w.word) for w in s.words or []]
+            out.append(words)
         return out
 
     return on_gpu_or_cpu(attempt)
@@ -843,14 +850,14 @@ def main(argv: list[str] | None = None) -> None:
             p.error("sync needs --video or --words")
         found = sync_from_words(a.timing, a.words) if a.words is not None else sync(a.video, a.timing, a.language, a.model)
         result.emit(found, a.result)
-    elif a.cmd == "words":
-        result.emit(words_command(a.video, a.work, a.language, a.model), a.result)
     elif a.cmd == "cover":
         result.emit(cover(a.timing, a.words), a.result)
-    elif a.cmd == "relisten":
-        result.emit(relisten(a.video, a.work, a.language, a.model), a.result)
     else:
-        result.emit(run(a.video, a.work, a.language, a.model), a.result)
+        # The commands that transcribe a whole film can run for an hour on a CPU.
+        do = {"words": words_command, "relisten": relisten, "run": run}[a.cmd]
+        with result.busy(a.work, f"transcribe-{a.cmd}"):
+            found = do(a.video, a.work, a.language, a.model)
+        result.emit(found, a.result)
 
 
 if __name__ == "__main__":
