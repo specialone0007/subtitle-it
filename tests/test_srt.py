@@ -267,7 +267,7 @@ def test_fit_refuses_a_file_with_lines_missing():
 
 def test_fit_takes_a_file_that_covers_most_lines():
     # One line in eight missing: 87.5% covered, under the old 90% bar and
-    # over the new 80% one, so the file is polished rather than refused.
+    # over the new 80% one, so the file fits rather than being refused.
     timing = _film()
     other = [c for i, c in enumerate(timing) if i % 8]
     r = srt.fit(timing, other)

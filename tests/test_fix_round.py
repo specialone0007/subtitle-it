@@ -103,14 +103,13 @@ def test_whole_line_and_phrase_italics_still_must_match(work: Path):
 
 def test_fix_round_hands_over_the_current_turkish(work: Path):
     out = work / "out"
-    # A polish run: only tr_00.txt (the seed) and fix files exist. The
-    # seed lost cue 3's italics; the reviewer then reworded cue 3 without
-    # them, and the polish fixer touched cue 5.
-    (out / "tr_00.txt").write_text(GOOD.replace("<i>Uzaktan bir ses.</i>", "Uzaktan ses."), encoding="utf-8")
-    (out / "fix_polish.txt").write_text("5\nDümdüz satır.\n", encoding="utf-8")
+    # The draft lost cue 3's italics; the reviewer then reworded cue 3
+    # without them, and an earlier fix touched cue 5.
+    (out / "tr_01.txt").write_text(GOOD.replace("<i>Uzaktan bir ses.</i>", "Uzaktan ses."), encoding="utf-8")
+    (out / "fix_r0_01.txt").write_text("5\nDümdüz satır.\n", encoding="utf-8")
     (out / "fix_review.txt").write_text("3\nTa uzaklardan bir ses.\n", encoding="utf-8")
-    t = (out / "tr_00.txt").stat().st_mtime
-    os.utime(out / "fix_polish.txt", (t + 10, t + 10))
+    t = (out / "tr_01.txt").stat().st_mtime
+    os.utime(out / "fix_r0_01.txt", (t + 10, t + 10))
     os.utime(out / "fix_review.txt", (t + 20, t + 20))
     assemble.run_checks(work)
 
@@ -121,7 +120,7 @@ def test_fix_round_hands_over_the_current_turkish(work: Path):
     assert group["write_to"] == str(out / "fix_r1_01.txt")
     assert group["flags_to"] == str(out / "flags_r1_01.txt")
     text = Path(group["fix_file"]).read_text(encoding="utf-8")
-    # The reviewed wording, not the seed and not a fresh translation.
+    # The reviewed wording, not the draft and not a fresh translation.
     assert (
         "#3\nfail: italic tags (source has italics, the Turkish has none)\n"
         "src: <i>A voice from far away.</i>\nnow:\nTa uzaklardan bir ses.\n" in text

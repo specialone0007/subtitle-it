@@ -49,7 +49,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
-import srt  # noqa: E402
 
 KINDS = {"address", "voice", "name", "term"}
 FORMS = {"sen", "siz"}
@@ -59,12 +58,6 @@ STORED_CONFIDENCE = CONFIDENCE | {"tie"}
 # Two readers rarely put a sen-to-siz switch on the same cue. Switches this
 # many cues apart or fewer are taken as the same scene.
 ADDRESS_TOLERANCE = 40
-# In a polish run the human Turkish file is the evidence for sen and siz:
-# a pair goes to the judge when at least HUMAN_MIN of its lines there use
-# another form than both readers give at that cue.
-HUMAN_MIN = 3
-# A judge reads up to this many of the human file's cues per form.
-HUMAN_CUES = 8
 
 
 # --- reading and checking the files --------------------------------------
@@ -328,33 +321,16 @@ def compare(work: Path) -> dict:
         answers, extra = answers + more, extra + more_extra
 
     second_by_id = {a["id"]: a for a in answers}
-    human = human_forms(work)
-    book = AddressBook(data) if human else None
     agreed, to_judge = [], []
     for d in data["decisions"]:
         s = second_by_id.get(d["id"])
-        counts = None
-        if book is not None and d["kind"] == "address":
-            pair = (book.name(d["speaker"]) or d["speaker"].strip(), book.name(d["listener"]) or d["listener"].strip())
-            counts = human.get(pair)
-        both = s is not None and agree(d["kind"], d["answer"], s.get("answer"), data["characters"])
-        # The human file uses another form than both readers give, at the
-        # same cues, on HUMAN_MIN lines or more: the judge weighs it.
-        off = human_against(counts, d["answer"]) if both and counts else []
-        against = len(off) >= HUMAN_MIN
-        if both and not against:
+        if s is not None and agree(d["kind"], d["answer"], s.get("answer"), data["characters"]):
             agreed.append(d["id"])
             continue
         item = {k: d[k] for k in QUESTION_FIELDS if k in d}
         item["writer"] = _side(d)
         item["second"] = _side(s) if s is not None and s.get("answer") is not None else None
-        if against:
-            total = len(counts["sen"]) + len(counts["siz"])
-            item["why"] = f"the human Turkish file uses another form than both readers give on {len(off)} of its {total} lines"
-        else:
-            item["why"] = "the readers disagree" if item["second"] else "the second reader gave no answer"
-        if counts:
-            item["human_file"] = {f: {"lines": len(counts[f]), "cues": counts[f][:HUMAN_CUES]} for f in ("sen", "siz")}
+        item["why"] = "the readers disagree" if item["second"] else "the second reader gave no answer"
         to_judge.append(item)
     # A voice the second reader answered and the voice mapper did not.
     for a in answers:
@@ -402,10 +378,6 @@ def cues(work: Path, numbers: list[int], context: int) -> list[dict]:
     speakers = _load(speakers_file) if speakers_file.exists() else {}
     by_n = {r["n"]: r for r in rows}
     wanted = sorted({m for n in numbers for m in range(n - context, n + context + 1) if m in by_n})
-    # In a polish run, the human file's Turkish line for each cue: the
-    # evidence for sen and siz.
-    seed_file = work / "out" / "tr_00.txt"
-    human = srt.read_blocks(seed_file)[0] if seed_file.exists() else {}
     out = []
     for m in wanted:
         r = by_n[m]
@@ -414,8 +386,6 @@ def cues(work: Path, numbers: list[int], context: int) -> list[dict]:
         row = {"n": m, "at": r["ts"][:8], "speaker": who, "src": " / ".join(r["source"] or r["timing_lines"])}
         if r.get("en") is not None and r["en"] != r["source"]:
             row["en"] = " / ".join(r["en"])
-        if m in human:
-            row["human_tr"] = " / ".join(human[m])
         out.append(row)
     return out
 
@@ -787,49 +757,6 @@ def address_readings(work: Path, texts: dict[int, list[str]], rows: dict[int, di
                 li, guessed = None, False
         out.append({"cue": n, "speaker": sp, "listener": li, "guessed": guessed, "expected": exp, "got": got})
     return out
-
-
-def human_forms(work: Path) -> dict[tuple[str, str], dict[str, list[int]]]:
-    """In a polish run (W/out/tr_00.txt, the human Turkish file placed on
-    the timing file's cues), the cues where each pair the bible asks about
-    uses sen and siz: {(speaker, listener): {"sen": [...], "siz": [...]}}.
-    A cue counts when its speaker is known and its listener is named in the
-    line, or is the one other person speaking in the scene. Empty in a full
-    run or when the bible has no address decisions."""
-    seed_file = work / "out" / "tr_00.txt"
-    if not seed_file.exists() or not (work / "decisions.json").exists():
-        return {}
-    try:
-        book = AddressBook(load_decisions(work))
-    except SystemExit:
-        return {}
-    if not book.address:
-        return {}
-    rows = {r["n"]: r for r in json.loads((work / "cues.json").read_text(encoding="utf-8"))}
-    speakers_file = work / "speakers.json"
-    speakers = json.loads(speakers_file.read_text(encoding="utf-8")) if speakers_file.exists() else {}
-    unsure = unsure_turns(rows, speakers)
-    texts, _ = srt.read_blocks(seed_file)
-    out: dict[tuple[str, str], dict[str, list[int]]] = {}
-    for n, tr in sorted(texts.items()):
-        row = rows.get(n)
-        got = detect_form(" ".join(tr))
-        if row is None or got is None or n in unsure or _two_speakers(row):
-            continue
-        sp = book.speaker(speakers.get(str(n), {}))
-        if sp is None:
-            continue
-        li = book.listener(sp, _said(row)) or _scene_listener(n, sp, book, rows, speakers)
-        if li is None:
-            continue
-        out.setdefault((sp, li), {"sen": [], "siz": []})[got].append(n)
-    return out
-
-
-def human_against(counts: dict[str, list[int]], answer: list[dict]) -> list[int]:
-    """The human file's cues for a pair whose form is not the one the
-    answer gives at that cue."""
-    return sorted(n for form in ("sen", "siz") for n in counts[form] if form_at(answer, n) != form)
 
 
 def address_off(r: dict) -> bool:
@@ -1330,8 +1257,8 @@ KEPT_NAME_MIN = 3
 def kept_name_rules(d: dict) -> list[dict]:
     """The rules a name decision gives for each name it keeps unchanged:
     for the whole film, matched with its capital (`name`). One test film's
-    human file called a man by a translation of his nickname in 7 of 20
-    lines, against the bible."""
+    Turkish subtitle by another translator called a man by a translation of
+    his nickname in 7 of 20 lines, against the bible."""
     answer, exceptions = _rendering_and_exceptions(d["answer"])
     evidence = {n for n in d.get("evidence", []) if isinstance(n, int)}
     return [

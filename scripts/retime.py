@@ -39,8 +39,7 @@ W/retime.json, and `prepare.py build --retime` applies it: times change,
 text and cue numbers never do.
 
 --timing is the timing file as `build` gets it, after any shift. Pass
-every --track that `build` got, and in a polish run the Turkish file too;
-forced tracks and tracks in the timing file's own language are left out
+every --track that `build` got; forced tracks and tracks in the timing file's own language are left out
 (--timing-language), since a second track of one language usually shares
 the timing file's times. The speech witness needs the timing file to be
 in the language the film is spoken in.

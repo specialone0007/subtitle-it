@@ -350,7 +350,6 @@ def test_an_old_log_without_offsets_still_reads(tmp_path: Path):
     "module, func, argv, name",
     [
         ("transcribe", "words_command", ["words", "--video", "v.mkv"], "transcribe-words"),
-        ("transcribe", "relisten", ["relisten", "--video", "v.mkv"], "transcribe-relisten"),
         ("transcribe", "run", ["run", "--video", "v.mkv"], "transcribe-run"),
         ("align", "read", ["read", "--video", "v.mkv", "--timing", "t.srt"], "align-read"),
         ("speakers", "run", ["run", "--video", "v.mkv"], "speakers-run"),

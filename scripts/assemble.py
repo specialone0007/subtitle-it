@@ -18,8 +18,7 @@ deliver the result next to the video.
     uv run assemble.py listendrop  --work W --cues 12,340
 
 `check` reads W/out/tr_*.txt, then W/out/fix_*.txt in the order they were
-written (later files win; in a polish run fix_review.txt also wins over
-fix_polish.txt, as if written later), writes W/draft.tr.srt when every cue
+written (later files win), writes W/draft.tr.srt when every cue
 has text, and writes W/checks.json. When a cue is missing or a file is malformed, no draft is
 written and any older draft is removed. Hard fails block delivery; warnings do
 not, and nothing without a current draft is ever delivered.
@@ -44,9 +43,6 @@ each in W/review/part_<NN>.tsv with a few cues of context on each side and
 each cue's automatic notes; `reviews` joins the parts' notes into
 W/review.md.
 
-In a polish run, `check` also lists every cue whose sen or siz differs
-from the human file's line, with the reason its fix file gave on an
-`#address:` line; a change with no reason is a warning.
 
 A line read faster than layout.CEILING_CPS is too fast to read. `check`
 starts its reading speed note with "above the ceiling", and `reviewparts`
@@ -55,9 +51,6 @@ ceiling. Only such a line may lose content: a reviewer says what it left
 out on a `#short:` line in its fix file, `check` lists those cuts, and a
 cut on a line that was not shown above the ceiling is a warning.
 
-In a polish run the cues the human file says as one line are one cue for
-every check and listing (`load_film`): the earliest holds the text, and
-text written for a cue it carries is rejected with a warning.
 
 `listenparts` cuts the spoken cues into parts for the listeners, who read
 the final Turkish first, as a viewer would, with the source beside each
@@ -67,11 +60,7 @@ speaking Turkish, with its fix, kind and reason, as one JSON line.
 `current` is not its cue's line, and drops each edit
 that breaks a check or its cue's budget, `listencheck` lists the kept
 edits for a meaning check, and `listendrop` drops edits on cues the last
-check fails. In a polish run the listener reads the whole film but changes
-only the lines the run wrote: a cue that still says the human file's line
-is marked `human` and an edit to it is dropped. The one edit kept there
-swaps a word viewers would not know for a plain one (kind `rare`) and
-leaves the rest of the line as it is (`_swaps_a_word`).
+check fails.
 
 `fixround` writes, per chunk with a hard fail, W/fixes/<round>_<NN>.txt:
 each failing cue with its checks, its source and its current Turkish, so a
@@ -81,7 +70,6 @@ fix round edits what is there instead of translating the cue again.
 from __future__ import annotations
 
 import argparse
-import difflib
 import glob
 import hashlib
 import json
@@ -113,7 +101,7 @@ TURKISH_ONLY_FAST = "only the Turkish is fast"
 # How a reading speed note starts on a line too fast to read: the one
 # kind of line a reviewer may take content out of.
 ABOVE_CEILING = "above the ceiling"
-PLACEMENT_FILE = "polish_placement.json"
+
 DELIVERED_MAP_FILE = "delivered_map.json"
 INFINITIVE_RE = re.compile(r"^[A-ZÇĞİÖŞÜ][a-zçğıöşü]+(mak|mek)[.!]$")
 CAPS_RE = re.compile(r"\b(TAMAM|HAYIR)\b")
@@ -201,7 +189,6 @@ def speech_of(lines: list[str]) -> list[str]:
     return [ln for ln, sung in zip(lines, srt.lyric_lines(lines)) if not sung and WORDISH_RE.search(srt.strip_tags(ln))]
 
 
-REVIEW_FIX_RE = re.compile(r"^fix_review(?:_\d+)?\.txt$")
 LISTEN_FIX_RE = re.compile(r"^fix_listen_\d+\.txt$")
 LISTEN_CHECK_FIX = "fix_listencheck.txt"
 LISTEN_BEFORE = "listen_before.json"
@@ -210,14 +197,7 @@ LISTEN_BEFORE = "listen_before.json"
 def fix_order(out: Path) -> list[Path]:
     """W/out/fix_*.txt in the order they apply. Fix files apply in the order
     they were written, so a fix round after the review wins over
-    fix_review.txt whatever the files are called. One exception: in a polish
-    run the fixer and the reviewer work at the same time, and where both
-    write a cue the reviewer's version wins, since a part's reviewer reads
-    every line of its part and fixes a flagged cue's flags too when it
-    rewrites one. So fix_review.txt applies right after fix_polish.txt even
-    when it was written first, as if it were the later file. The review's parts
-    (fix_review_<NN>.txt) count as fix_review.txt; they hold different
-    cues.
+    fix_review.txt whatever the files are called.
 
     The listener's files (fix_listen_<NN>.txt, then fix_listencheck.txt)
     apply after every fix file `listenparts` recorded in
@@ -225,29 +205,27 @@ def fix_order(out: Path) -> list[Path]:
     listener edited the Turkish those files make. A fix file written after
     `listenparts` and not recorded there still wins by time, after them."""
     files = list(out.glob("fix_*.txt"))
-    polish = out / "fix_polish.txt"
-    polish_at = polish.stat().st_mtime_ns if polish.exists() else -1
     before = out / LISTEN_BEFORE
     recorded = set(json.loads(before.read_text(encoding="utf-8"))["fix_files"]) if before.exists() else None
     listened_at = before.stat().st_mtime_ns if before.exists() else 0
 
-    def key(p: Path) -> tuple[int, int, int, str]:
+    def key(p: Path) -> tuple[int, int, str]:
         at = p.stat().st_mtime_ns
-        base = (max(at, polish_at), 1, p.name) if REVIEW_FIX_RE.match(p.name) else (at, 0, p.name)
+        base = (at, p.name)
         if recorded is None or p.name in recorded:
             return (0, *base)
         if LISTEN_FIX_RE.match(p.name):
-            return (1, 0, 0, p.name)
+            return (1, 0, p.name)
         if p.name == LISTEN_CHECK_FIX:
-            return (1, 1, 0, p.name)
+            return (1, 1, p.name)
         return (2, *base) if at > listened_at else (0, *base)
 
     return sorted(files, key=key)
 
 
 def load_translation(work: Path) -> tuple[dict[int, list[str]], list[str]]:
-    """The Turkish now: the chunk files (or the polish seed), then every fix
-    file in the order they apply."""
+    """The Turkish now: the chunk files, then every fix file in the order
+    they apply."""
     out = work / "out"
     texts: dict[int, list[str]] = {}
     problems: list[str] = []
@@ -267,76 +245,12 @@ def load_translation(work: Path) -> tuple[dict[int, list[str]], list[str]]:
     return texts, problems
 
 
-def polish_seed(work: Path) -> dict[int, list[str]] | None:
-    """In a polish run, the human file's lines as they were placed on the
-    timing file (W/out/tr_00.txt); None in any other run."""
-    seed_file = work / "out" / "tr_00.txt"
-    if not (work / PLACEMENT_FILE).exists() or not seed_file.exists():
-        return None
-    return srt.read_blocks(seed_file)[0]
-
-
-def carried_groups(work: Path) -> dict[int, list[int]]:
-    """In a polish run, the cues the human file says as one line, as
-    `polish.py seed` fixed them for the run: the cue that holds the line,
-    and the cues after it that the line carries. Empty in any other run."""
-    path = work / PLACEMENT_FILE
-    if not path.exists():
-        return {}
-    groups = json.loads(path.read_text(encoding="utf-8")).get("carried", {})
-    return {int(h): list(ms) for h, ms in groups.items()}
-
-
-def load_film(work: Path) -> tuple[list[srt.Cue], dict[int, dict], dict[int, int]]:
+def load_film(work: Path) -> tuple[list[srt.Cue], dict[int, dict]]:
     """The timing file's cues and the rows of cues.json, as every check
-    and every listing for an agent reads them, and the holder of each
-    carried cue.
-
-    A group of `carried_groups` is one cue here, under its holder's
-    number: it starts where the holder starts, ends where the last cue
-    ends and holds the source lines of them all, and its row lists the
-    cues it carries (`carries`). A carried cue has no cue and no row, so
-    it is neither missing nor shown twice, and a cue number a note or a
-    rule gives for it is read as its holder's."""
+    and every listing for an agent reads them."""
     timing, _ = srt.parse(work / "timing.srt")
     rows = {r["n"]: r for r in json.loads((work / "cues.json").read_text(encoding="utf-8"))}
-    by_n = {c.n: c for c in timing}
-    holder_of: dict[int, int] = {}
-    for h, ms in carried_groups(work).items():
-        members = [h, *ms]
-        if any(n not in by_n or n not in rows for n in members):
-            continue
-        first = by_n[h]
-        end = max(by_n[n].end for n in members)
-        by_n[h] = srt.Cue(
-            n=h,
-            start=first.start,
-            end=end,
-            ts=f"{first.ts.split('-->')[0].strip()} --> {srt.fmt_ms(end)}",
-            lines=[ln for n in members for ln in by_n[n].lines],
-        )
-        row = dict(rows[h])
-        for key in ("source", "timing_lines"):
-            row[key] = [ln for n in members for ln in rows[n].get(key) or []]
-        if any(rows[n].get("en") is not None for n in members):
-            row["en"] = [ln for n in members for ln in rows[n].get("en") or rows[n].get("source") or []]
-        row["end"] = end
-        row["tags_removed"] = any(rows[n].get("tags_removed") for n in members)
-        row["carries"] = list(ms)
-        rows[h] = row
-        holder_of.update({m: h for m in ms})
-    timing = [by_n[c.n] for c in timing if c.n not in holder_of]
-    return timing, {n: r for n, r in rows.items() if n not in holder_of}, holder_of
-
-
-def _holders(cues, holder_of: dict[int, int]) -> list[int]:
-    """Cue numbers with each carried cue read as its holder, each once."""
-    return list(dict.fromkeys(holder_of.get(n, n) for n in cues))
-
-
-def same_word_lines(work: Path, holder_of: dict[int, int]) -> list[dict]:
-    """`bible.same_word_lines`, with each carried cue read as its holder."""
-    return [{**x, "places": [_holders(p, holder_of) for p in x["places"]]} for x in bible.same_word_lines(work)]
+    return timing, rows
 
 
 def shown_room(kept: list[srt.Cue]) -> dict[int, int]:
@@ -357,7 +271,7 @@ def fits(room_ms: int) -> int:
 def cue_fits(work: Path) -> dict[int, int]:
     """`fits` of every cue that is delivered, over the most time it can be
     shown."""
-    timing, rows, _ = load_film(work)
+    timing, rows = load_film(work)
     sound_only = sound_only_cues(work, rows)
     kept = prepare.time_order([c for c in timing if c.n not in sound_only], picture_cues(work))
     return {n: fits(ms) for n, ms in shown_room(kept).items()}
@@ -379,36 +293,10 @@ def short_cuts(work: Path, texts: dict[int, list[str]]) -> list[dict]:
     review has started)."""
     by: dict[int, tuple[str, str]] = {}
     for f in fix_order(work / "out"):
-        for n, why in srt.read_reasons(f, "short").items():
+        for n, why in srt.read_reasons(f).items():
             by[n] = (f.name, why)
     before = review_before(work) or {}
     return [{"cue": n, "left_out": by[n][1], "file": by[n][0], "cps_before": before.get(n)} for n in sorted(by) if n in texts]
-
-
-def address_changes(work: Path, texts: dict[int, list[str]]) -> list[dict]:
-    """In a polish run, every cue whose sen or siz now differs from the
-    human file's line it was seeded with, with the fix file that changed it
-    last and the latest reason any fix file gave for that cue (`#address:`
-    lines), or None. A later file that keeps the new form, such as the soft
-    pass, writes no reason and must not hide the one given before."""
-    out = work / "out"
-    seed = polish_seed(work)
-    if seed is None:
-        return []
-    by: dict[int, tuple[str, str | None]] = {}
-    for f in fix_order(out):
-        blocks, _ = srt.read_blocks(f)
-        reasons = srt.read_reasons(f)
-        for n in blocks:
-            by[n] = (f.name, reasons.get(n) or (by[n][1] if n in by else None))
-    found = []
-    for n in sorted(texts):
-        if n not in seed or n not in by:
-            continue
-        was, now = bible.detect_form(" ".join(seed[n])), bible.detect_form(" ".join(texts[n]))
-        if was and now and was != now:
-            found.append({"cue": n, "human": was, "now": now, "file": by[n][0], "reason": by[n][1]})
-    return found
 
 
 def _cps(text: str, ms: int) -> float:
@@ -421,7 +309,6 @@ def lay_out(
     parts: dict[int, list[layout.Part]],
     sound_only: list[int],
     why: dict[int, str] | None = None,
-    holder_of: dict[int, int] | None = None,
 ) -> tuple[list[srt.Cue], dict]:
     """The cues as delivered, numbered from 1 in the order of `kept`, the
     order they are shown in, and the map from each delivered number to the
@@ -447,9 +334,6 @@ def lay_out(
     # `sound_only` lists every cue left out, whatever the reason; `why`
     # names the reason for the ones that are not sound descriptions.
     cue_map = {"cues": where, "sound_only": sound_only, "why": {str(n): w for n, w in (why or {}).items()}}
-    if holder_of:
-        # A carried cue is shown with its holder (`load_film`).
-        cue_map["carried"] = {str(m): h for m, h in sorted(holder_of.items())}
     return shown, cue_map
 
 
@@ -473,18 +357,14 @@ def where(work: Path, cues: list[int]) -> list[dict]:
     back: dict[int, list[int]] = {}
     for d, info in cue_map["cues"].items():
         back.setdefault(info["cue"], []).append(int(d))
-    carried = {int(m): h for m, h in cue_map.get("carried", {}).items()}
     out = []
     for n in cues:
         if n in cue_map["sound_only"]:
             reason = LEFT_OUT_NOTES.get(cue_map.get("why", {}).get(str(n), ""), "sound only")
             out.append({"cue": n, "delivered": [], "note": f"{reason}: not in the delivered file"})
             continue
-        ds = sorted(back.get(carried.get(n, n), []))
-        found = {"cue": n, "delivered": ds, "at": [shown[d].ts[:12] for d in ds if d in shown]}
-        if n in carried:
-            found["note"] = f"shown with cue {carried[n]}: the human file says them as one line"
-        out.append(found)
+        ds = sorted(back.get(n, []))
+        out.append({"cue": n, "delivered": ds, "at": [shown[d].ts[:12] for d in ds if d in shown]})
     return out
 
 
@@ -542,9 +422,8 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
     left out as a bare sound or a song. The build marks them; with `remove`
     the text is cleaned again here, so a cue that an older build kept (a
     description running over two lines) is caught too. Turkish text for
-    these cues is never delivered. A cue that is on-screen text, or speech
-    heard where the timing file has no line, is never taken for a sound by
-    the cleaning."""
+    these cues is never delivered. A cue that is on-screen text is never
+    taken for a sound by the cleaning."""
     marked = {n for n, r in rows.items() if r.get("sound_only") or r.get("left_out")}
     info = _build_info(work)
     if info.get("hearing_impaired_tags", "keep") != "remove":
@@ -553,7 +432,7 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
     hi_timing = flags.get("timing", True)
     hi_source = flags.get("source", hi_timing)
     for n, r in rows.items():
-        if n in marked or r.get("on_screen") or r.get(prepare.HEARD):
+        if n in marked or r.get("on_screen"):
             continue
         timing_left, _, found_timing = srt.strip_hi(r.get("timing_lines") or [], hi_timing)
         source_left, _, found_source = srt.strip_hi(r.get("source") or [], hi_source)
@@ -634,9 +513,8 @@ def _says_name(text: str, name: str) -> bool:
 
 def sentence_groups(kept: list[srt.Cue], rows: dict[int, dict]) -> list[list[int]]:
     """Runs of two or more cues that one source sentence spans, in timing
-    order. Songs are left out: their lines rarely end in punctuation. So
-    are lines heard from the audio: words with no punctuation, between two
-    sentences of the timing file. A background line `overlaps.py` kept is
+    order. Songs are left out: their lines rarely end in punctuation. A
+    background line `overlaps.py` kept is
     no part of the dialogue around it, and a line it cut short or closed
     ends its run: the rest of that sentence is never shown."""
     groups: list[list[int]] = []
@@ -644,7 +522,7 @@ def sentence_groups(kept: list[srt.Cue], rows: dict[int, dict]) -> list[list[int
     for c in kept:
         row = rows.get(c.n, {})
         mark = row.get(prepare.OVERLAP) or {}
-        if row.get("song") or row.get(prepare.HEARD) or "♪" in " ".join(c.lines) or mark.get("rank") == 3:
+        if row.get("song") or "♪" in " ".join(c.lines) or mark.get("rank") == 3:
             run = []
             continue
         run.append(c.n)
@@ -871,13 +749,13 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     `texts` when given. With `write` it writes the draft, the cue map and
     W/checks.json; without, it only returns what it found, so the listener
     gate can check a text before and after its edits."""
-    timing, rows, holder_of = load_film(work)
+    timing, rows = load_film(work)
     if texts is None:
         texts, problems = load_translation(work)
     else:
         problems = []
     # Every line stays at the bottom of the screen: a `{\an8}` the source
-    # or the human file had, or an agent copied, is never delivered.
+    # had, or an agent copied, is never delivered.
     texts = {n: srt.drop_override_tags(t) for n, t in texts.items()}
     # In a musical the songs are the story: no ♪ on any line.
     musical = prepare.is_musical(work)
@@ -900,23 +778,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     # that run over several cues follow time, not numbers.
     kept = prepare.time_order([c for c in timing if c.n not in sound_only], picture_cues(work))
     valid = {c.n for c in kept}
-    for n in sorted(set(texts) - valid - sound_only - set(holder_of)):
+    for n in sorted(set(texts) - valid - sound_only):
         h(n, "cue count", "cue number not in the timing file")
-    # Text for a carried cue is rejected too: its line is its holder's.
-    for n in sorted(set(texts) & set(holder_of)):
-        w(
-            n,
-            "carried cue",
-            f"the human file says this cue and cue {holder_of[n]} as one line, shown on cue {holder_of[n]}; "
-            f"this text is rejected and not delivered: rewrite cue {holder_of[n]} instead",
-        )
-    texts = {n: t for n, t in texts.items() if n not in holder_of}
-    # A holder keeps the dash count and the italics of the human file's
-    # line for the whole run, whatever its joined source shows; so does a
-    # line heard from the audio, whose source has the recogniser's marks.
-    human_form = {
-        n: t for n, t in (polish_seed(work) or {}).items() if rows.get(n, {}).get("carries") or rows.get(n, {}).get(prepare.HEARD)
-    }
     # Text for a cue that holds only sounds, or that was left out, is
     # rejected: never delivered.
     left_why = left_out_why(rows)
@@ -957,10 +820,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             if any("♪" in ln or "♫" in ln for ln in tr):
                 h(c.n, "left-out song", "this cue's song is left out: keep only the speech, with no ♪ and no song italics")
             src, sung_here = speech, False
-        form = human_form.get(c.n)
-        marks, marks_of = (form, "human file") if form else (src, "source")
-        src_italic, tr_italic = bool(ITALIC_RE.search("".join(marks))), bool(ITALIC_RE.search("".join(tr)))
-        if src_italic and word_italics(marks):
+        src_italic, tr_italic = bool(ITALIC_RE.search("".join(src))), bool(ITALIC_RE.search("".join(tr)))
+        if src_italic and word_italics(src):
             if tr_italic:
                 w(
                     c.n,
@@ -972,33 +833,24 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             # where the source file shows it plain.
             # Say which way, so a fix round knows to add them or drop them.
             has = "has italics" if src_italic else "has no italics"
-            h(c.n, "italic tags", f"{marks_of} {has}, the Turkish {'has' if tr_italic else 'has none'}")
+            h(c.n, "italic tags", f"source {has}, the Turkish {'has' if tr_italic else 'has none'}")
         no_song_mark = song_mark_missing(rows[c.n], tr, musical)
         if no_song_mark:
             h(c.n, "song mark", no_song_mark)
         if note_on_speech(rows[c.n], tr, musical):
             w(c.n, "song mark on speech", "no track marks this cue as sung and it is no kept song: leave the ♪ out")
         src_dashes = 0 if speech and srt.dash_lines(src) < 2 else srt.dialogue_dashes(src, prev_lines.get(c.n))
-        # A human file may put two speakers on one line ("- Yes. - No."),
-        # which counts as one dash line: a rewrite with one line a speaker,
-        # as the source has it, is right too.
         allowed = {src_dashes}
-        if form:
-            allowed = {srt.dash_lines(form), max(srt.dash_lines(form), src_dashes)}
         if rows[c.n].get("sound_turn"):
             # One speaker's turn is only a sound: the Turkish may leave it
             # out, and the one speaker left has no dash.
             allowed.add(0)
-            # A cue that also holds the next one keeps that cue's dashes, so
-            # its dashes cannot tell whether the sound is gone: not counted.
-            if not rows[c.n].get("carries"):
-                sound_turns += 1
-                sound_turns_dropped += not srt.dash_lines(tr)
+            sound_turns += 1
+            sound_turns_dropped += not srt.dash_lines(tr)
             if not srt.dash_lines(tr) and TR_SOUND_RE.search(srt.strip_tags(" ".join(tr))):
                 w(c.n, "sound turn", "the sound turn's dash is gone but a sound still stands as its own sentence")
         if srt.dash_lines(tr) not in allowed:
-            want = f"human file {srt.dash_lines(form)} (source {src_dashes})" if form else f"source {src_dashes}"
-            h(c.n, "dialogue dashes", f"{want}, Turkish {srt.dash_lines(tr)}")
+            h(c.n, "dialogue dashes", f"source {src_dashes}, Turkish {srt.dash_lines(tr)}")
         if any(LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in tr) and not any(
             LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in [*src, *(rows[c.n]["en"] or [])]
         ):
@@ -1086,8 +938,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
 
     # One rendering per term across the film: the bible's Turkish for each
     # source term it decided, on every cue that says it, and one spelling
-    # for words that have two. A human file in a polish run brings its own
-    # words; this is what sends them back to the bible's.
+    # for words that have two.
     drafted = {c.n: texts[c.n] for c in kept if c.n in texts}
     renderings = bible.term_renderings(work)
     rules = bible.check_rules(work)
@@ -1109,8 +960,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         text = " ".join(" ".join(drafted[m]) for m in near)
         # A decision that cites this cue for a term said here settles it:
         # "Hold fast, brothers" has its own decision on that cue.
-        # A rule that names a carried cue names this one, its holder.
-        ids = {n, *rows[n].get("carries", [])}
+        ids = {n}
         cited = set().union(*(r["renderings"] for r in heard if ids & set(r["evidence"])))
         for term in sorted({r["term"] for r in heard}):
             applies = [
@@ -1132,9 +982,9 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     # A line the film says again (a chant, a saying, a callback) is said
     # the same way each time. The note quotes the wording to match first:
     # the reviewer of this cue may not have that part. Where the bible
-    # says the line is said word for word, it is a `bible repeat`, which
-    # the polish fixer gets too: no scene can make it a stock phrase.
-    bible_lines = same_word_lines(work, holder_of)
+    # says the line is said word for word, it is a `bible repeat`: no
+    # scene can make it a stock phrase.
+    bible_lines = bible.same_word_lines(work)
     same = [{n for p in x["places"] for n in p} for x in bible_lines]
     worded = bible_worded(bible_lines, drafted, rows)
     for n, ref in repeat_drift(drafted, rows, order):
@@ -1195,12 +1045,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         w(n, "question lost", QUESTION_LOST_ASK)
 
     warn += bible.address_warnings(work, texts, rows)
-    # A polish run keeps the human file's sen or siz unless a fix gives its
-    # reason; a change with none is a warning.
-    changes = address_changes(work, texts)
-    for x in changes:
-        if not x["reason"]:
-            w(x["cue"], "address changed", f"the human file says {x['human']}, now {x['now']}, no reason given ({x['file']})")
+
     # Content may be cut only from a line the review was shown above the
     # ceiling; a cut anywhere else is a warning.
     cuts = short_cuts(work, texts)
@@ -1219,10 +1064,10 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     shown: list[srt.Cue] = []
     if not write:
         if not missing and not any(x["check"] == "file format" for x in hard):
-            shown, _ = lay_out(kept, texts, parts, sorted(sound_only), left_why, holder_of)
+            shown, _ = lay_out(kept, texts, parts, sorted(sound_only), left_why)
         draft = None
     elif not missing and not any(x["check"] == "file format" for x in hard):
-        shown, cue_map = lay_out(kept, texts, parts, sorted(sound_only), left_why, holder_of)
+        shown, cue_map = lay_out(kept, texts, parts, sorted(sound_only), left_why)
         srt.write(work / "draft.tr.srt", shown)
         (work / MAP_FILE).write_text(json.dumps(cue_map, indent=1), encoding="utf-8")
         back, _ = srt.parse(work / "draft.tr.srt")
@@ -1244,8 +1089,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
 
     result = {
         "draft": draft,
-        "cues": len(timing) + len(holder_of),
-        "carried_cues": len(holder_of),
+        "cues": len(timing),
         "sound_only_cues": len(sound_only) - len(left_why),
         "bare_sounds_left_out": sum(1 for v in left_why.values() if v == "sound"),
         "songs_left_out": sum(1 for v in left_why.values() if v == "song"),
@@ -1261,7 +1105,6 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         "warning_count": len(warn),
         "hard": hard,
         "warnings": warn,
-        "address_changes": changes,
         "short_cuts": cuts,
         "above_25": [{"cue": n, "cps": v} for n, v in speeds if v > CEILING_CPS],
         "above_30": sum(1 for _, v in speeds if v > 30),
@@ -1316,12 +1159,9 @@ def _part_cuts(rows: list[dict], size: int) -> list[int]:
 SOUND_KEPT = "sound kept:"
 
 
-def _sound_turn_note(turn: int, tr: list[str], flags: list[str], holds: bool = False) -> str:
+def _sound_turn_note(turn: int, tr: list[str], flags: list[str]) -> str:
     """The review note on a cue whose turn `turn` is only a sound: dropped,
-    kept with the translator's reason, or kept with none. A cue that also
-    holds the next one keeps that cue's dashes, so they cannot tell."""
-    if holds:
-        return f"sound turn {turn}: drop it unless the line before or after needs it"
+    kept with the translator's reason, or kept with none."""
     if not srt.dash_lines(tr):
         return f"sound turn {turn}: dropped; put it back only if the line before or after needs it"
     if any(f.lower().startswith(SOUND_KEPT) for f in flags):
@@ -1345,21 +1185,6 @@ def _translator_flags(work: Path) -> dict[int, list[str]]:
     return out
 
 
-def _fixer_flags(work: Path) -> dict[int, list[str]]:
-    """The polish fixer's flags by cue, from W/polish_flags.txt."""
-    path = work / "polish_flags.txt"
-    out: dict[int, list[str]] = {}
-    if not path.exists():
-        return out
-    n = None
-    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if ln.startswith("#") and ln[1:2].isdigit():
-            n = int(ln[1:].split()[0])
-        elif n is not None and ln.startswith("flag: "):
-            out.setdefault(n, []).append(ln[6:].strip())
-    return out
-
-
 def _note(text: str) -> str:
     """A note on one line and cut to NOTE_CHARS. A repeat note is cut to
     REPEAT_NOTE_CHARS: it quotes a wording to copy and says where, which
@@ -1372,36 +1197,21 @@ def _note(text: str) -> str:
 def _who(row: dict, speakers: dict) -> str:
     """The speaker column of the review and listen part files: `on-screen
     text` for a cue that is text on screen (no one says it), else the
-    speaker hint. A cue that carries others (`load_film`) shows each of
-    their speakers once, in the order they speak. A line heard from the
-    audio says so after its speaker."""
+    speaker hint."""
     if row.get("on_screen"):
         return ON_SCREEN_MARK
-    hints = [prepare.speaker_hint(speakers.get(str(n), {})) for n in (row["n"], *row.get("carries", []))]
-    who = " + ".join(dict.fromkeys(h for h in hints if h))
-    if row.get(prepare.HEARD):
-        return f"{who}, {prepare.HEARD_MARK}" if who else prepare.HEARD_MARK
-    return who
-
-
-def _holds_note(row: dict) -> str:
-    """What an agent is told about a cue that carries others."""
-    cues = ", ".join(map(str, row["carries"]))
-    return f"also holds cue {cues}: one line in the human file; rewrite it only here, with its dash count and italics"
+    return prepare.speaker_hint(speakers.get(str(row["n"]), {}))
 
 
 def review_parts(work: Path, size: int = PART_CUES) -> dict:
     """Cut the film into review parts. Each part file lists its cues as
     the side-by-side file does, plus the English when the source is another
     language, and a `notes` field: the check's hard fails and warnings for
-    the cue, the polish fixer's flags (the fixer handles those) and the
-    translators' flags. PART_CONTEXT cues on each side come first and last,
-    marked as context.
+    the cue and the translators' flags. PART_CONTEXT cues on each side
+    come first and last, marked as context.
 
     `fits` is the most characters the cue may hold at the ceiling
-    (`fits`), so a reviewer sees the room before it writes a line. In a
-    polish run a group of cues the human file says as one line is one
-    row, under its holder's number (`load_film`).
+    (`fits`), so a reviewer sees the room before it writes a line.
 
     The speeds shown are saved in W/review/before.json: `check` reads
     them as the state before the review, and a cut is allowed only on a
@@ -1410,13 +1220,12 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
     The file is all the film its reviewer reads, so it stays small: a
     reading speed note only where the Turkish alone is fast (the one kind
     the reviewer can fix without losing meaning) or the line is above the
-    ceiling (the one kind it may cut), no fixer note that a cue
-    has no Turkish yet (the Turkish field says `<MISSING>` until the fixer
-    writes it), each note once and cut to NOTE_CHARS (a repeat note, which
-    quotes a wording to copy, to REPEAT_NOTE_CHARS)."""
+    ceiling (the one kind it may cut), each note once and cut to
+    NOTE_CHARS (a repeat note, which quotes a wording to copy, to
+    REPEAT_NOTE_CHARS). A cue with no Turkish shows `<MISSING>`."""
     if size < 50:
         raise SystemExit("--size takes 50 cues or more")
-    _, by_n, holder_of = load_film(work)
+    _, by_n = load_film(work)
     speakers = json.loads((work / "speakers.json").read_text(encoding="utf-8"))
     texts, _ = load_translation(work)
     sound_only = sound_only_cues(work, by_n)
@@ -1424,10 +1233,9 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
     if not rows:
         raise SystemExit("no spoken cues to review")
     room = cue_fits(work)
-    notes: dict[int, list[str]] = {r["n"]: [_holds_note(r)] for r in rows if r.get("carries")}
+    notes: dict[int, list[str]] = {}
     matched: dict[int, list[int]] = {}
     speeds: dict[int, float] = {}
-    seeded = (work / PLACEMENT_FILE).exists()
     checks_file = work / "checks.json"
     if checks_file.exists():
         checks = json.loads(checks_file.read_text(encoding="utf-8"))
@@ -1439,15 +1247,7 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
                         speeds[x["cue"]] = x.get("cps", 0)
                         if TURKISH_ONLY_FAST not in detail and not detail.startswith(ABOVE_CEILING):
                             continue
-                    # Text an agent wrote for a carried cue: nothing for
-                    # the reviewer of its holder to do.
-                    if x["check"] == "carried cue":
-                        continue
-                    # In a polish run the human file's sen or siz is the
-                    # evidence, not the bible: a note against the bible
-                    # would only push a reviewer to change it.
-                    if seeded and x["check"] == "address form":
-                        continue
+
                     label = x["check"] + (f": {x['detail']}" if x.get("detail") else "")
                     notes.setdefault(x["cue"], []).append(("HARD " if hard else "") + label)
                     if x["check"] in REPEAT_CHECKS and x.get("ref") is not None:
@@ -1461,16 +1261,14 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
         notes.setdefault(ref, []).append(
             f"repeat match: keep this wording; cue {others} says this line again and is told to match it"
         )
-    for n, fl in _fixer_flags(work).items():
-        notes.setdefault(holder_of.get(n, n), []).extend(f"fixer: {f}" for f in fl if not f.startswith("cue count: missing"))
     flags = _translator_flags(work)
     for n, fl in flags.items():
-        notes.setdefault(holder_of.get(n, n), []).extend(f"translator: {f}" for f in fl)
+        notes.setdefault(n, []).extend(f"translator: {f}" for f in fl)
     # Every marked sound turn, so the reviewer sees what was dropped as
     # well as what was kept.
     for r in rows:
         if r.get("sound_turn") and r["n"] in texts:
-            note = _sound_turn_note(r["sound_turn"], texts[r["n"]], flags.get(r["n"], []), bool(r.get("carries")))
+            note = _sound_turn_note(r["sound_turn"], texts[r["n"]], flags.get(r["n"], []))
             notes.setdefault(r["n"], []).append(note)
     # A line ended where another starts, or whose sentence is cut off, is
     # short on purpose: a reviewer that lengthens it brings back the overlap.
@@ -1486,7 +1284,7 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
         if r.get("song"):
             notes.setdefault(r["n"], []).insert(0, f"{prepare.SONG_MARK}: {prepare.SONG_NOTE}")
     chunks_file = work / "chunks.json"
-    chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() and not seeded else []
+    chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() else []
     joins = {c["first"] for c in chunks[1:]}
 
     def line(r: dict) -> str:
@@ -1582,12 +1380,7 @@ GATE_FILE = "gate.json"
 FOUND_RE = re.compile(r"^found_(\d+)\.jsonl$")
 NOTES_FILE = "notes.json"
 LISTEN_KINDS = ("bookish", "rare", "word-for-word", "sentence-shape", "register", "address", "flow", "meaning")
-# The kind of edit a human line of a polish run takes: a word viewers
-# would not know, swapped for a plain one. At most RARE_OUT words in a row
-# go and RARE_IN come in their place; every other word stays.
-RARE = "rare"
-RARE_OUT = 3
-RARE_IN = 4
+
 # New warnings of these kinds, on an edited cue, its sentence group or its
 # repeat pair, drop the edit. Reading speed is held by the budget instead.
 GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term rendering", "term variant", "term drift"}
@@ -1607,7 +1400,7 @@ def _listen_frame(work: Path) -> dict:
     """What every listen command needs: the rows, the spoken cues by time,
     the most time each cue can be shown (`layout.available_end`), the
     sentence groups and the repeat pairs ("echo") across the whole film."""
-    timing, rows, holder_of = load_film(work)
+    timing, rows = load_film(work)
     sound_only = sound_only_cues(work, rows)
     # In time order, as `run_checks` reads them: the same sentence groups.
     kept = prepare.time_order([c for c in timing if c.n not in sound_only], picture_cues(work))
@@ -1626,7 +1419,7 @@ def _listen_frame(work: Path) -> dict:
     echo = {n: [m for m in cues if m != n] for cues in by_key.values() if len(cues) > 1 for n in cues}
     # A line the bible says comes back, whatever its cues' cut each time.
     spoken = {c.n for c in kept}
-    for places in bible_places(same_word_lines(work, holder_of), rows):
+    for places in bible_places(bible.same_word_lines(work), rows):
         for place in places:
             others = [m for other in places if other != place for m in other if m in spoken]
             for n in place:
@@ -1646,23 +1439,6 @@ def _listen_before(work: Path) -> dict[int, list[str]]:
     return {int(n): t for n, t in _listen_saved(work)["texts"].items()}
 
 
-def _listen_human(work: Path) -> set[int]:
-    return set(_listen_saved(work).get("human", []))
-
-
-def _human_cues(work: Path, texts: dict[int, list[str]], frame: dict) -> set[int]:
-    """In a polish run, the cues that still say the human file's line word
-    for word, in a sentence group none of whose cues changed. The human
-    translator heard the scene, so the listener reads these lines for the
-    scene and leaves them; it listens to the lines the run wrote. Empty in
-    any other run."""
-    seed = polish_seed(work)
-    if seed is None:
-        return set()
-    same = {n for n, t in texts.items() if seed.get(n) == t}
-    return {n for n in same if all(m in same for m in frame["group"].get(n, [n]))}
-
-
 def _write_blocks(path: Path, blocks: dict[int, list[str]]) -> None:
     path.write_text("".join(f"{n}\n" + "\n".join(lines) + "\n\n" for n, lines in sorted(blocks.items())), encoding="utf-8")
 
@@ -1673,7 +1449,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     and W/out/listen_before.json, then saves the Turkish now and the fix
     files it came from as listen_before.json. Each part gets
     W/listen/listen_<NN>.txt (`n`, `time`, `speaker`, `budget`, `group`,
-    `echo`, `human`, `overlap`, `source`, `en`, `turkish`), the file the listener
+    `echo`, `overlap`, `source`, `en`, `turkish`), the file the listener
     reads, and writes its changes to W/listen/found_<NN>.jsonl, which
     `listengate` takes. The source sits beside every line, as it did in
     the native read that made twice as many good changes as the listeners
@@ -1690,12 +1466,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     other places of a line the bible says comes back (`bible_places`),
     whose source may differ by a word. `overlap` says `cut` on a line ended
     where another starts and `close` on one whose sentence is cut off
-    (`prepare.overlap_marks`): both are short on purpose.
-
-    In a polish run, `human` is `yes` on a cue that still says the human
-    file's line (`_human_cues`): the listener leaves it, and `listengate`
-    drops an edit to it. A part with nothing else gets no listener; the
-    result counts those parts in `parts_all_human`."""
+    (`prepare.overlap_marks`): both are short on purpose."""
     if size < 50:
         raise SystemExit("--size takes 50 cues or more")
     out = work / "out"
@@ -1705,13 +1476,11 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     if problems:
         raise SystemExit(f"the Turkish files are malformed ({problems[0]}): run check and fix them first")
     frame = _listen_frame(work)
-    human = _human_cues(work, texts, frame)
     (out / LISTEN_BEFORE).write_text(
         json.dumps(
             {
                 "fix_files": [f.name for f in fix_order(out)],
                 "texts": {str(n): t for n, t in sorted(texts.items())},
-                "human": sorted(human),
             },
             ensure_ascii=False,
             indent=1,
@@ -1743,31 +1512,24 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     }
     bounds = [0, *_part_cuts(spoken, size), len(spoken)]
     parts = []
-    all_human = 0
     for i, (a, b) in enumerate(zip(bounds, bounds[1:]), 1):
         nn = f"{i:02d}"
         own = spoken[a:b]
-        if human and all(r["n"] in human for r in own):
-            all_human += 1
-            continue
         path = folder / f"listen_{nn}.txt"
         with open(path, "w", encoding="utf-8") as f:
-            f.write("n\ttime\tspeaker\tbudget\tgroup\techo\thuman\toverlap\tsource\ten\tturkish\n")
+            f.write("n\ttime\tspeaker\tbudget\tgroup\techo\toverlap\tsource\ten\tturkish\n")
             for r in own:
                 n, row = r["n"], frame["rows"][r["n"]]
                 g = frame["group"].get(n)
                 group = f"{g[0]}-{g[-1]}" if g else ""
                 echo = ",".join(str(m) for m in frame["echo"].get(n, []))
                 who = _who(row, speakers)
-                mark = "yes" if n in human else ""
                 cut, close = prepare.overlap_marks(row)
                 over = ",".join(k for k, on in (("cut", cut is not None), ("close", close)) if on)
                 src = prepare._one_line(row.get("source") or row.get("timing_lines"))
                 en = prepare._one_line(row["en"]) if row.get("en") and row["en"] != row.get("source") else ""
                 tr = " / ".join(texts[n])
-                f.write(
-                    f"{n}\t{srt.fmt_ms(r['start'])[:8]}\t{who}\t{budgets[n]}\t{group}\t{echo}\t{mark}\t{over}\t{src}\t{en}\t{tr}\n"
-                )
+                f.write(f"{n}\t{srt.fmt_ms(r['start'])[:8]}\t{who}\t{budgets[n]}\t{group}\t{echo}\t{over}\t{src}\t{en}\t{tr}\n")
         parts.append(
             {
                 "part": nn,
@@ -1779,12 +1541,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
             }
         )
     (folder / "budgets.json").write_text(json.dumps({str(n): v for n, v in budgets.items()}), encoding="utf-8")
-    return {
-        "parts": parts,
-        "cues": len(spoken),
-        "human_cues": sum(1 for r in spoken if r["n"] in human),
-        "parts_all_human": all_human,
-    }
+    return {"parts": parts, "cues": len(spoken)}
 
 
 def _issues(found: list[dict], kinds: set[str] | None) -> dict[tuple, dict]:
@@ -1888,24 +1645,11 @@ def _listen_notes(work: Path) -> dict[int, dict]:
     return {int(n): v for n, v in json.loads(path.read_text(encoding="utf-8")).items()}
 
 
-def _swaps_a_word(before: list[str], after: list[str]) -> bool:
-    """The edit changes one run of at most RARE_OUT words into at most
-    RARE_IN, and no other word; where the line breaks does not count."""
-    a, b = ([turkish.lower(w) for w in turkish.WORD_RE.findall(_plain(x))] for x in (before, after))
-    changed = [op for op in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal"]
-    if len(changed) != 1:
-        return False
-    _, i1, i2, j1, j2 = changed[0]
-    return 1 <= i2 - i1 <= RARE_OUT and 1 <= j2 - j1 <= RARE_IN
-
-
 def listen_gate(work: Path) -> dict:
     """Hold the listeners' edits to the checks. First each listener's
     change file becomes its fix file (`_take_found`), leaving out a change
     whose `current` is not its cue's line. An edit is dropped when it
-    is not on a cue of a listen part, when it changes a human line of a
-    polish run in any way but swapping a rare word (`_swaps_a_word`),
-    when the cue goes over its budget,
+    is not on a cue of a listen part, when the cue goes over its budget,
     or when its cue, its sentence group or its repeat pair gains a hard
     fail or a new warning of a kind in GATE_WARNINGS. The checks then run
     again on what is left, and an edit still causing a new problem is
@@ -1913,12 +1657,10 @@ def listen_gate(work: Path) -> dict:
     W/listen/gate.json keeps the result for `reviews`."""
     out = work / "out"
     before = _listen_before(work)
-    human = _listen_human(work)
     budgets_file = work / LISTEN_DIR / "budgets.json"
     budgets = {int(n): v for n, v in json.loads(budgets_file.read_text(encoding="utf-8")).items()}
     frame = _listen_frame(work)
     wrong, found_problems = _take_found(work, before)
-    notes = _listen_notes(work)
     files = sorted(out.glob("fix_listen_*.txt"))
     edits: dict[int, list[str]] = {}
     home: dict[int, Path] = {}
@@ -1933,8 +1675,6 @@ def listen_gate(work: Path) -> dict:
             edits[n], home[n] = lines, f
             if n not in budgets:
                 dropped[n] = "not a listen cue"
-            elif n in human and not (notes.get(n, {}).get("kind") == RARE and _swaps_a_word(before[n], lines)):
-                dropped[n] = "human line"
             elif len(_plain(lines)) > budgets[n]:
                 dropped[n] = "over budget"
     base = run_checks(work, before, write=False)
@@ -1970,8 +1710,6 @@ def listen_gate(work: Path) -> dict:
         "kept": len(live),
         "kept_cues": sorted(live),
         "spoken_cues": len(budgets),
-        "human_cues": len(human & set(budgets)),
-        "human_cues_with_a_word_swapped": sorted(n for n in live if n in human),
         "dropped": by_reason,
         "passes": passes,
         "left_unblamed": [{"cue": x["cue"], "check": x["check"]} for x in left],
@@ -2081,11 +1819,7 @@ def listen_summary(work: Path) -> list[str]:
     if kinds:
         sure = sum(1 for n in gate["kept_cues"] if notes.get(n, {}).get("sure"))
         lines.append(f"- Kinds kept: {', '.join(f'{k} {v}' for k, v in kinds.most_common())}; sure {sure}")
-    if gate.get("human_cues"):
-        swapped = gate.get("human_cues_with_a_word_swapped", [])
-        lines.append(f"- Human lines read for the scene and left as they are: {gate['human_cues'] - len(swapped)}")
-        if swapped:
-            lines.append(f"- Human lines with a rare word swapped for a plain one: {len(swapped)} ({cues(swapped)})")
+
     for why, ns in gate["dropped"].items():
         lines.append(f"- Dropped by the gate, {why}: {len(ns)} ({cues(ns)})")
     lines.append(f"- Written back by the meaning check: {len(written_back)} ({cues(written_back)})")
@@ -2102,7 +1836,7 @@ def fix_round(work: Path, label: str) -> dict:
     """Hand a fix round its cues: the hard fails of the last `check`,
     grouped by chunk. For each chunk with a failing cue it writes
     W/fixes/<label>_<NN>.txt with each cue's failed checks, its source and
-    the Turkish it has now (the chunk output or seed with every fix file
+    the Turkish it has now (the chunk output with every fix file
     applied, as `check` reads it), so the translator edits that text
     instead of translating the cue again. The files sit outside W/out:
     `check` reads only W/out, and `deliver` refuses W/out files newer than
@@ -2117,12 +1851,8 @@ def fix_round(work: Path, label: str) -> dict:
             no_cue.append(x["detail"])
         else:
             failed.setdefault(x["cue"], []).append(x["check"] + (f" ({x['detail']})" if x["detail"] else ""))
-    _, rows, _ = load_film(work)
+    _, rows = load_film(work)
     texts, _ = load_translation(work)
-    # A cue that keeps the human file's dash count and italics (`check`)
-    # shows that line: its source may have other marks. In one 2003 test
-    # film, three rounds kept the source's italics on such a cue.
-    seed = polish_seed(work) or {}
     chunks_file = work / "chunks.json"
     chunks = json.loads(chunks_file.read_text(encoding="utf-8")) if chunks_file.exists() else []
     if not chunks:
@@ -2141,21 +1871,18 @@ def fix_round(work: Path, label: str) -> dict:
         with open(path, "w", encoding="utf-8") as f:
             f.write(f"# fix round {label}, chunk {nn}: {len(cues)} cues\n")
             f.write("# fail = what the check found; src/en = the source; now = the Turkish this cue has now.\n")
-            if seed:
-                f.write("# human = the human file's line: a cue that shows it keeps its dash count and italics.\n")
+
             f.write("# Start from `now`: change only what the failed check needs, keep the rest word for word.\n\n")
             for n in cues:
                 row = rows.get(n, {})
                 f.write(f"#{n}\n")
                 for fail in failed[n]:
                     f.write(f"fail: {fail}\n")
-                if row.get("carries"):
-                    f.write(f"note: {_holds_note(row)}\n")
+
                 f.write("src: " + prepare._one_line(row.get("source") or row.get("timing_lines")) + "\n")
                 if row.get("en") is not None and row.get("en") != row.get("source"):
                     f.write("en: " + prepare._one_line(row["en"]) + "\n")
-                if (row.get("carries") or row.get(prepare.HEARD)) and n in seed:
-                    f.write("human: " + prepare._one_line(seed[n]) + "\n")
+
                 f.write("now:\n" + "\n".join(texts.get(n) or [NO_TURKISH]) + "\n\n")
         groups.append(
             {
@@ -2531,19 +2258,13 @@ def on_screen_report(work: Path) -> dict | None:
     the count per reason of the other entries left out; `file` holds them
     all. `no_room_after_shift`: every entry read from the picture that the
     timing shift left with no room at its own time, wherever it falls, with its video time
-    and text (never counted in the two above). `unplaced_human_lines`, in a polish run: the human Turkish lines
-    that landed on no cue and lie under no entry delivered; an entry for one
-    (`build --human`) that was not added counts in none of the above. `limits`: what
+    and text (never counted in the two above). `limits`: what
     no run finds. `picture`, when the picture was read (`screen.py frames`):
     every entry it looked at (time, text, state, reason and what the picture
-    showed), the frames saved and not read, and its notes. `heard`: every
-    line added from the audio (`build --heard`), which is speech and in
-    none of the above, with its delivered numbers, time, the words heard
-    and the Turkish. None for a work folder with no on_screen.json, outside
-    a polish run."""
+    showed), the frames saved and not read, and its notes. None for a work
+    folder with no on_screen.json."""
     entries_file = work / prepare.ON_SCREEN_FILE
-    polish = polish_seed(work) is not None
-    if not entries_file.exists() and not polish:
+    if not entries_file.exists():
         return None
     entries = on_screen_entries(work)
     screen = on_screen_draft_cues(work)
@@ -2554,7 +2275,7 @@ def on_screen_report(work: Path) -> dict | None:
     back: dict[int, list[int]] = {}
     for d, info in (read_map(work) or {"cues": {}})["cues"].items():
         back.setdefault(info["cue"], []).append(int(d))
-    delivered, at_ends, rest, after_shift, heard = [], [], Counter(), [], []
+    delivered, at_ends, rest, after_shift = [], [], Counter(), []
 
     def shown_as(e: dict) -> dict:
         ds = sorted(back.get(e["n"], []))
@@ -2563,13 +2284,7 @@ def on_screen_report(work: Path) -> dict | None:
 
     for e in entries:
         text = srt.strip_tags(prepare._one_line(e["lines"]))
-        if e.get("evidence") == prepare.HUMAN and e["state"] != "cue":
-            # A human line no cue holds is listed once, with the others
-            # under `unplaced_human_lines`.
-            continue
-        if e.get("heard"):
-            heard.append({**shown_as(e), "heard": text})
-        elif e.get("reason") == prepare.NO_ROOM_SHIFT:
+        if e.get("reason") == prepare.NO_ROOM_SHIFT:
             # Found in the picture, but after the timing shift the lines
             # leave no room at its own time: listed one by one, at its video
             # time, wherever it falls.
@@ -2580,14 +2295,6 @@ def on_screen_report(work: Path) -> dict | None:
             at_ends.append({"at": srt.fmt_ms(_video_at(e)), "text": text, "reason": e.get("reason", e["state"])})
         else:
             rest[e.get("reason", e["state"])] += 1
-    unplaced = []
-    if polish:
-        cards = [(e["start"], e["end"]) for e in entries if e["state"] == "cue"]
-        for item in json.loads((work / "polish_placement.json").read_text(encoding="utf-8")).get("unplaced", []):
-            a, b = item.get("start"), item.get("end")
-            if a is not None and any(min(b, y) > max(a, x) for x, y in cards):
-                continue
-            unplaced.append({"at": srt.fmt_ms(a) if a is not None else None, "text": item["text"]})
     picture = None
     info = (_build_info(work).get("on_screen") or {}).get("picture")
     if info is not None:
@@ -2613,10 +2320,8 @@ def on_screen_report(work: Path) -> dict | None:
         "left_out_at_ends": at_ends,
         "no_room_after_shift": after_shift,
         "left_out": dict(rest),
-        "file": str(entries_file) if entries_file.exists() else None,
-        "unplaced_human_lines": unplaced,
+        "file": str(entries_file),
         "picture": picture,
-        "heard": heard,
         "limits": list(ON_SCREEN_LIMITS),
     }
 
@@ -2638,7 +2343,7 @@ def deliver(
     `credit` adds the opening and closing credit cues (`with_credit`),
     naming `translator` when given; only the delivered file has them, never
     the draft. `on_screen` is the report's on-screen section
-    (`on_screen_report`), and `heard` its lines added from the audio."""
+    (`on_screen_report`)."""
     if credit:
         credit_lines(CREDIT_HELLO, translator)  # a name too long stops before any file moves
     checks = json.loads((work / "checks.json").read_text(encoding="utf-8"))
@@ -2723,7 +2428,6 @@ def deliver(
     else:
         shutil.copyfile(work / MAP_FILE, work / DELIVERED_MAP_FILE)
     report = on_screen_report(work)
-    heard = report.pop("heard") if report else []
     info = {
         "delivered_to": str(dest),
         # Paths delivered before under another name, still next to the
@@ -2746,8 +2450,6 @@ def deliver(
         # video left no room); None with no credit or no cue.
         "goodbye": goodbye,
         "on_screen": report,
-        # In a polish run: the lines added from the audio (`build --heard`).
-        "heard": heard,
     }
     (work / "delivered.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     shutil.rmtree(work / "chunks", ignore_errors=True)
@@ -2780,7 +2482,6 @@ def _summary(result: dict) -> dict:
         "missing_cues": [x["cue"] for x in result["hard"] if x["check"] == "cue count" and x["detail"] == "missing"],
         "first_hard_fails": result["hard"][:30],
         # For the report: the lines still too fast to read, and what was cut.
-        "carried_cues": result["carried_cues"],
         "above_25": result["above_25"],
         "above_30": result["above_30"],
         "short_cuts": result["short_cuts"],
