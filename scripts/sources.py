@@ -46,6 +46,7 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prepare  # noqa: E402
 import result  # noqa: E402
 import srt  # noqa: E402
 
@@ -287,16 +288,33 @@ def sidecar_language(sub: Path, video: Path) -> str:
     return "und"
 
 
+def end_credits(cues: list[srt.Cue]) -> int:
+    """How many cues at the end of the file are a subtitler's credit or a
+    site's advert, in any wording `prepare.py` knows (CREDIT_RE or
+    timing_credit), rather than lines of the film. The first cue is never
+    counted, so a file always keeps a last line."""
+    k = 0
+    while k < len(cues) - 1 and prepare.credit_words(cues[-1 - k].lines, [cues[-1 - k].plain]):
+        k += 1
+    return k
+
+
 def validate(path: Path, duration_ms: int | None) -> dict:
     repairs: list[str] = []
     cues, enc = srt.parse(path, repairs)
     issues = []
     if len(cues) < 50:
         issues.append(f"only {len(cues)} cues")
-    if cues and duration_ms and cues[-1].end > duration_ms + 30_000:
-        issues.append(f"last cue ends at {srt.fmt_ms(cues[-1].end)}, after the video ends ({srt.fmt_ms(duration_ms)})")
-    if cues and duration_ms and cues[-1].end < duration_ms * 0.6:
-        issues.append(f"last cue at {srt.fmt_ms(cues[-1].end)} covers under 60% of the video; may be partial or forced-only")
+    # The end of the file is its last line of the film. A credit or an advert
+    # after it often stays up a minute or more, past the end of the video, on
+    # a file that fits the film: one test film lost its fullest English file
+    # to a 61-second "Subtitles by" line.
+    credits = end_credits(cues)
+    last = cues[-1 - credits] if cues else None
+    if last and duration_ms and last.end > duration_ms + 30_000:
+        issues.append(f"last cue ends at {srt.fmt_ms(last.end)}, after the video ends ({srt.fmt_ms(duration_ms)})")
+    if last and duration_ms and last.end < duration_ms * 0.6:
+        issues.append(f"last cue at {srt.fmt_ms(last.end)} covers under 60% of the video; may be partial or forced-only")
     out_of_order = sum(1 for a, b in zip(cues, cues[1:]) if b.start < a.start)
     if out_of_order:
         issues.append(f"{out_of_order} cues out of time order")
@@ -319,6 +337,8 @@ def validate(path: Path, duration_ms: int | None) -> dict:
         "hearing_impaired": hi["hearing_impaired"],
         "cues_with_tags_or_labels": hi["cues_with_tags_or_labels"],
         "issues": issues,
+        # Credit and advert cues at the end, left out of the end checks.
+        "end_credits": credits,
         # Faults the parser put right (a missing or a stray blank line): the
         # file is read as meant, so they are not issues and it still passes.
         "repairs": len(repairs),
