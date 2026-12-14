@@ -22,6 +22,8 @@ import srt
         (["Translated by Jane Doe"], True),
         (["Sync and corrections by Jane Doe"], True),
         (["Synced by someone"], True),
+        (["Captioned by Harbour Media"], True),
+        (["Captioning by Harbour Media"], True),
         (["Sous-titrage : Société Exemple"], True),
         (["Untertitel: Jane Doe"], True),
         (["Subtítulos: Jane Doe"], True),
@@ -122,6 +124,68 @@ def test_a_source_with_no_words_there_lets_the_credit_go(tmp_path: Path):
     )
     source = tmp_path / "film.fr.srt"
     source.write_text("1\n00:00:01,000 --> 00:00:02,000\nViens ici.\n", encoding="utf-8")
+    w = tmp_path / "work"
+    out = prepare.build(w, timing, source, None)
+    assert out["subtitle_credit_cues_dropped"] == 1
+    assert rows(w)[2]["left_out"] == "credit"
+
+
+def test_a_capitals_credit_in_a_hearing_impaired_file_goes(tmp_path: Path):
+    # Hearing-impaired cleaning takes "SUBTITLES:" off as a speaker label;
+    # the raw cue still reads as a credit.
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\nMARA: Come here.\n\n"
+        "2\n00:00:03,000 --> 00:00:04,000\n[door opens]\nWho is it?\n\n"
+        "3\n00:00:05,000 --> 00:00:06,000\nSUBTITLES: Jane Doe\n\n"
+        "4\n00:00:07,000 --> 00:00:08,000\nTRANSLATED BY: Jane Doe\n",
+        encoding="utf-8",
+    )
+    w = tmp_path / "work"
+    out = prepare.build(w, timing, None, None)
+    assert out["hearing_impaired"]["timing"] is True
+    assert out["subtitle_credit_cues_dropped"] == 2
+    r = rows(w)
+    assert r[3]["left_out"] == "credit" and r[4]["left_out"] == "credit"
+    assert not any("left_out" in r[n] for n in (1, 2))
+
+
+ENGLISH_TIMING = "1\n00:00:01,000 --> 00:00:02,000\nCome here.\n\n2\n00:00:05,000 --> 00:00:06,000\nTranslated by the old monk.\n"
+
+
+@pytest.mark.parametrize(
+    ("other", "credit"),
+    [
+        # The other English file has words of the film there: the line stays.
+        ("2\n00:00:05,000 --> 00:00:06,000\nThe old monk wrote it down.\n", False),
+        # It has its own credit there, in a wording CREDIT_RE lacks.
+        ("2\n00:00:05,000 --> 00:00:06,000\nCaptioned by Harbour Media\n", True),
+        # It has nothing there.
+        ("", True),
+    ],
+)
+def test_the_english_file_decides_a_credit_like_line(tmp_path: Path, other, credit):
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(ENGLISH_TIMING, encoding="utf-8")
+    en = tmp_path / "film.en.sdh.srt"
+    en.write_text("1\n00:00:01,000 --> 00:00:02,000\nCome here.\n\n" + other, encoding="utf-8")
+    w = tmp_path / "work"
+    out = prepare.build(w, timing, None, en)
+    assert out["subtitle_credit_cues_dropped"] == int(credit)
+    assert (rows(w)[2].get("left_out") == "credit") is credit
+
+
+def test_a_source_credit_in_a_wording_credit_re_lacks_lets_it_go(tmp_path: Path):
+    timing = tmp_path / "film.en.srt"
+    timing.write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\nCome here.\n\n2\n00:00:05,000 --> 00:00:06,000\nCaptioning by Harbour Media\n",
+        encoding="utf-8",
+    )
+    source = tmp_path / "film.pt.srt"
+    source.write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\nVem cá.\n\n2\n00:00:05,000 --> 00:00:06,000\nLegenda: Jane Doe\n",
+        encoding="utf-8",
+    )
     w = tmp_path / "work"
     out = prepare.build(w, timing, source, None)
     assert out["subtitle_credit_cues_dropped"] == 1

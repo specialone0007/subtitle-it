@@ -196,7 +196,7 @@ TIMING_CREDIT_RE = re.compile(
     r"\W*(?:english\s+)?"
     r"(?:subt[ií]t\w*|sous-titr\w*|untertitel\w*|sottotitol\w*|legendas?|altyazı\w*|napisy"
     r"|translat(?:ed|ions?)|traduc(?:ci[oó]n|tion|ido|ida|ão)|übersetz(?:ung|t)"
-    r"|(?:re-?)?sync(?:ed|hed)?|synchro(?:ni[sz]ed|ni[sz]ation)?|captions?|captioning|ripped)\b"
+    r"|(?:re-?)?sync(?:ed|hed)?|synchro(?:ni[sz]ed|ni[sz]ation)?|caption(?:s|ed|ing)?|ripped)\b"
     r"(?:\s+[\w&.-]+){0,3}?\s*(?:[:：]|\b(?:by|par|von|por|da|di)\b)"
     r"|\W*(?:字幕|翻訳|翻译|翻譯|번역|자막|субтитры)\s*[:：]",
     re.IGNORECASE,
@@ -507,6 +507,12 @@ def timing_credit(lines: list[str]) -> bool:
     line reads as a credit (TIMING_CREDIT_RE), or any line gives the site."""
     plain = [t for t in (srt.strip_tags(ln).strip() for ln in lines) if t]
     return bool(plain) and (bool(TIMING_CREDIT_RE.match(plain[0])) or any(TIMING_ADVERT_RE.search(t) for t in plain))
+
+
+def credit_words(raw: list[str], cleaned: list[str]) -> bool:
+    """Another file's text at a timing-file credit is its own credit too, in
+    any wording CREDIT_RE or timing_credit knows ("Captioned by ...")."""
+    return bool(CREDIT_RE.search(" ".join(cleaned))) or timing_credit(raw) or timing_credit(cleaned)
 
 
 def read_human(path: Path, remove: bool) -> list[srt.Cue]:
@@ -1592,14 +1598,16 @@ def build(
             dropped += 1
         elif (
             not placed
-            and timing_credit(timing_lines)
-            and (src_pairs is None or not src_lines or CREDIT_RE.search(" ".join(src_lines)))
-            and (not en_lines or CREDIT_RE.search(" ".join(en_lines)))
+            and (timing_credit(c.lines) or timing_credit(timing_lines))
+            and (src_pairs is None or not src_lines or credit_words(src_raw, src_lines))
+            and (not en_lines or credit_words(en_raw, en_lines))
         ):
             # The timing file's own subtitler credit ("Subtitles: ...") or a
             # site's advert: no line of the film. The only credit delivered
-            # is the plugin's own (`assemble.py deliver`). Where the source
-            # or the English file has words of the film here, the cue stays.
+            # is the plugin's own (`assemble.py deliver`). The raw cue is
+            # read too, since hearing-impaired cleaning takes "SUBTITLES:"
+            # off as a speaker label. Where the source or the English file
+            # has words of the film here, the cue stays.
             row["left_out"] = "credit"
             credits += 1
         elif not placed and (
