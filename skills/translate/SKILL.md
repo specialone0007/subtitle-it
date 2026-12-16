@@ -53,7 +53,8 @@ output instead. `--result` always comes before the
 command. The step texts below leave it out for brevity. When two or more script
 commands follow each other with no decision between them (`prepare.py build`
 then `chunks`), run them in one Bash call joined with `&&`: every call you
-make re-sends this whole conversation. So does every turn a notification
+make re-sends this whole conversation, a call that only updates a task
+list included: send that with the step's command. So does every turn a notification
 starts, and a background command and a subagent each send you one when
 they finish. Never wait with `sleep` or check for a file in a loop
 yourself: a `sleep` cannot be cut short, so it only adds waiting. Wait in
@@ -118,7 +119,7 @@ Arguments: $ARGUMENTS
 2. Run `settings.py folder`, joined to item 1's commands with `&&`. CONFIG is its `folder`. When `moved_from` is set, the settings folder from before the plugin was renamed was moved into place: say so in one line. When `error` is set, say it in one line and go on.
 3. If `CONFIG/preferences.md` does not exist, copy `${CLAUDE_SKILL_DIR}/preferences-template.md` there and tell the user in one line.
 4. Read `CONFIG/preferences.md`.
-5. Run `uv run 'SCRIPTS/learn.py' scan --data '${CLAUDE_PLUGIN_DATA}'`. If it lists films whose Turkish file the user edited, say in one line that `/subtitle-it:learn <film>` turns those edits into rules, then continue.
+5. Run `uv run 'SCRIPTS/learn.py' scan --data '${CLAUDE_PLUGIN_DATA}'`, in the same Bash call as items 1 and 2: it needs nothing from them. If it lists films whose Turkish file the user edited, say in one line that `/subtitle-it:learn <film>` turns those edits into rules, then continue.
 
 ## 1. Find the film
 
@@ -834,7 +835,8 @@ the timing file; the delivered file is numbered on its own. Before
 writing any cue number into the report, convert it with
 `assemble.py where --work WORK --cues <numbers, comma separated>`: it gives
 each one's delivered numbers and start time, or says it was left out
-(sound only, a bare sound, a song or a subtitler credit). Write the delivered number and time. Then run
+(sound only, a bare sound, a song or a subtitler credit). Write the delivered number and time. In the same
+Bash call as `where`, or alone when no number needs it, run
 `usage.py step --work 'WORK' --name done && usage.py summary --work 'WORK'`
 and put its `markdown` in the report as it is: the `## Time and usage`
 section, with the time per step group and how much of it was idle, the
