@@ -7,7 +7,7 @@
     uv run usage.py step    --work W --name NAME [--new] [--at-file F] [--agent KIND:TOKENS:MS ...]
     uv run usage.py agent   --work W --agent KIND:TOKENS:MS [--agent ...]
     uv run usage.py summary --work W
-    uv run usage.py wait    --file F [--file ...] [--work W] [--settle-s 20] [--timeout-min 9]
+    uv run usage.py wait    [--file F ...] [--done-file F ...] [--work W] [--settle-s 20] [--timeout-min 9]
 
 `step` marks the start of a group of steps (`find`, `hints_bible`,
 `translate`, `check`, `review`, `listen`, `deliver`), and `done` marks the
@@ -54,6 +54,24 @@ longer than the settle time between writes. It gives up after
 missing or `incomplete`. The default is 9: a call may run 10 minutes, and
 a wait that outlived its call would be moved to the background, where a
 stuck one is never heard from again.
+
+With `--work W`, a file also counts only when it was written in this run,
+after the first mark in W/usage.jsonl: the bible of an earlier run of the
+same film is still in W, and waiting on it would return at once. Such a
+file is named under `stale`.
+
+`--done-file F` waits for a script running in the background: F is the
+result file the script writes once, when it ends, so it counts the moment
+it is there, with no settle time. It needs `--work`: results are kept in
+one folder for every film, and only the first mark tells this run's
+result from the last film's. A script that fails writes no result, so the
+wait then runs to its time limit.
+
+When a wait with `--work` gives up, `quiet_min` says how long ago W last
+showed a sign of work (a file changed, a long script's busy record saw
+progress), and `moving` is false once that is IDLE_GAP_MIN minutes or
+more: the script is stuck or downloading, and waiting again in a loop
+would only cost calls.
 """
 
 from __future__ import annotations
@@ -185,14 +203,19 @@ def _minutes(a: str, b: str) -> float:
 Span = tuple[datetime, datetime]
 
 
-def activity(work: Path) -> list[datetime]:
+def activity(work: Path, beats: bool = True) -> list[datetime]:
     """Signs of work in the work folder: when each file in it last changed,
-    and each time a long script's busy record saw it make progress."""
+    and each time a long script's busy record saw it make progress. With
+    beats False a busy record's own file time is left out: a script that is
+    alive rewrites its record every beat, stuck or not."""
     points: list[datetime] = []
     if not work.is_dir():
         return points
+    busy_dir = work / result.BUSY_DIR
     for f in work.rglob("*"):
         try:
+            if not beats and f.parent == busy_dir:
+                continue
             if f.is_file():
                 points.append(datetime.fromtimestamp(f.stat().st_mtime, UTC))
         except OSError:
@@ -369,16 +392,54 @@ def summary(work: Path) -> dict:
     return {"usage": s, "markdown": markdown(s), "saved": str(work / "usage.json")}
 
 
-def _state(files: list[Path]) -> tuple | None:
-    """Size and modification time of each file, or None while one is missing."""
+def run_start(work: Path | None) -> float | None:
+    """When this run began, as a file time: its first mark in W/usage.jsonl.
+    None when there is no work folder or no mark to go by."""
+    if work is None:
+        return None
+    try:
+        marks = [r for r in read(work) if r.get("event") == "step"]
+        return _at(marks[0]["at"]).timestamp() if marks else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _old(f: Path, since: float | None) -> bool:
+    """True for a file last written before this run began."""
+    try:
+        return since is not None and f.stat().st_mtime < since
+    except OSError:
+        return False
+
+
+def _state(files: list[Path], since: float | None = None) -> tuple | None:
+    """Size and modification time of each file, or None while one is missing
+    or left from before this run."""
     out = []
     for f in files:
         try:
             st = f.stat()
         except OSError:
             return None
+        if since is not None and st.st_mtime < since:
+            return None
         out.append((st.st_size, st.st_mtime_ns))
     return tuple(out)
+
+
+def _written(files: list[Path], since: float | None) -> bool:
+    """True once every script result is there, from this run and not empty."""
+    state = _state(files, since)
+    return state is not None and all(size > 0 for size, _ in state)
+
+
+def quiet(work: Path) -> dict:
+    """How long ago the work folder last showed a sign of work."""
+    points = activity(work, beats=False)
+    if not points:
+        return {"quiet_min": None, "moving": True}
+    mins = max(0.0, round((datetime.now(UTC) - max(points)).total_seconds() / 60, 1))
+    return {"quiet_min": mins, "moving": mins < IDLE_GAP_MIN}
 
 
 def chunk_cues(work: Path | None) -> dict[Path, set[int]]:
@@ -408,29 +469,48 @@ def _incomplete(files: list[Path], expect: dict[Path, set[int]]) -> list[str]:
     return out
 
 
-def wait(files: list[Path], settle_s: float, timeout_min: float, poll_s: float = 2.0, work: Path | None = None) -> dict:
+def wait(
+    files: list[Path],
+    settle_s: float,
+    timeout_min: float,
+    poll_s: float = 2.0,
+    work: Path | None = None,
+    done_files: list[Path] | None = None,
+) -> dict:
     """Return once every file exists, stayed unchanged for settle_s seconds
-    and, for a chunk's translation, holds every cue of the chunk."""
+    and, for a chunk's translation, holds every cue of the chunk, and every
+    done file (a script's result) is there. With work, a file from before
+    the run's first mark counts for neither."""
+    done_files = list(done_files or [])
+    every = [*files, *done_files]
     expect = chunk_cues(work)
+    began = run_start(work)
     start = time.monotonic()
     deadline = start + timeout_min * 60
     last, since, short = None, start, None
     while True:
         now = time.monotonic()
-        state = _state(files)
+        state = _state(files, began)
+        settled = False
         if state != last:
             last, since, short = state, now, None
         elif state is not None and now - since >= settle_s:
             if short is None:
                 short = _incomplete(files, expect)
-            if not short:
-                return {"ready": True, "files": [str(f) for f in files], "waited_s": round(now - start)}
+            settled = not short
+        if (settled or not files) and _written(done_files, began):
+            return {"ready": True, "files": [str(f) for f in every], "waited_s": round(now - start)}
         if now >= deadline:
-            missing = [str(f) for f in files if not f.exists()]
+            missing = [str(f) for f in every if not f.exists()]
             out = {"ready": False, "missing": missing, "waited_s": round(now - start)}
+            stale = [str(f) for f in every if _old(f, began)]
+            if stale:
+                out["stale"] = stale
             short = _incomplete([f for f in files if f.exists()], expect)
             if short:
                 out["incomplete"] = short
+            if work is not None:
+                out.update(quiet(work))
             return out
         time.sleep(poll_s)
 
@@ -451,18 +531,23 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("summary")
     s.add_argument("--work", type=result.path, required=True)
     s = sub.add_parser("wait")
-    s.add_argument("--file", type=result.path, action="append", required=True)
-    s.add_argument("--work", type=result.path, help="check each chunk's translation holds every cue of its chunk")
+    s.add_argument("--file", type=result.path, action="append", default=[])
+    s.add_argument("--done-file", type=result.path, action="append", default=[], help="a background script's result file")
+    s.add_argument("--work", type=result.path, help="count only files of this run, and check each chunk's translation")
     s.add_argument("--settle-s", type=float, default=20)
     s.add_argument("--timeout-min", type=float, default=WAIT_TIMEOUT_MIN)
     result.add_argument(p)
     a = result.parse(p, argv)
+    if a.cmd == "wait" and not a.file and not a.done_file:
+        p.error("wait needs a --file or a --done-file")
+    if a.cmd == "wait" and a.done_file and a.work is None:
+        p.error("--done-file needs --work: only the run's first mark tells its result from an older one")
     if a.cmd == "step":
         result.emit(record(a.work, a.name, a.agent, new=a.new, at_file=a.at_file), a.result)
     elif a.cmd == "agent":
         result.emit(record(a.work, None, a.agent), a.result)
     elif a.cmd == "wait":
-        result.emit(wait(a.file, a.settle_s, a.timeout_min, work=a.work), a.result)
+        result.emit(wait(a.file, a.settle_s, a.timeout_min, work=a.work, done_files=a.done_file), a.result)
     else:
         result.emit(summary(a.work), a.result)
 

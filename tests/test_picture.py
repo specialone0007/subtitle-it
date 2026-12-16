@@ -282,6 +282,8 @@ def test_frames_split_readers_at_40_frames(tmp_path: Path, monkeypatch):
     # reader holds them.
     batches = [_json(Path(b)) for r in out["readers"] for b in r["batches"]]
     assert [b["batch"] for b in batches] == list(range(1, 11))
+    # The result names every file the readers write, for the skill's wait.
+    assert out["write_to"] == [b["out"] for b in batches]
     files = [f["file"] for b in batches for f in b["frames"]]
     assert files == [f"frame_{k:04d}.jpg" for k in range(1, 201)]
     assert all(len(b["frames"]) == screen.BATCH for b in batches)
@@ -468,10 +470,12 @@ def test_collect_sends_missing_doubled_and_bad_frames_back_once(tmp_path: Path):
     assert first["redo"] == str(w / "screen" / "batch_redo.json")
     redo = _json(Path(first["redo"]))
     assert [f["file"] for f in redo["frames"]] == first["missing"] and redo["out"].endswith("read_redo.jsonl")
+    assert first["redo_write_to"] == redo["out"]
     Path(redo["out"]).write_text("\n".join([_line(2), _line(3), _line(5, "B", "sign", True)]), encoding="utf-8")
     second = screen.collect(w)
     # Once only: frame 6 is still missing, and no second redo is asked.
     assert second["missing"] == ["frame_0006.jpg"] and second["redo"] is None and second["read"] == 5
+    assert second["redo_write_to"] is None
     assert _json(w / screen.READINGS_FILE)["missing"] == ["frame_0006.jpg"]
 
 

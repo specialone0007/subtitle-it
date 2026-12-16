@@ -571,6 +571,11 @@ def _mark_unsure(entries_path: Path, entries: list[dict], unsure: set[str]) -> N
         _write_json(entries_path, entries)
 
 
+def _read_file(batch: Path) -> Path:
+    """Where the reader of a batch file writes: batch_07.json gives read_07.jsonl."""
+    return batch.with_name("read_" + batch.stem.removeprefix("batch_") + ".jsonl")
+
+
 def _frames_result(work: Path, data: dict, began: float) -> dict:
     listed = data["frames"]
     return {
@@ -584,6 +589,8 @@ def _frames_result(work: Path, data: dict, began: float) -> dict:
         "tail": sum(1 for f in listed if f["why"] == "tail"),
         "unsure": len(set(data["unsure"])),
         "readers": data["readers"],
+        # Every file the readers write, for the skill's wait.
+        "write_to": [str(_read_file(Path(b))) for r in data["readers"] for b in r["batches"]],
         "hdr": data["hdr"],
         "tone_mapped": data["tone_mapped"],
         "notes": data["notes"],
@@ -700,10 +707,7 @@ def frames(work: Path, video: Path) -> dict:
         for b in range(0, len(mine), BATCH):
             batch_no += 1
             path = work / "screen" / f"batch_{batch_no:02d}.json"
-            _write_json(
-                path,
-                {"batch": batch_no, "out": str(work / "screen" / f"read_{batch_no:02d}.jsonl"), "frames": mine[b : b + BATCH]},
-            )
+            _write_json(path, {"batch": batch_no, "out": str(_read_file(path)), "frames": mine[b : b + BATCH]})
             batches.append(str(path))
         readers.append({"reader": r + 1, "frames": len(mine), "batches": batches})
     data = {
@@ -910,10 +914,7 @@ def collect(work: Path) -> dict:
     resend = [by_name[n] for n in missing if not by_name[n].get("same_as")]
     if resend and not redo_batch.exists():
         # Back to one reader, once; a repeat follows its run's frame.
-        _write_json(
-            redo_batch,
-            {"batch": REDO, "out": str(screen / f"read_{REDO}.jsonl"), "frames": resend},
-        )
+        _write_json(redo_batch, {"batch": REDO, "out": str(_read_file(redo_batch)), "frames": resend})
         redo = str(redo_batch)
     readings = join_readings(listed, read)
     promo = mark_promo(listed, readings)
@@ -927,6 +928,7 @@ def collect(work: Path) -> dict:
         "read": len(read),
         "missing": missing,
         "redo": redo,
+        "redo_write_to": str(_read_file(redo_batch)) if redo else None,
         "readings": len(readings),
         "story_readings": sum(1 for r in readings if r["story"]),
         "promo_readings": promo,
