@@ -217,6 +217,20 @@ def test_wait_command_passes_work_on(tmp_path: Path):
     assert r["ready"] is False and r["incomplete"] == [str(out)]
 
 
+def test_wait_command_gives_up_inside_one_bash_call(tmp_path: Path, monkeypatch):
+    # The skill runs the wait as an ordinary call, which may run 10 minutes.
+    # With no --timeout-min it must give up before that.
+    seen = {}
+
+    def fake_wait(files, settle_s, timeout_min, **kw):
+        seen["timeout_min"] = timeout_min
+        return {"ready": False, "missing": [str(f) for f in files], "waited_s": 0}
+
+    monkeypatch.setattr(usage, "wait", fake_wait)
+    usage.main(["--result", str(tmp_path / "wait.json"), "wait", "--file", str(tmp_path / "a.txt")])
+    assert 0 < seen["timeout_min"] < 10
+
+
 def test_wait_with_work_leaves_other_files_to_the_settle_time(tmp_path: Path):
     _chunk(tmp_path, [2, 4, 7])
     notes = tmp_path / "review.md"

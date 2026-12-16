@@ -53,11 +53,17 @@ output instead. `--result` always comes before the
 command. The step texts below leave it out for brevity. When two or more script
 commands follow each other with no decision between them (`prepare.py build`
 then `chunks`), run them in one Bash call joined with `&&`: every call you
-make re-sends this whole conversation. Never wait with `sleep` or check
-for a file in a loop yourself: a background command (such as
-`usage.py wait`, below) and a subagent each send you a notification when
-they finish, so end your turn and go on when it comes.
-A `sleep` cannot be cut short, so it only adds waiting.
+make re-sends this whole conversation. So does every turn a notification
+starts, and a background command and a subagent each send you one when
+they finish. Never wait with `sleep` or check for a file in a loop
+yourself: a `sleep` cannot be cut short, so it only adds waiting. Wait in
+one of two ways. Where a step below has you wait for its subagents'
+files, the wait is one `usage.py wait` call ("Time and usage", below):
+the subagents' notifications reach you with its result and start no turn
+of their own. Anywhere else, go on with the work that does not need what
+is still running, then end your turn and go on when its notification
+comes. Say what is running in the message that starts it. Never write a
+line only to say how many subagents are done so far.
 A command the Bash tool moves to the background because it ran past its
 time limit sends its notification only if it ends. Unless its step says
 it runs long, a command that should take seconds is stuck, not slow:
@@ -89,16 +95,20 @@ shows what listening costs apart from the review. Write
 
 The notice can come many minutes after the agent wrote its last file, so
 never wait for it once the output is written. Whenever a step below
-starts translators or reviewers, start in the same message,
-in the background (the Bash tool's `run_in_background`),
+starts the overlap judge, translators, reviewers or listeners, start them
+in the background (the Agent tool's `run_in_background`, where it has
+one) and run in the same message
 `usage.py wait --file '<output file>' [--file ...]` with every file that
-step names as the agents' output. It ends once those files exist and
-have not changed for 20 seconds. Go on with the next step when either the
-wait or the last agent's notice comes, whichever is first. A notice that
-comes later is passed with a later mark; one that never comes before
-`done` is passed with `done` as `--agent <kind>:-:-`. When the wait ends
-with `"ready": false`, an output file is missing or `incomplete`: wait
-for the agent's notice instead.
+step names as the agents' output. Run it as an ordinary Bash call, never
+in the background, with the Bash tool's `timeout` set to 600000: the wait
+gives up after 9 minutes, inside the 10 a call may run. It returns once
+those files exist and have not changed for 20 seconds, and you go on with
+the next step in the same turn. The notices that came while it ran reach
+you with its result. A notice that comes later is passed with a later
+mark; one that never comes before `done` is passed with `done` as
+`--agent <kind>:-:-`. When the wait ends with `"ready": false`, an output
+file is missing or `incomplete`: run the same wait once more, unless the
+notice of every agent it waits for has come; then go on.
 
 Arguments: $ARGUMENTS
 
@@ -562,8 +572,8 @@ the other with the later starting a little early, is settled by script;
 each group with any other pair goes to the judge. When its `to_judge` is
 above 0, start one `subtitle-it:overlap-judge` subagent with the paths:
 `Groups: <its file>` and `Write your answers to: <its write_to>`, and in
-the same message `usage.py wait --file '<its write_to>'` in the
-background; its usage goes with the `check` mark. Then run
+the same message run `usage.py wait --file '<its write_to>'`; its usage
+goes with the `check` mark. Then run
 `overlaps.py apply --work WORK`. When its `errors` is not empty, start
 the judge once more with the same paths plus `Errors: <the errors, one a
 line>`, then run `apply` again; a group still wrong is settled by script,
@@ -594,11 +604,11 @@ prompt: `The source text was transcribed from the audio by machine. A word
 that makes no sense there may be misheard: translate the likely meaning
 and flag the cue as "may be misheard".`
 
-In the same message, start `usage.py wait --work 'WORK'` in the
-background with every chunk's `Write your translation to` file. With
-`--work`, a chunk's file counts only once it holds every cue of the chunk,
-so a translator that writes its file twice is not read half-written. Go on
-when the wait ends ready or every translator's notice has come.
+In the same message, run `usage.py wait --work 'WORK'` with every chunk's
+`Write your translation to` file. With `--work`, a chunk's file counts
+only once it holds every cue of the chunk, so a translator that writes
+its file twice is not read half-written. Go on when the wait ends ready
+or every translator's notice has come.
 
 ## 8–9. Assemble and check
 
@@ -606,7 +616,7 @@ Run `assemble.py check --work WORK`, joined after the `check` mark with
 the agents of steps 6–7. Its result has counts and the first hard
 fails.
 
-- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output, with every fix file so far applied). For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
+- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output, with every fix file so far applied). For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Start them in ONE message and, in the same message, run `usage.py wait` with every `write_to`. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
 - Still failing after 2 rounds: one more round the same way, with the model set to `opus`.
 - Still failing after that: go on. Step 12 delivers with `--force` and lists the failing cues in the report. If `check` wrote no draft (a cue is missing or a file is malformed), there is nothing to deliver: stop and tell the user which cues are missing (its result's `missing_cues` names every one).
 - Warnings never block. They go to the reviewers.
@@ -668,9 +678,9 @@ Write fixes to: <write_to>
 Write notes to: <notes_to>
 ```
 
-In the same message, start `usage.py wait` in the background with every
-part's `write_to` and `notes_to`, and go on when it ends ready or every
-reviewer's notice has come. Then run `assemble.py reviews --work WORK`:
+In the same message, run `usage.py wait` with every part's `write_to`
+and `notes_to`, and go on when it ends ready or every reviewer's notice
+has come. Then run `assemble.py reviews --work WORK`:
 it joins the parts' notes into `WORK/review.md`. When its `notes_missing`
 names a part, start that part's reviewer once more with the same prompt.
 
@@ -700,8 +710,8 @@ Your part: <file>   (cues <first>-<last>)
 Write to: <write_to>
 ```
 
-In the same message, start `usage.py wait` in the background with every
-part's `write_to`. Then run `assemble.py listengate --work WORK`: it
+In the same message, run `usage.py wait` with every part's `write_to`.
+Then run `assemble.py listengate --work WORK`: it
 turns the listeners' change files into fix files, drops each change
 whose `current` is not its cue's line, each edit that breaks a check,
 goes over its cue's budget, or breaks its sentence or its repeated line,

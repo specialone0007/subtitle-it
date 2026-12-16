@@ -7,7 +7,7 @@
     uv run usage.py step    --work W --name NAME [--new] [--at-file F] [--agent KIND:TOKENS:MS ...]
     uv run usage.py agent   --work W --agent KIND:TOKENS:MS [--agent ...]
     uv run usage.py summary --work W
-    uv run usage.py wait    --file F [--file ...] [--work W] [--settle-s 20] [--timeout-min 60]
+    uv run usage.py wait    --file F [--file ...] [--work W] [--settle-s 20] [--timeout-min 9]
 
 `step` marks the start of a group of steps (`find`, `hints_bible`,
 `translate`, `check`, `review`, `listen`, `deliver`), and `done` marks the
@@ -42,14 +42,18 @@ them, and the total working time apart.
 
 `wait` returns once every file exists and none has changed for
 `--settle-s` seconds: a subagent's output is written. A subagent's
-completion notice can come many minutes after its last file, so the skill
-runs `wait` in the background beside the subagent and goes on when either
-ends. With `--work W`, a file that is a chunk's translation in
+completion notice can come many minutes after its last file, and every
+notice that finds the session idle starts a turn that re-reads the whole
+conversation. So the skill starts the subagents in the background and
+runs `wait` as an ordinary call in the same message: the session sleeps
+inside that one call, and the notices reach it with the result. With `--work W`, a file that is a chunk's translation in
 W/chunks.json counts only once it holds every cue of its chunk: a
 translator that writes its file twice, or a part at a time, can pause
 longer than the settle time between writes. It gives up after
 `--timeout-min` minutes with `"ready": false` and names each file still
-missing or `incomplete`.
+missing or `incomplete`. The default is 9: a call may run 10 minutes, and
+a wait that outlived its call would be moved to the background, where a
+stuck one is never heard from again.
 """
 
 from __future__ import annotations
@@ -77,6 +81,8 @@ GROUPS = {
 }
 END = "done"
 IDLE_GAP_MIN = 20
+# The skill runs `wait` as an ordinary Bash call, which may run 10 minutes.
+WAIT_TIMEOUT_MIN = 9.0
 NAME_RE = re.compile(r"^[a-z][a-z0-9_-]{0,40}$")
 NOT_SEEN = [
     "the main session's own tokens: a run cannot read them",
@@ -448,7 +454,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--file", type=result.path, action="append", required=True)
     s.add_argument("--work", type=result.path, help="check each chunk's translation holds every cue of its chunk")
     s.add_argument("--settle-s", type=float, default=20)
-    s.add_argument("--timeout-min", type=float, default=60)
+    s.add_argument("--timeout-min", type=float, default=WAIT_TIMEOUT_MIN)
     result.add_argument(p)
     a = result.parse(p, argv)
     if a.cmd == "step":
