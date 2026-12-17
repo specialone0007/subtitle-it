@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -217,6 +218,20 @@ def test_wait_command_passes_work_on(tmp_path: Path):
     assert r["ready"] is False and r["incomplete"] == [str(out)]
 
 
+def test_wait_command_gives_up_inside_one_bash_call(tmp_path: Path, monkeypatch):
+    # The skill runs the wait as an ordinary call, which may run 10 minutes.
+    # With no --timeout-min it must give up before that.
+    seen = {}
+
+    def fake_wait(files, settle_s, timeout_min, **kw):
+        seen["timeout_min"] = timeout_min
+        return {"ready": False, "missing": [str(f) for f in files], "waited_s": 0}
+
+    monkeypatch.setattr(usage, "wait", fake_wait)
+    usage.main(["--result", str(tmp_path / "wait.json"), "wait", "--file", str(tmp_path / "a.txt")])
+    assert 0 < seen["timeout_min"] < 10
+
+
 def test_wait_with_work_leaves_other_files_to_the_settle_time(tmp_path: Path):
     _chunk(tmp_path, [2, 4, 7])
     notes = tmp_path / "review.md"
@@ -374,3 +389,125 @@ def test_the_long_audio_commands_keep_a_busy_record(tmp_path: Path, monkeypatch,
     extra = ["--config", str(tmp_path)] if module == "speakers" else []
     mod.main(["--result", str(tmp_path / "r.json"), *argv, "--work", str(tmp_path / "w"), *extra])
     assert seen == [(tmp_path / "w", name)]
+
+
+def _aged(path: Path, minutes: float) -> Path:
+    """Set a file's time to that many minutes ago."""
+    t = (datetime.now() - timedelta(minutes=minutes)).timestamp()
+    os.utime(path, (t, t))
+    return path
+
+
+def _started(work: Path, minutes_ago: float) -> None:
+    """Mark the run as begun that long ago."""
+    at = (datetime.now().astimezone() - timedelta(minutes=minutes_ago)).isoformat(timespec="seconds")
+    usage.record(work, "find", [], at=at)
+
+
+def test_wait_takes_a_script_result_the_moment_it_is_there(tmp_path: Path):
+    _started(tmp_path, 5)
+    done = tmp_path / "align-read.json"
+    done.write_text("{}\n", encoding="utf-8")
+    # No settle time for a result: the script writes it once, as it ends.
+    r = usage.wait([], settle_s=3600, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["ready"] is True and r["files"] == [str(done)]
+
+
+def test_wait_does_not_take_the_last_films_result(tmp_path: Path):
+    # Results are kept in one folder for every film: the one a script has
+    # not replaced yet is older than this run's first mark.
+    _started(tmp_path, 5)
+    done = tmp_path / "transcribe-words.json"
+    done.write_text("{}\n", encoding="utf-8")
+    _aged(done, 90)
+    r = usage.wait([], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["ready"] is False and r["stale"] == [str(done)] and r["missing"] == []
+    done.write_text("{}\n", encoding="utf-8")  # this run's script ends
+    assert usage.wait([], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path, done_files=[done])["ready"] is True
+
+
+def test_wait_does_not_take_an_empty_or_missing_result(tmp_path: Path):
+    _started(tmp_path, 5)
+    done = tmp_path / "speakers-run.json"
+    r = usage.wait([], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["ready"] is False and r["missing"] == [str(done)]
+    done.write_text("", encoding="utf-8")
+    assert usage.wait([], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])["ready"] is False
+
+
+def test_wait_with_work_does_not_take_a_file_of_an_earlier_run(tmp_path: Path):
+    # A film translated again: the old bible is still in the work folder
+    # while the new writer has only just started.
+    _started(tmp_path, 5)
+    bible = tmp_path / "bible.md"
+    bible.write_text("# Old\n", encoding="utf-8")
+    _aged(bible, 600)
+    r = usage.wait([bible], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path)
+    assert r["ready"] is False and r["stale"] == [str(bible)]
+    bible.write_text("# New\n", encoding="utf-8")
+    assert usage.wait([bible], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path)["ready"] is True
+
+
+def test_wait_without_a_first_mark_takes_any_file(tmp_path: Path):
+    # Nothing says when the run began, so nothing can be called old.
+    old = tmp_path / "bible.md"
+    old.write_text("# Old\n", encoding="utf-8")
+    _aged(old, 600)
+    assert usage.wait([old], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path)["ready"] is True
+
+
+def test_wait_waits_for_files_and_results_together(tmp_path: Path):
+    _started(tmp_path, 5)
+    second, done = tmp_path / "second.json", tmp_path / "speakers-run.json"
+    second.write_text("{}", encoding="utf-8")
+    r = usage.wait([second], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["ready"] is False and r["missing"] == [str(done)]
+    done.write_text("{}", encoding="utf-8")
+    r = usage.wait([second], settle_s=0, timeout_min=1, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["ready"] is True and r["files"] == [str(second), str(done)]
+
+
+def test_wait_that_gives_up_says_whether_the_work_folder_still_moves(tmp_path: Path):
+    _started(tmp_path, 60)
+    done = tmp_path / "results" / "align-read.json"
+    r = usage.wait([], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["moving"] is True and r["quiet_min"] < 1  # the mark's own log was just written
+    # Nothing changed for half an hour, and the script's record saw no
+    # progress either: its file is rewritten every beat, which is no sign.
+    _aged(tmp_path / "usage.jsonl", 30)
+    busy = tmp_path / "busy"
+    busy.mkdir()
+    then = (datetime.now().astimezone() - timedelta(minutes=30)).isoformat(timespec="seconds")
+    (busy / "align-read-1.json").write_text(
+        json.dumps({"name": "align-read", "started": then, "last": then, "progress": [then]}), encoding="utf-8"
+    )
+    r = usage.wait([], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["moving"] is False and 29 <= r["quiet_min"] <= 31
+    # The record sees progress again: the script is slow, not stuck.
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    (busy / "align-read-1.json").write_text(
+        json.dumps({"name": "align-read", "started": then, "last": now, "progress": [then, now]}), encoding="utf-8"
+    )
+    r = usage.wait([], settle_s=0, timeout_min=0, poll_s=0.01, work=tmp_path, done_files=[done])
+    assert r["moving"] is True
+
+
+def test_wait_without_work_says_nothing_about_moving(tmp_path: Path):
+    r = usage.wait([tmp_path / "a.txt"], settle_s=0, timeout_min=0, poll_s=0.01)
+    assert "moving" not in r and "quiet_min" not in r and "stale" not in r
+
+
+def test_wait_command_passes_done_files_on(tmp_path: Path):
+    _started(tmp_path, 5)
+    done, res = tmp_path / "align-read.json", tmp_path / "wait.json"
+    done.write_text("{}", encoding="utf-8")
+    usage.main(["--result", str(res), "wait", "--work", str(tmp_path), "--done-file", str(done), "--timeout-min", "0"])
+    assert json.loads(res.read_text(encoding="utf-8"))["ready"] is True
+
+
+@pytest.mark.parametrize("args", [["wait"], ["wait", "--done-file", "x.json"]])
+def test_wait_command_refuses_nothing_to_wait_for_and_a_result_without_work(args, capsys):
+    with pytest.raises(SystemExit) as e:
+        usage.main(args)
+    assert e.value.code == 2
+    assert "needs" in capsys.readouterr().err

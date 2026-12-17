@@ -53,11 +53,18 @@ output instead. `--result` always comes before the
 command. The step texts below leave it out for brevity. When two or more script
 commands follow each other with no decision between them (`prepare.py build`
 then `chunks`), run them in one Bash call joined with `&&`: every call you
-make re-sends this whole conversation. Never wait with `sleep` or check
-for a file in a loop yourself: a background command (such as
-`usage.py wait`, below) and a subagent each send you a notification when
-they finish, so end your turn and go on when it comes.
-A `sleep` cannot be cut short, so it only adds waiting.
+make re-sends this whole conversation, a call that only updates a task
+list included: send that with the step's command. So does every turn a notification
+starts, and a background command and a subagent each send you one when
+they finish. Never wait with `sleep` or check for a file in a loop
+yourself: a `sleep` cannot be cut short, so it only adds waiting. Wait in
+one of two ways. Where a step below has you run `usage.py wait`, for its
+subagents' files or for a script running in the background, the wait is
+that one call ("Time and usage", below): their notifications reach you
+with its result and start no turn of their own. Anywhere else, go on with the work that does not need what
+is still running, then end your turn and go on when its notification
+comes. Say what is running in the message that starts it. Never write a
+line only to say how many subagents are done so far.
 A command the Bash tool moves to the background because it ran past its
 time limit sends its notification only if it ends. Unless its step says
 it runs long, a command that should take seconds is stuck, not slow:
@@ -88,17 +95,52 @@ shows what listening costs apart from the review. Write
 `-` for a number the notice did not give. Never guess one.
 
 The notice can come many minutes after the agent wrote its last file, so
-never wait for it once the output is written. Whenever a step below
-starts translators or reviewers, start in the same message,
-in the background (the Bash tool's `run_in_background`),
+never wait for it once the output is written. Whenever a step below has
+you run `usage.py wait` for subagents (the screen readers, the bible
+writer, the second reader, the voice mapper, the overlap judge, the
+translators, the reviewers, the listeners), start them
+in the background (the Agent tool's `run_in_background`, where it has
+one) and run in the same message
 `usage.py wait --file '<output file>' [--file ...]` with every file that
-step names as the agents' output. It ends once those files exist and
-have not changed for 20 seconds. Go on with the next step when either the
-wait or the last agent's notice comes, whichever is first. A notice that
-comes later is passed with a later mark; one that never comes before
-`done` is passed with `done` as `--agent <kind>:-:-`. When the wait ends
-with `"ready": false`, an output file is missing or `incomplete`: wait
-for the agent's notice instead.
+step names as the agents' output. Run it as an ordinary Bash call, never
+in the background, with the Bash tool's `timeout` set to 600000: the wait
+gives up after 9 minutes, inside the 10 a call may run. It returns once
+those files exist and have not changed for 20 seconds, and you go on with
+the next step in the same turn. With `--work 'WORK'`, which the waits of
+steps 2 to 5 take, a file counts only once this run has written it: the
+bible of an earlier run of the film is still in WORK, and the result
+lists such a file under `stale`. The notices that came while it ran reach
+you with its result. A notice that comes later is passed with a later
+mark; one that never comes before `done` is passed with `done` as
+`--agent <kind>:-:-`. When the wait ends with `"ready": false`, an output
+file is missing, `stale` or `incomplete`: run the same wait once more,
+unless the notice of every agent it waits for has come. When the second
+wait ends the same way, end your turn and go on when those notices have
+come.
+
+Never use this wait for an agent asked to fix or add to a file that is
+already there (a second try of the voice mapper, the questions the second
+reader left out, a file a script refused): the old file would pass. The
+bible judge is not waited for this way either: it edits `bible.md` after
+it writes its own file. For these, end your turn and go on when the
+agent's notice comes.
+
+A script that a step starts in the background (`transcribe.py words`,
+`align.py read`, `speakers.py run`) is waited for with the same call,
+where its step says so:
+`usage.py wait --work 'WORK' --done-file '<the --result file you gave the script>'`,
+again an ordinary Bash call with `timeout` 600000. That file counts the
+moment this run's script has written it, with no 20 seconds; the last
+film's file of the same name does not count. A script that fails writes
+no result file: the wait then gives up after its 9 minutes, and the
+script's notice, which reaches you with the wait's result, says it
+failed. When the wait ends with `"ready": false` and the script's notice
+has not come, the script is still running: run the same wait again while
+its `moving` is true, as often as it takes (a transcription on a CPU can
+take the film's length). `moving` false means nothing in WORK changed and
+the script recorded no progress for 20 minutes, as with a stalled
+download or a first download on a slow line: say so in one line, end your
+turn and go on when its notice comes.
 
 Arguments: $ARGUMENTS
 
@@ -108,7 +150,7 @@ Arguments: $ARGUMENTS
 2. Run `settings.py folder`, joined to item 1's commands with `&&`. CONFIG is its `folder`. When `moved_from` is set, the settings folder from before the plugin was renamed was moved into place: say so in one line. When `error` is set, say it in one line and go on.
 3. If `CONFIG/preferences.md` does not exist, copy `${CLAUDE_SKILL_DIR}/preferences-template.md` there and tell the user in one line.
 4. Read `CONFIG/preferences.md`.
-5. Run `uv run 'SCRIPTS/learn.py' scan --data '${CLAUDE_PLUGIN_DATA}'`. If it lists films whose Turkish file the user edited, say in one line that `/subtitle-it:learn <film>` turns those edits into rules, then continue.
+5. Run `uv run 'SCRIPTS/learn.py' scan --data '${CLAUDE_PLUGIN_DATA}'`, in the same Bash call as items 1 and 2: it needs nothing from them. If it lists films whose Turkish file the user edited, say in one line that `/subtitle-it:learn <film>` turns those edits into rules, then continue.
 
 ## 1. Find the film
 
@@ -176,8 +218,10 @@ The speech each file holds. A file can fit the film and still leave out
 the short lines of a busy scene, and a line the timing file lacks is
 never translated. So when line timing runs and another candidate in the
 timing file's language passed validation (with the same skips as above),
-the choice waits for the transcript: wait for the notice that `words` is
-done, then run
+the choice waits for the transcript: unless the notice that `words` is
+done has come, run
+`usage.py wait --work 'WORK' --done-file '<the --result file you gave words>'`
+("Time and usage"), then run
 `transcribe.py cover --words 'WORK/words.json' --timing '<file>'` with
 one `--timing` per such candidate, the timing file picked above first and
 the rest in the same order. When its `changed` is true, its `pick` is the
@@ -296,16 +340,22 @@ subtitle file. In this order:
    `readers`, all in one message. Each prompt: the line
    `Film: <title> (<year>)`, then that item's `batches` paths, one per
    line, and nothing else. When `readers` is empty (every
-   frame was dark, or every frame kept its reading in item 6), start none. Do not wait for them: go on with item 5
-   while they read.
+   frame was dark, or every frame kept its reading in item 6), start none. Do not end your turn to wait for them:
+   in the same message, run the next command of item 5 while they read.
+   Items 6 and 7 need the readers done. Once you get there (at once, when
+   item 5 is skipped), if a reader's notice has not come, first run
+   `usage.py wait --work 'WORK'` with one `--file` for each path in the
+   result's `write_to`, the files the readers write ("Time and usage").
 5. The timing file against the speech. A timing file can sit a constant
    amount off the film's speech, even a built-in track (one 2026
    film: 0.65 s late on every line). Skip this item when the timing file
    came from the audio or its language is not the one the film is spoken
    in, and say why in the report. It has three parts, in this order.
 
-   The whole file. When line timing runs, wait for the notice that
-   `transcribe.py words` is done, then run
+   The whole file. When line timing runs and the notice that
+   `transcribe.py words` is done has not come, run
+   `usage.py wait --work 'WORK' --done-file '<the --result file you gave words>'`
+   ("Time and usage"). Then run
    `transcribe.py sync --timing T --words 'WORK/words.json'`: it checks
    the whole film and transcribes nothing. When `words` failed, say so in
    one line and go on as if line timing did not run. When line timing
@@ -344,10 +394,12 @@ subtitle file. In this order:
    Never shift on the other tracks' word alone.
 
    Each line. When line timing runs and the check's `line_timing` is true
-   (in sync, shifted, or drifting within reach), first run
+   (in sync, shifted, or drifting within reach), first start
    `align.py read --video V --work WORK --timing T --language <the timing file's language>`
-   in the background (the Bash tool's `run_in_background`: it runs longer
-   than a Bash call may), and wait for the notice that it ended. It finds
+   in the background (the Bash tool's `run_in_background`: it can run
+   longer than a Bash call may) and, in the same message, run
+   `usage.py wait --work 'WORK' --done-file '<the --result file you gave it>'`
+   ("Time and usage"). It finds
    where in the soundtrack each line's own
    words are said and writes `WORK/aligned.json`: about 5 minutes on a
    GPU, and the first time it downloads two speech models. Say in one
@@ -406,14 +458,19 @@ subtitle file. In this order:
    new times are the ones the readers read: go on. Otherwise it saved new
    frames, and each one that is the same picture near the same entries
    kept what its reader wrote (`kept` counts them): start readers for its
-   `readers` as in item 4, wait for them, and say in one line of the
+   `readers` as in item 4 and, in the same message, run
+   `usage.py wait --work 'WORK'` with one `--file` for each path in this
+   result's `write_to`. When `readers` is empty, every new frame kept its
+   reading: start no reader, run no wait, and go on to item 7. Either
+   way, say in one line of the
    report how many frames were read again (its `sent`) and how many kept
    their reading. With an `error` from this run, do as item 3
    says for its own: one line in the report, no readers, and item 7 left
    out.
 7. When the readers are done, run `screen.py collect --work WORK`. When its
    `redo` is set, start one more `subtitle-it:screen-reader` with the
-   `Film:` line and that batch file, then run `collect` again; never a third time. Frames still
+   `Film:` line and that batch file and, in the same message, run
+   `usage.py wait --work 'WORK' --file '<its redo_write_to>'`, then run `collect` again; never a third time. Frames still
    in `missing` were not read: name the count in the report.
 8. Then `prepare.py build` once more, then
    `prepare.py chunks --work WORK`, in one Bash call. The build takes the
@@ -467,12 +524,21 @@ Mark `hints_bible` with this step's first command.
    `WORK/bible.md`, `WORK/glossary.json`, `WORK/decisions.json` and, when
    `build` found song cues or the lyrics are unmarked, `WORK/songs.json`
    (the songs that carry the story, and with unmarked lyrics every song
-   it found).
+   it found). In the same message, run
+   `usage.py wait --work 'WORK' --file 'WORK/bible.md' --file 'WORK/glossary.json' --file 'WORK/decisions.json'`
+   ("Time and usage"). If the audio step ends meanwhile, its notice
+   reaches you with the result. `songs.json` is not waited for: nothing
+   reads it before step 6.
 3. When the bible writer is done, run `bible.py questions --work WORK` (it
    writes `WORK/questions.json`) and start the step 5 second reader at
    once, whether or not the audio step is still running. When the audio
    step is already done, start it in the same message as the voice
-   mapper, after item 5's `chunks`.
+   mapper, after item 5's `chunks`. Whenever the second reader starts
+   apart from the voice mapper, run in the same message
+   `usage.py wait --work 'WORK' --file 'WORK/second.json'`, and add
+   `--done-file '<the --result file you gave speakers.py>'` while the
+   audio step is still running: the wait then returns when the answers
+   are written and the audio step has ended.
 4. When the bible writer and the audio step are both done, read the audio step's result:
    - Exit code 3 with `"skipped": "token missing"`: see "Hugging Face token" in `setup.md`.
    - Any other failure: say so in one line and go on without voices.
@@ -507,13 +573,16 @@ Mark `hints_bible` with this step's first command.
    `subtitle-it:second-reader` with the paths (WORK,
    `WORK/questions.voices.json`), the film facts and the line
    `Write to: WORK/second.voices.json`. The mapper writes
-   `WORK/voices.json`. Run `bible.py voices --work WORK`: it adds the voice
+   `WORK/voices.json`. In the same message, run
+   `usage.py wait --work 'WORK' --file 'WORK/voices.json' --file 'WORK/second.voices.json'`,
+   with `--file 'WORK/second.json'` too when the second reader starts in
+   this message. Then run `bible.py voices --work WORK`: it adds the voice
    decisions to `decisions.json` and the `## Voices` section to `bible.md`.
    If it refuses `voices.json`, start the voice mapper once more with the
-   error, asking it to fix only that file, then run the command again.
+   error, asking it to fix only that file, wait for its notice (the old
+   file is there, so not with `usage.py wait`), then run the command again.
    Once only: if it still fails, say so in one line and go on without
-   voice decisions. The voice round may still be running: wait for it
-   before step 5's `compare`, which reads its answers from
+   voice decisions. Step 5's `compare` reads the voice round's answers from
    `WORK/second.voices.json`. Keep that file, unless `bible.py voices`
    gave up: then step 5 deletes it first.
 
@@ -526,7 +595,7 @@ from the cited cues.
 1. The second reader: one `subtitle-it:second-reader` subagent with the paths (WORK, `WORK/questions.json`) and the film facts, started in item 3 above. It writes `WORK/second.json`. With voices, the voice round from item 5 writes `WORK/second.voices.json`.
 2. When the second reader is done, and with voices also the voice round and `bible.py voices`, run `bible.py compare --work WORK`. It reads both answer files and writes `WORK/compare.json`. If `bible.py voices` gave up in item 5, delete `WORK/second.voices.json` first, after the voice round is done, so the judge is not handed every voice.
    When `unanswered` lists question ids, the second reader skipped them. Start the same `subtitle-it:second-reader` once more with the same paths and the line `Answer these questions you left out, keeping your other answers in the file: <ids>` (for a `voice:` id, point it at `WORK/second.voices.json` and `WORK/questions.voices.json` instead), then run `compare` again. Once only: questions still unanswered go to the judge as before; name them in the report.
-3. If `to_judge` is above 0, start one `subtitle-it:bible-judge` subagent with the paths (WORK, `WORK/compare.json`) and this command for reading cues, with the paths filled in: `uv run 'SCRIPTS/bible.py' --result '${CLAUDE_PLUGIN_DATA}/results/bible-cues.json' cues --work 'WORK' --cues <numbers>`, and the note that it must read the result file, not the printed output. It writes `WORK/judged.json` and updates `bible.md`.
+3. If `to_judge` is above 0, start one `subtitle-it:bible-judge` subagent with the paths (WORK, `WORK/compare.json`) and this command for reading cues, with the paths filled in: `uv run 'SCRIPTS/bible.py' --result '${CLAUDE_PLUGIN_DATA}/results/bible-cues.json' cues --work 'WORK' --cues <numbers>`, and the note that it must read the result file, not the printed output. It writes `WORK/judged.json` and updates `bible.md`. Wait for its notice, not with `usage.py wait`: it edits `bible.md` after it writes `judged.json`.
 4. Run `bible.py apply --work WORK`. Keep its `ties` for the report. Its `term_conflicts` lists generic entries that give a family word ("brother") another rendering than a pair's family-word decision ("abi"); the checks follow the pair's decision, so name them in the report and go on.
 
 When `questions`, `compare` or `apply` refuses a file it reads, start one
@@ -562,8 +631,8 @@ the other with the later starting a little early, is settled by script;
 each group with any other pair goes to the judge. When its `to_judge` is
 above 0, start one `subtitle-it:overlap-judge` subagent with the paths:
 `Groups: <its file>` and `Write your answers to: <its write_to>`, and in
-the same message `usage.py wait --file '<its write_to>'` in the
-background; its usage goes with the `check` mark. Then run
+the same message run `usage.py wait --file '<its write_to>'`; its usage
+goes with the `check` mark. Then run
 `overlaps.py apply --work WORK`. When its `errors` is not empty, start
 the judge once more with the same paths plus `Errors: <the errors, one a
 line>`, then run `apply` again; a group still wrong is settled by script,
@@ -594,11 +663,11 @@ prompt: `The source text was transcribed from the audio by machine. A word
 that makes no sense there may be misheard: translate the likely meaning
 and flag the cue as "may be misheard".`
 
-In the same message, start `usage.py wait --work 'WORK'` in the
-background with every chunk's `Write your translation to` file. With
-`--work`, a chunk's file counts only once it holds every cue of the chunk,
-so a translator that writes its file twice is not read half-written. Go on
-when the wait ends ready or every translator's notice has come.
+In the same message, run `usage.py wait --work 'WORK'` with every chunk's
+`Write your translation to` file. With `--work`, a chunk's file counts
+only once it holds every cue of the chunk, so a translator that writes
+its file twice is not read half-written. Go on when the wait ends ready
+or every translator's notice has come.
 
 ## 8–9. Assemble and check
 
@@ -606,7 +675,7 @@ Run `assemble.py check --work WORK`, joined after the `check` mark with
 the agents of steps 6–7. Its result has counts and the first hard
 fails.
 
-- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output, with every fix file so far applied). For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
+- Hard fails: run `assemble.py fixround --work WORK --round r<round>`. It groups the failing cues by chunk and writes, per chunk, a file with each cue's failed checks, source and current Turkish (the chunk output, with every fix file so far applied). For each chunk in its result start one `subtitle-it:translator` subagent with the first five lines of that chunk's prompt from step 6 (language pack, bible, preferences, chunk, neighbour chunks), never its two `Write` lines, plus: "Fix round. Current Turkish and failed checks: <its fix_file>. Fix only these cues: <its cues>. Write only those cues to WORK/out/fix_r<round>_<NN>.txt. Write flags to WORK/out/flags_r<round>_<NN>.txt." (the result's `write_to` and `flags_to`). Use the same model as in step 6: the preferences' "Translator model" (`session` means do not set a model). The chunk's first output and flags stay as they are. Start them in ONE message and, in the same message, run `usage.py wait` with every `write_to`. Then run `check` again. At most 2 rounds. A cue in the result's `outside_chunks` is not in the timing file: name it in the report.
 - Still failing after 2 rounds: one more round the same way, with the model set to `opus`.
 - Still failing after that: go on. Step 12 delivers with `--force` and lists the failing cues in the report. If `check` wrote no draft (a cue is missing or a file is malformed), there is nothing to deliver: stop and tell the user which cues are missing (its result's `missing_cues` names every one).
 - Warnings never block. They go to the reviewers.
@@ -668,9 +737,9 @@ Write fixes to: <write_to>
 Write notes to: <notes_to>
 ```
 
-In the same message, start `usage.py wait` in the background with every
-part's `write_to` and `notes_to`, and go on when it ends ready or every
-reviewer's notice has come. Then run `assemble.py reviews --work WORK`:
+In the same message, run `usage.py wait` with every part's `write_to`
+and `notes_to`, and go on when it ends ready or every reviewer's notice
+has come. Then run `assemble.py reviews --work WORK`:
 it joins the parts' notes into `WORK/review.md`. When its `notes_missing`
 names a part, start that part's reviewer once more with the same prompt.
 
@@ -700,8 +769,8 @@ Your part: <file>   (cues <first>-<last>)
 Write to: <write_to>
 ```
 
-In the same message, start `usage.py wait` in the background with every
-part's `write_to`. Then run `assemble.py listengate --work WORK`: it
+In the same message, run `usage.py wait` with every part's `write_to`.
+Then run `assemble.py listengate --work WORK`: it
 turns the listeners' change files into fix files, drops each change
 whose `current` is not its cue's line, each edit that breaks a check,
 goes over its cue's budget, or breaks its sentence or its repeated line,
@@ -824,7 +893,8 @@ the timing file; the delivered file is numbered on its own. Before
 writing any cue number into the report, convert it with
 `assemble.py where --work WORK --cues <numbers, comma separated>`: it gives
 each one's delivered numbers and start time, or says it was left out
-(sound only, a bare sound, a song or a subtitler credit). Write the delivered number and time. Then run
+(sound only, a bare sound, a song or a subtitler credit). Write the delivered number and time. In the same
+Bash call as `where`, or alone when no number needs it, run
 `usage.py step --work 'WORK' --name done && usage.py summary --work 'WORK'`
 and put its `markdown` in the report as it is: the `## Time and usage`
 section, with the time per step group and how much of it was idle, the
