@@ -460,7 +460,9 @@ subtitle file. In this order:
    kept what its reader wrote (`kept` counts them): start readers for its
    `readers` as in item 4 and, in the same message, run
    `usage.py wait --work 'WORK'` with one `--file` for each path in this
-   result's `write_to`, and say in one line of the
+   result's `write_to`. When `readers` is empty, every new frame kept its
+   reading: start no reader, run no wait, and go on to item 7. Either
+   way, say in one line of the
    report how many frames were read again (its `sent`) and how many kept
    their reading. With an `error` from this run, do as item 3
    says for its own: one line in the report, no readers, and item 7 left
