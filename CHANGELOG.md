@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.22.1 (2026-12-17)
+
+A run now spends less on waiting, and the subtitle it delivers is the
+same. Until now the session that runs the steps woke up each time one
+agent finished, only to write that it was still waiting. Those wake-ups
+were a median 29 calls a run and about 10% of a run's tokens, because
+each one re-reads the whole conversation. Now the session waits inside
+one call until all the step's agents or scripts are done.
+
+On two test films the whole run had 14 and then 1 such call, and the
+session made 56 to 62 calls in all, against 74 to 104 before. Run time
+stayed the same, and neither run sat idle. No agent reads or writes
+anything different.
+
+- The overlap judge, translators, fix rounds, reviewers and listeners
+  are waited for with `usage.py wait` in the same message that starts
+  them. So are the words and line timing scripts, the frame readers,
+  the bible writer, the second reader and the voice mapper. The bible
+  judge and second tries on files that already exist still wait on
+  their notices.
+- `usage.py wait` takes `--done-file` for a background script's result
+  file and `--work` to accept only files written in this run. Its
+  default limit is 9 minutes instead of 60, so it always ends inside the
+  10 minutes a call may run. When it gives up it says how long the work
+  folder has been quiet.
+- `screen.py` results name the files the frame readers write
+  (`write_to`, `redo_write_to`), so the wait knows what to look for.
+- Steps with no decision between them are joined into one call.
+- Known cost: an agent or script that dies without writing its file is
+  noticed when the wait gives up, up to 9 minutes later, not at once.
+  None of 129 long script starts in 40 saved runs failed.
+
 ## 0.22.0 (2026-12-14)
 
 Every subtitle is now translated from scratch. Until now, a run that
