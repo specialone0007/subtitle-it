@@ -11,7 +11,8 @@ they are.
 - The language pack said a sentence over several cues may keep its verb
   for the last cue. The viewer reads one cue at a time, so a verb now
   waits one cue at most: over 3 or more cues the Turkish becomes short
-  sentences, each with its own verb.
+  sentences, each with its own verb. The reviewer and the listener keep
+  the same limit when they rewrite a sentence spread over several cues.
 - The pack and the reviewer said the source wins whenever it and the
   English disagree, so a literal word stayed where the English had the
   plain meaning (a soft word for dying, who "he" or "it" is, a habit or

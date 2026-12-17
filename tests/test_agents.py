@@ -109,6 +109,25 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_960
 
 
+def test_the_rules_a_viewer_fixed_stay_as_reworded():
+    # One 2026 film: a viewer fixed lines that three rules had produced.
+    # A sentence held its verb for the last of several cues; a literal
+    # word stayed where the English said it plainly; a Latin phrase was
+    # kept because the bible had no rule for foreign phrases.
+    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    assert "a verb may wait one cue, never two" in pack
+    assert "verb to the last cue; that is fine" not in pack
+    for name in ("reviewer.md", "listener.md"):
+        assert "one cue at most" in (AGENTS / name).read_text(encoding="utf-8")
+    reviewer = (AGENTS / "reviewer.md").read_text(encoding="utf-8")
+    assert "disagree on a fact, the source language wins" in pack
+    assert "disagree on a fact, the source wins" in reviewer
+    for text in (pack, reviewer):
+        assert "leaves to the scene" in text and "plainly too" in text
+    slang = (AGENTS / "bible-writer.md").read_text(encoding="utf-8").split("8. Slang and idioms:")[1].split("\n")[0]
+    assert "A Latin or other foreign phrase" in slang and "gets the Turkish people say" in slang
+
+
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
     text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     q7 = text.split("7. **Too fast?**")[1].split("\n\n")[0]
