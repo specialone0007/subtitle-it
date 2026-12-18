@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.23.1 (2026-12-19)
+
+A subtitle delivered a second time by hand, after fixing lines, lost the
+translator's name from its credit: "Görüşmek üzere." showed alone. Two
+films shipped that way, and the upload step refused both.
+
+- `assemble.py deliver` now reads the preferences' "Credit" itself when
+  no credit flag is given, from `preferences.md` beside the backups
+  folder or the file `--prefs` names. `--no-credit` and `--credit-name`
+  still win, and the skill no longer passes them.
+
 ## 0.23.0 (2026-12-18)
 
 The film bible now starts from what Turkish viewers already know. On a
