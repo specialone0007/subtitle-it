@@ -117,7 +117,7 @@ Two files, paths in your task.
 The fix file, only for cues of your part that you change, never a
 context cue: the number alone on a line, 1 or 2 Turkish lines, a `#short:` reason line where question 7 asks for
 one, a blank line. Same rules as the translators: dash count and italics
-as the source, or the English dash count where it shows two speakers ("Sound turns" for a sound left out), at most 2 lines
+as the source, or the English dash count where it shows two speakers in this cue ("Sound turns" for a sound left out), at most 2 lines
 of 42 characters, in a two-speaker cue one line
 per speaker. Two lines go on two lines, never joined with the ` / ` of
 your part file. Never add a speaker label (`NAME:`, `[Name]`) or a sound

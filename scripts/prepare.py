@@ -1258,11 +1258,13 @@ def build(
     source_marks_lyrics = src_pairs is not None and (
         bool(italic_source) or any(srt.is_lyric([ln]) for c in source for ln in srt.strip_hi(c.lines)[0])
     )
-    en_pairs = None
+    en_pairs, en_spills = None, set()
     if en_path and en_path.resolve() != timing_path.resolve():
         repairs["en"] = []
         en, _ = srt.parse(en_path, repairs["en"])
-        en_pairs = srt.pair(pairing_view(timing, came_with, en), en)
+        en_view = pairing_view(timing, came_with, en)
+        en_pairs = srt.pair(en_view, en)
+        en_spills = srt.spills(en_view, en_pairs)
         hearing_impaired["en"] = srt.hearing_impaired(en)["hearing_impaired"]
 
     # Each file is cleaned by its own flag: parentheses and labels in
@@ -1342,6 +1344,11 @@ def build(
                 row["source"] = timing_lines
             if not en_lines:
                 row["en"] = None
+        if c.n in en_spills:
+            # The English cue here runs into the next or the last cue, so
+            # its dashes may count a turn said there: the check takes the
+            # dash count from the source alone.
+            row["en_spills"] = True
         if f1 or f2 or f3:
             # The check reads this: a label or a description in parentheses
             # in the Turkish is a fail only where the source had tags.

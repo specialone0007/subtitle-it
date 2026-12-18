@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.22.3 (2026-12-18)
+
+Three check rules that undid good lines are corrected. On one 2026 film,
+15 lines where two people speak lost their dashes, the Turkish kept notes
+such as "(DUYULMUYOR)" from a plain source file, and a title card's colon
+was rewritten as if it named a speaker.
+
+- The dialogue-dash check also accepts the English cross-check cue's dash
+  count when that cue shows two speakers, so the Turkish may follow a
+  hearing-impaired English file where the timing file has no dashes. An
+  English cue that runs into a neighbouring cue does not count: its
+  second turn may be said there. The fail names the English count.
+- Hearing-impaired cleaning keeps both dashes when a speaker label stands
+  alone on its dash line and the speech is on the next line.
+- A note in parentheses all in capitals, with at least 5 capital letters,
+  goes from every source file, and the check fails a Turkish line that
+  still holds one. Short ones that can be said aloud ("TNT") stay.
+- The speaker-label check skips text on screen, so a title card with a
+  colon passes.
+
 ## 0.22.2 (2026-12-18)
 
 Three rules that made lines a viewer had to fix are corrected. On one

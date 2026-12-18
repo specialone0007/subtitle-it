@@ -2,6 +2,7 @@
 cross-check (often a hearing-impaired file) marks them: the dash check
 lets the Turkish follow either file."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -118,3 +119,36 @@ def test_the_fail_names_the_english_count(work: Path):
 def test_with_no_english_file_only_the_source_counts(tmp_path: Path):
     w = _work(tmp_path, with_en=False)
     assert _dash_fails(w, TR) == {1: "source 0, Turkish 2", 4: "source 0, Turkish 2"}
+
+
+# The timing file splits an exchange over two cues; the English has both
+# turns in one cue, which `srt.pair` gives to the first.
+SPLIT_TIMING = """1
+00:00:01,000 --> 00:00:02,000
+Are you hurt?
+
+2
+00:00:02,000 --> 00:00:03,000
+Not at all.
+"""
+
+SPLIT_EN = """1
+00:00:01,000 --> 00:00:03,000
+- Are you hurt?
+- Not at all.
+"""
+
+
+def test_an_english_cue_over_two_cues_gives_no_dashes(tmp_path: Path):
+    (tmp_path / "film.en.srt").write_text(SPLIT_TIMING, encoding="utf-8")
+    (tmp_path / "film.en.sdh.srt").write_text(SPLIT_EN, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "film.en.srt", None, tmp_path / "film.en.sdh.srt")
+    (w / "out").mkdir(exist_ok=True)
+    tr = {1: "- Yaralandın mı?\n- Hiç de değil.", 2: "Hiç de değil."}
+    assert _dash_fails(w, tr) == {1: "source 0, Turkish 2"}
+
+
+def test_an_english_cue_inside_its_own_cue_does_not_spill(work: Path):
+    rows = json.loads((work / "cues.json").read_text(encoding="utf-8"))
+    assert not any(r.get("en_spills") for r in rows)

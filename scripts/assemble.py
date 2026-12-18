@@ -847,9 +847,11 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         allowed = {src_dashes}
         # The English cross-check is a hearing-impaired file more often than
         # the timing file, and marks two speakers where the timing file has
-        # no dashes: the Turkish may follow it.
+        # no dashes: the Turkish may follow it. Not where the English cue
+        # runs into a neighbour, which may hold the second turn.
         en = rows[c.n]["en"]
-        en_dashes = srt.dialogue_dashes(en, prev_en.get(c.n)) if en and not speech else 0
+        en_ok = en and not speech and not rows[c.n].get("en_spills")
+        en_dashes = srt.dialogue_dashes(en, prev_en.get(c.n)) if en_ok else 0
         if en_dashes >= 2:
             allowed.add(en_dashes)
         if rows[c.n].get("sound_turn"):

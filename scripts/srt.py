@@ -525,6 +525,21 @@ def pair(timing: list[Cue], other: list[Cue], min_share: float = 0.3) -> dict[in
     return result
 
 
+def spills(timing: list[Cue], pairs: dict[int, list[Cue]], min_share: float = 0.3) -> set[int]:
+    """The timing cues whose paired cue of the other file runs into a
+    neighbouring timing cue: at least `min_share` of it lies under that
+    neighbour. Its text may hold the neighbour's words too, such as both
+    turns of an exchange the timing file splits in two. `timing` is sorted
+    by start, and `pairs` is `pair`'s result for it."""
+    out = set()
+    for i, t in enumerate(timing):
+        for o in pairs[t.n]:
+            for u in timing[max(i - 1, 0) : i + 2]:
+                if u is not t and min(u.end, o.end) - max(u.start, o.start) >= min_share * o.duration:
+                    out.add(t.n)
+    return out
+
+
 def overlapping_pairs(cues: list[Cue]) -> list[tuple[Cue, Cue]]:
     """Every two cues on screen at the same moment, the one that starts
     first (by start, then number) first. Cues that only touch, one ending

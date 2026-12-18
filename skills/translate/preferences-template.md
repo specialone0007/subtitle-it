@@ -39,8 +39,9 @@ auto
 Sound descriptions (`[door slams]`) and speaker labels (`MARA:`,
 `[Mara]`) from a hearing-impaired source file. `remove` takes them out
 of the text and of the Turkish, and leaves out cues that are only sounds.
-Square brackets go from every file; parentheses and labels in capitals
-only from a file that is hearing-impaired.
+Square brackets and notes in parentheses all in capitals (`(INAUDIBLE)`)
+go from every file; other parentheses and labels in capitals only from a
+file that is hearing-impaired.
 `keep` leaves the text as the source has it. One of: remove, keep.
 
 remove
