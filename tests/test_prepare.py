@@ -222,7 +222,7 @@ def test_a_short_sentence_cut_into_two_cues_is_one_line():
 
 def test_two_cues_that_are_not_one_short_sentence_stay_apart():
     # Not shown right after each other, or overlapping.
-    assert _two("And the only key", "was in her coat.", gap=prepare.WHOLE_GAP_MS + 1) is None
+    assert _two("And the only key", "was in her coat.", gap=prepare.JOIN_GAP_MS + 1) is None
     assert _two("And the only key", "was in her coat.", gap=-10) is None
     # The first part ends a sentence, or the second starts a new one.
     assert _two("And then she left.", "with the key.") is None
@@ -233,19 +233,34 @@ def test_two_cues_that_are_not_one_short_sentence_stay_apart():
     # The sentence goes on after the second part.
     assert _two("And the only key", "was in her coat,") is None
     assert _two("And the only key", "was in her coat") is None
-    # Too long to be a short sentence.
-    assert _two("And the only key to the harbour office", "was in the pocket of her coat.") is None
+    # Too long for the two lines of one cue.
+    assert _two("And the only key to the harbour office", "was in the inside pocket of her old winter coat.") is None
     # Two speakers, a song, a sound description, italics on one part only.
     assert _two("- And the only key", "was in her coat.") is None
     assert _two("♪ And the only key", "was in her coat. ♪") is None
     assert _two("And the only key", "(sighs) was in her coat.", hi=True) is None
     assert _two("<i>And the only key</i>", "was in her coat.") is None
     assert (
-        prepare.one_sentence(_c(1, 1000, 1800, "And the only key"), _c(2, 1900, 3500, "was in her coat,", "she said."), False)
+        prepare.one_sentence(_c(1, 1000, 1800, "And the only key"), _c(2, 1900, 3500, "- was in her coat,", "- No."), False)
         is None
     )
     # Together they would stay longer than a cue is shown.
     assert prepare.one_sentence(_c(1, 1000, 5000, "And the only key"), _c(2, 5000, 8100, "was in her coat."), False) is None
+
+
+def test_a_sentence_over_two_cues_of_two_lines_is_one_cue_when_it_fits_two_lines():
+    a = _c(1, 1000, 2600, "The ferry to the island", "leaves at dawn,")
+    b = _c(2, 2800, 4400, "so pack tonight", "and sleep early.")
+    assert prepare.one_sentence(a, b, False) == [
+        "The ferry to the island leaves at dawn,",
+        "so pack tonight and sleep early.",
+    ]
+    # Italics around both lines at once count as the cue in italics.
+    a = _c(1, 1000, 2600, "<i>The ferry to the island", "leaves at six,</i>")
+    b = _c(2, 2700, 4400, "<i>so pack tonight.</i>")
+    assert prepare.one_sentence(a, b, False) == ["<i>The ferry to the island leaves at six,</i>", "<i>so pack tonight.</i>"]
+    # Within the widest gap two cues of one sentence leave.
+    assert _two("And the only key", "was in her coat.", gap=prepare.JOIN_GAP_MS) == ["And the only key was in her coat."]
 
 
 def test_the_joined_cue_takes_both_parts_times_and_the_cues_are_numbered_again():
@@ -300,6 +315,19 @@ def test_build_shows_a_short_sentence_cut_in_two_as_one_cue(tmp_path: Path):
     assert [r.get("whole_sentence", False) for r in rows] == [False, True, False]
     timing, _ = srt.parse(w / "timing.srt")
     assert [(c.n, c.ts) for c in timing][1] == (2, "00:00:04,000 --> 00:00:06,500")
+
+
+def test_build_reads_a_file_that_wraps_every_cue_in_a_font_tag(tmp_path: Path):
+    styled = "\n".join(
+        f'<font face="sans-serif" size="52">{ln}</font>' if ln and not ln[0].isdigit() else ln for ln in WHOLE.splitlines()
+    )
+    (tmp_path / "en.srt").write_text(styled + "\n", encoding="utf-8")
+    w = tmp_path / "work"
+    summary = prepare.build(w, tmp_path / "en.srt", None, tmp_path / "en.srt")
+    assert (summary["cues"], summary["sentences_joined"]) == (3, 1)
+    rows = json.loads((w / "cues.json").read_text(encoding="utf-8"))
+    assert [r["source"] for r in rows] == [["Come in."], ["And the only key was in her coat."], ["Goodbye."]]
+    assert "font" not in (w / "timing.srt").read_text(encoding="utf-8")
 
 
 def test_build_joins_the_sentence_after_the_lines_are_retimed(tmp_path: Path):

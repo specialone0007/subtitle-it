@@ -80,6 +80,24 @@ def drop_override_tags(lines: list[str]) -> list[str]:
     return out
 
 
+# Tags that only style a line: a font, a colour, bold or underline. Some
+# files wrap every cue in one ("<font face=... size=52>"), which hid
+# every line from the checks that read the text whole. Italics stay: they
+# carry meaning (a voice off screen, a song).
+STYLE_TAG_RE = re.compile(r"</?(?:font|b|u|s)(?:\s[^>]*)?>", re.I)
+
+
+def drop_style_tags(lines: list[str]) -> list[str]:
+    """The lines without font, bold, underline or strike tags. A line that
+    held only a tag is gone."""
+    out = []
+    for ln in lines:
+        bare = STYLE_TAG_RE.sub("", ln)
+        if bare.strip() or not ln.strip():
+            out.append(bare)
+    return out
+
+
 def drop_music_notes(lines: list[str]) -> list[str]:
     """The lines without ♪ or ♫. In a musical nearly every line is sung,
     so the notes only clutter the screen. A line that held only notes is
@@ -1202,6 +1220,9 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
     drop = [m for m in PAREN_RE.finditer(rest) if (hi and not _paren_is_speech(rest, m)) or _caps_note(rest, m)]
     for m in reversed(drop):
         rest, found = rest[: m.start()] + "\x00" + rest[m.end() :], True
+    # "(in Russian): Long story" says how the line is said, with a colon as
+    # a label has: the colon goes with it, so no ": Long story" is left.
+    rest = re.sub(r"^\s*\x00\s*:\s*", "\x00", rest)
     if not re.search(r"\w", strip_tags(rest)) and re.search(r"[♪♫]", rest):
         rest, found = "", True  # music playing, no words: a sound description too
     if not found:
