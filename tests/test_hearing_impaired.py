@@ -100,7 +100,6 @@ SPEECH_OR_TAG = [
 ]
 
 
-
 @pytest.mark.parametrize(("line", "hi_text", "plain_text", "label"), SPEECH_OR_TAG)
 def test_clean_line_follows_the_files_flag(line, hi_text, plain_text, label):
     hi, plain = srt.clean_line(line, hi=True), srt.clean_line(line, hi=False)
@@ -158,6 +157,13 @@ def test_turkish_check_fails_a_note_in_capitals_in_any_cue():
         ("sound description", "remove the description in parentheses: (DUYULMUYOR) Mesaj ne?")
     ]
     assert assemble.hi_problems(["(AB) üyesi."], tagged=False) == []
+
+
+def test_turkish_check_reads_no_label_on_text_on_screen():
+    card = "HARBOUR LIGHTS: İKİNCİ GECE"
+    assert assemble.hi_problems([card], tagged=True, on_screen=True) == []
+    # The same text spoken would be a label put back.
+    assert [p[0] for p in assemble.hi_problems([card], tagged=True)] == ["speaker label"]
 
 
 def test_turkish_check_reads_not_a_name_words_as_text():
@@ -440,3 +446,14 @@ def test_keep_mode_leaves_labels_alone(films: Path):
     r = assemble.run_checks(w)
     assert r["hard_fail_count"] == 0, r["hard"]
     assert r["delivered_cues"] == 4
+
+
+def test_check_passes_a_title_card_with_a_colon(films: Path):
+    w = built(films)
+    path = w / "cues.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    rows[0]["on_screen"] = {"fr": ["HARBOUR LIGHTS : DEUXIÈME NUIT"]}
+    path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    assert rows[0]["tags_removed"]
+    (w / "out" / "tr_01.txt").write_text(GOOD.replace("Gel.", "HARBOUR LIGHTS: İKİNCİ GECE"), encoding="utf-8")
+    assert not [x for x in assemble.run_checks(w)["hard"] if x["check"] == "speaker label"]

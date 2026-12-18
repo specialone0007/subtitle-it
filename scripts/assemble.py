@@ -441,17 +441,19 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
     return marked
 
 
-def hi_problems(lines: list[str], tagged: bool) -> list[tuple[str, str]]:
+def hi_problems(lines: list[str], tagged: bool, on_screen: bool = False) -> list[tuple[str, str]]:
     """Hearing-impaired text in a Turkish cue. Square brackets are always
     one, and so is a note in parentheses all in capitals ("(DUYULMUYOR)").
     A speaker label at the start of a line, or a description in
     parentheses, is one only when the source cue had tags removed
-    (`tagged`): elsewhere "BÖLÜM 1: ..." or "(Orada mısın?)" is text. A cue
-    left with no words once cleaned is one too."""
+    (`tagged`): elsewhere "BÖLÜM 1: ..." or "(Orada mısın?)" is text. Text
+    on screen (`on_screen`) has no speaker: a title card's "HARBOUR LIGHTS:
+    İKİNCİ GECE" is no label. A cue left with no words once cleaned is one
+    too."""
     out = []
     for ln in lines:
         plain = srt.strip_tags(ln)
-        label = srt.clean_line(ln, hi=True).label
+        label = None if on_screen else srt.clean_line(ln, hi=True).label
         if label and (tagged or re.match(r"\s*(?:-\s*)?\[", plain)):
             out.append(("speaker label", f"remove the label '{label}': {ln}"))
         elif srt.SQUARE_RE.search(plain):
@@ -866,7 +868,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         ):
             h(c.n, "line-join slash", "a ' / ' from the listings is in the Turkish: write a real line break instead")
         if remove_hi:
-            for check, detail in hi_problems(tr, bool(rows[c.n].get("tags_removed"))):
+            for check, detail in hi_problems(tr, bool(rows[c.n].get("tags_removed")), bool(rows[c.n].get("on_screen"))):
                 h(c.n, check, detail)
         tr_plain = srt.strip_tags(" ".join(tr)).strip()
         ref_plain = srt.strip_tags(" ".join(ref)).strip()
