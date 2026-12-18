@@ -154,6 +154,13 @@ def test_term_renderings_join_the_senses_of_one_word_with_or_without_an_article(
         # A ";" inside parentheses belongs to the note.
         ('ağ (güvertedeki ağ; "deck net": güverte ağı)', "ağ", set()),
         ("fener (lighthouse keeper: fener bekçisi)", "fener", set()),
+        # A comma tail that says the word is kept is a note too.
+        ("Harbour Watch, unchanged", "Harbour Watch", set()),
+        ("Liman / Rıhtım, kept as is (pun at 527)", "Liman / Rıhtım", {527}),
+        ("Pier Nine, not translated", "Pier Nine", set()),
+        # A comma inside the Turkish stays part of it.
+        ("Merhaba, yabancı", "Merhaba, yabancı", set()),
+        ("Bay Arden, Bayan Cole", "Bay Arden, Bayan Cole", set()),
     ],
 )
 def test_rendering_and_exceptions_read_the_notes_apart(answer, rendering, exceptions):

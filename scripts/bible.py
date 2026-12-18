@@ -952,12 +952,17 @@ def parse_applies_to(value) -> set[int] | None | bool:
 
 
 MAP_RE = re.compile(r"=|->|→")
+# A comma tail that says the word stays as it is: "Harbour Watch,
+# unchanged". One test film's bible gave 21 false warnings this way, as if
+# the subtitle had to say "unchanged". A comma in the Turkish itself stays.
+KEPT_TAIL_RE = re.compile(r",\s*(?:unchanged|kept\b|as is\b|not translated|untranslated)", re.IGNORECASE)
 
 
 def _rendering_and_exceptions(answer: str) -> tuple[str, set[int]]:
     """The rendering an answer gives, and the cues its notes exempt. Notes
-    are what sits in parentheses and what follows the first ";" outside
-    them; the rendering is the rest. Cue numbers in the notes are
+    are what sits in parentheses, what follows the first ";" outside
+    them, and a comma tail that says the word is kept ("Harbour Watch,
+    unchanged"); the rendering is the rest. Cue numbers in the notes are
     exceptions: "Kaptan (the boat's name at cue 8 stays Skipper)", "muhbir; 1290
     keeps the pun". A ";" inside parentheses is part of the note: "ağ
     (güvertedeki ağ; güverte ağı)" renders "ağ"."""
@@ -972,8 +977,11 @@ def _rendering_and_exceptions(answer: str) -> tuple[str, set[int]]:
         (notes if depth else main).append(ch)
         if ch == ")" and depth:
             depth -= 1
+    rendering = "".join(main)
+    if tail := KEPT_TAIL_RE.search(rendering):
+        rendering, rest = rendering[: tail.start()], rendering[tail.start() :] + " " + rest
     notes_text = "".join(notes) + " " + rest
-    return " ".join("".join(main).split()), {int(x) for x in NUMBER_RE.findall(notes_text)}
+    return " ".join(rendering.split()), {int(x) for x in NUMBER_RE.findall(notes_text)}
 
 
 def _is_name(term: str) -> bool:
