@@ -355,7 +355,7 @@ fail.
 | `dialogue dashes` | The dashes that mark two speakers differ from the source and from an English cross-check that shows two speakers, except a marked sound turn left out with its dash |
 | Layout | The cue cannot be laid out in two lines of 42 characters |
 | Square brackets | With hearing-impaired tags on `remove` (the default), the Turkish holds `[` or `]` |
-| Speaker label or description | The Turkish holds a label or a parenthesis where the source cue had tags removed |
+| Speaker label or description | The Turkish holds a label or a parenthesis where the source cue had tags removed, or a note in parentheses all in capitals anywhere |
 | `line-join slash` | The Turkish holds a ` / ` that the source and English lines lack |
 | Only a sound description | With tags on `remove`, the cue has no words left once labels and descriptions are taken out |
 | `on-screen text` | On-screen text the build added as a cue has no cue that is delivered |

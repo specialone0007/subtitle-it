@@ -91,7 +91,14 @@ SPEECH_OR_TAG = [
     ("Yes (sighs) okay.", "Yes okay.", "Yes (sighs) okay.", None),
     ("[Door slams]", "", "", None),
     ("Fine. [door slams]", "Fine.", "Fine.", None),
+    # A note all in capitals goes from a plain file too; a short one can be
+    # a word said aloud, and one that asks or shouts is speech.
+    ("(INAUDIBLE) Where?", "Where?", "Where?", None),
+    ("(EN MANDARÍN) Ven aquí.", "Ven aquí.", "Ven aquí.", None),
+    ("Take the (TNT) now.", "Take the now.", "Take the (TNT) now.", None),
+    ("(HELP ME!)", "(HELP ME!)", "(HELP ME!)", None),
 ]
+
 
 
 @pytest.mark.parametrize(("line", "hi_text", "plain_text", "label"), SPEECH_OR_TAG)
@@ -144,6 +151,13 @@ def test_strip_hi_drops_sound_lines_and_an_orphan_dash():
 )
 def test_strip_hi_drops_a_description_that_runs_over_two_lines(lines, hi, left):
     assert srt.strip_hi(lines, hi)[0] == left
+
+
+def test_turkish_check_fails_a_note_in_capitals_in_any_cue():
+    assert assemble.hi_problems(["(DUYULMUYOR) Mesaj ne?"], tagged=False) == [
+        ("sound description", "remove the description in parentheses: (DUYULMUYOR) Mesaj ne?")
+    ]
+    assert assemble.hi_problems(["(AB) üyesi."], tagged=False) == []
 
 
 def test_turkish_check_reads_not_a_name_words_as_text():

@@ -443,7 +443,8 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
 
 def hi_problems(lines: list[str], tagged: bool) -> list[tuple[str, str]]:
     """Hearing-impaired text in a Turkish cue. Square brackets are always
-    one. A speaker label at the start of a line, or a description in
+    one, and so is a note in parentheses all in capitals ("(DUYULMUYOR)").
+    A speaker label at the start of a line, or a description in
     parentheses, is one only when the source cue had tags removed
     (`tagged`): elsewhere "BÖLÜM 1: ..." or "(Orada mısın?)" is text. A cue
     left with no words once cleaned is one too."""
@@ -455,7 +456,7 @@ def hi_problems(lines: list[str], tagged: bool) -> list[tuple[str, str]]:
             out.append(("speaker label", f"remove the label '{label}': {ln}"))
         elif srt.SQUARE_RE.search(plain):
             out.append(("sound description", f"remove the description in square brackets: {ln}"))
-        elif tagged and srt.paren_descriptions(ln):
+        elif (tagged and srt.paren_descriptions(ln)) or srt.caps_notes(ln):
             out.append(("sound description", f"remove the description in parentheses: {ln}"))
     if not out and lines and not srt.strip_hi(lines, tagged)[0]:
         out.append(("sound description", "the cue is only a sound description"))

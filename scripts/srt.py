@@ -558,8 +558,13 @@ SQUARE_RE = re.compile(r"\[[^\]]*\]")
 # One in parentheses: "(sighs)". Plain files use parentheses for speech too
 # ("I said (and I mean it) no."), so these go only from a hearing-impaired
 # file, and even there a parenthesis that reads as speech stays: see
-# _paren_is_speech.
+# _paren_is_speech. One all in capitals is a note in any file: see
+# caps_notes.
 PAREN_RE = re.compile(r"\([^)]*\)")
+# Capital letters a parenthesis needs before it counts as a note in a plain
+# file: "(INAUDIBLE)" and "(EN MANDARÍN)" are notes, while a short one such
+# as "(TNT)" or "(DEA)" can be a word said aloud and stays.
+CAPS_NOTE_LETTERS = 5
 # Tags and a dialogue dash in front of a line: "<i>- ".
 _LEAD_RE = re.compile(r"^(?P<tags>(?:\s*(?:<[^>]+>|\{\\[^}]*\}))*)\s*(?P<dash>-\s*)?")
 # A speaker label with a colon: "MARA:", "[MARA]:", "(MARA):",
@@ -845,6 +850,20 @@ def paren_descriptions(line: str) -> list[str]:
     return [m.group(0) for m in PAREN_RE.finditer(plain) if not _paren_is_speech(plain, m)]
 
 
+def _caps_note(rest: str, m: re.Match) -> bool:
+    """A parenthesis all in capitals that is no speech: "(INAUDIBLE)", "(EN
+    MANDARÍN)". Any file loses it, a plain one too (CAPS_NOTE_LETTERS)."""
+    inner = strip_tags(m.group(0)[1:-1])
+    upper = sum(ch.isupper() for ch in inner)
+    return upper >= CAPS_NOTE_LETTERS and not any(ch.islower() for ch in inner) and not _paren_is_speech(rest, m)
+
+
+def caps_notes(line: str) -> list[str]:
+    """The notes in parentheses all in capitals that every file loses."""
+    plain = strip_tags(line)
+    return [m.group(0) for m in PAREN_RE.finditer(plain) if _caps_note(plain, m)]
+
+
 def _bracket_name(m: re.Match) -> str | None:
     words = m.group("name").split()
     # A bracket in capitals with no colon is a sound: "[IN SPANISH] Hola.",
@@ -872,7 +891,8 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
     bracketed name in front of speech ("[Mara] Hi.", "[Guard 2] Hi.") and
     music notes with no words. Only in a hearing-impaired file: a speaker
     label in capitals ("- MARA: Hi." becomes "- Hi.") and descriptions in
-    parentheses that are not speech. In a plain file a label in capitals
+    parentheses that are not speech. A note in parentheses all in capitals
+    ("(INAUDIBLE)") goes from every file. In a plain file a label in capitals
     is still returned as the speaker hint, and its text stays. Capitals
     before a colon that do not look like a name ("OK:", "DAY 3:") are text
     in either file. Tags and the dialogue dash stay. A line with no word
@@ -901,10 +921,9 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
     # its space.
     if SQUARE_RE.search(rest):
         rest, found = SQUARE_RE.sub("\x00", rest), True
-    if hi:
-        drop = [m for m in PAREN_RE.finditer(rest) if not _paren_is_speech(rest, m)]
-        for m in reversed(drop):
-            rest, found = rest[: m.start()] + "\x00" + rest[m.end() :], True
+    drop = [m for m in PAREN_RE.finditer(rest) if (hi and not _paren_is_speech(rest, m)) or _caps_note(rest, m)]
+    for m in reversed(drop):
+        rest, found = rest[: m.start()] + "\x00" + rest[m.end() :], True
     if not re.search(r"\w", strip_tags(rest)) and re.search(r"[♪♫]", rest):
         rest, found = "", True  # music playing, no words: a sound description too
     if not found:
