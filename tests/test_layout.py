@@ -426,6 +426,54 @@ def test_deliver_cli_passes_the_credit_flags(tmp_path: Path):
     assert json.loads((w / "delivered.json").read_text(encoding="utf-8"))["credit"] is False
 
 
+def test_credit_from_prefs_reads_the_credit_section(tmp_path: Path):
+    prefs = tmp_path / "preferences.md"
+    assert assemble.credit_from_prefs(prefs) == (True, "")  # no file
+    intro = "## Credit\n\nWrite `on` or `off` on the first line.\n\n"
+    for body, want in [
+        ("on\nharbourfan\n\n## Learned rules\n- one\n", (True, "harbourfan")),
+        ("on\n\n## Learned rules\n- one\n", (True, "")),
+        ("off\nharbourfan\n", (False, "")),
+        ("  On  \n  harbour fan  \n", (True, "harbour fan")),
+        ("no on or off here\n", (True, "")),
+    ]:
+        prefs.write_text("# Preferences\n\n## Songs\n\noff\n\n" + intro + body, encoding="utf-8")
+        assert assemble.credit_from_prefs(prefs) == want, body
+    # Another section's on or off is not the credit's.
+    prefs.write_text("## Songs\n\noff\nall\n", encoding="utf-8")
+    assert assemble.credit_from_prefs(prefs) == (True, "")
+
+
+def test_deliver_cli_takes_the_credit_from_the_preferences(tmp_path: Path):
+    (tmp_path / "fr.srt").write_text(FR_LATE, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "fr.srt", None, None)
+    prepare.chunks(w, target=250)
+    (w / "out" / "tr_01.txt").write_text(TR, encoding="utf-8")
+    assemble.run_checks(w)
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "preferences.md").write_text("## Credit\n\non\nspecialone0007\n", encoding="utf-8")
+    dest, res = tmp_path / "Film.srt", tmp_path / "res.json"
+    base = ["--result", str(res), "deliver", "--work", str(w), "--dest", str(dest), "--backups", str(config / "backups")]
+    # No credit flag, as in a delivery run by hand: the name still comes.
+    assemble.main(base)
+    shown, _ = srt.parse(dest)
+    assert shown[0].lines == HELLO and shown[-1].lines == BYE
+    assert json.loads(res.read_text(encoding="utf-8"))["credit_name"] == "specialone0007"
+    # --prefs names another file; off there means no credit.
+    other = tmp_path / "other.md"
+    other.write_text("## Credit\n\noff\n", encoding="utf-8")
+    assemble.main(base + ["--prefs", str(other)])
+    assert json.loads(res.read_text(encoding="utf-8"))["credit"] is False
+    # A mistyped --prefs stops the run instead of dropping the name.
+    with pytest.raises(SystemExit, match="--prefs names no file"):
+        assemble.main(base + ["--prefs", str(tmp_path / "missing.md")])
+    # A flag wins over the preferences.
+    assemble.main(base + ["--credit-name", "harbourfan"])
+    assert json.loads(res.read_text(encoding="utf-8"))["credit_name"] == "harbourfan"
+
+
 def test_deliver_holds_the_closing_credit_to_the_video(tmp_path: Path, monkeypatch):
     (tmp_path / "fr.srt").write_text(FR_LATE, encoding="utf-8")
     w = tmp_path / "work"

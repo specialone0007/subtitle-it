@@ -9,7 +9,7 @@ deliver the result next to the video.
     uv run assemble.py reviewparts --work W [--size 250]
     uv run assemble.py reviews     --work W
     uv run assemble.py deliver     --work W --dest FILM.srt --backups DIR [--force] [--video FILM.mkv]
-                                   [--no-credit] [--credit-name NAME]
+                                   [--no-credit] [--credit-name NAME] [--prefs PREFERENCES.md]
     uv run assemble.py where       --work W --cues 12,340
     uv run assemble.py fixround    --work W --round r1
     uv run assemble.py listenparts --work W [--size 250]
@@ -32,7 +32,11 @@ first line (when the silence allows it) and one after the last
 translated line, on the cut to black before the end cards when the
 picture shows one (inside the video's length when --video gives a video
 ffprobe can read). On-screen text well into the end cards, such as the
-title shown again, may follow it.
+title shown again, may follow it. With neither --no-credit nor
+--credit-name, the credit is the preferences' "Credit" (--prefs, by
+default preferences.md beside the backups folder), so a delivery run by
+hand credits the same name as the skill's. A --prefs file that is not
+there stops the delivery.
 W/cue_map.json maps each draft number to the timing file's cue; `deliver`
 writes it as W/delivered_map.json, numbered around the credit cues,
 which are listed under "credits", and `where` answers
@@ -2057,6 +2061,34 @@ def credit_lines(greeting: str, translator: str = "") -> list[str]:
     return [greeting, translator] if translator else [greeting]
 
 
+CREDIT_HEADING = "## Credit"
+
+
+def credit_from_prefs(prefs: Path) -> tuple[bool, str]:
+    """The preferences' "Credit": (on, name). Its first line that is only
+    `on` or `off` decides, and the next line with text in the section is the
+    name. No file, no section or no such line means on with no name, as a
+    preferences file from before the credit existed."""
+    if not prefs.is_file():
+        return True, ""
+    inside, on, name = False, None, ""
+    for line in prefs.read_text(encoding="utf-8-sig").splitlines():
+        text = line.strip()
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = text == CREDIT_HEADING
+        elif not inside or not text:
+            continue
+        elif on is None:
+            if text.lower() in ("on", "off"):
+                on = text.lower() == "on"
+        else:
+            name = text
+            break
+    return (True, "") if on is None else (on, name if on else "")
+
+
 def story_end(cues: list[srt.Cue], on_screen: set[int]) -> int | None:
     """The end of the last cue that is not on-screen text (a kept song
     counts as story), or None with no such cue. `screen.py ends` looks for
@@ -2532,10 +2564,9 @@ def main(argv: list[str] | None = None) -> None:
     d.add_argument("--backups", type=result.path, required=True)
     d.add_argument("--force", action="store_true")
     d.add_argument("--video", type=result.path, help="the film; pass it only when --dest is the default name next to it")
-    d.add_argument("--no-credit", dest="credit", action="store_false", help="add no opening and closing credit")
-    d.add_argument(
-        "--credit-name", default="", help="the translator the credit names under its greeting; none: the greeting alone"
-    )
+    d.add_argument("--no-credit", dest="credit", action="store_false", default=None, help="add no opening and closing credit")
+    d.add_argument("--credit-name", help="the translator the credit names under its greeting; default: the preferences'")
+    d.add_argument("--prefs", type=result.path, help="preferences.md, read for the credit; default: beside the backups folder")
     wh = sub.add_parser("where")
     wh.add_argument("--work", type=result.path, required=True)
     wh.add_argument("--cues", required=True, help="comma-separated cue numbers of the timing file")
@@ -2578,7 +2609,17 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "fixround":
         result.emit(fix_round(a.work, a.round), a.result)
     else:
-        result.emit(deliver(a.work, a.dest, a.backups, a.force, a.video, a.credit, a.credit_name), a.result)
+        # A flag wins; with none, the preferences decide, so a delivery run
+        # by hand never drops the name the skill's own delivery would give.
+        if a.credit is None and a.credit_name is None:
+            # A file named on purpose must be there; only the default place
+            # may be missing, as on a setup from before the credit existed.
+            if a.prefs is not None and not a.prefs.is_file():
+                raise SystemExit(f"--prefs names no file: {a.prefs}")
+            credit, name = credit_from_prefs(a.prefs or a.backups.parent / "preferences.md")
+        else:
+            credit, name = a.credit is not False, a.credit_name or ""
+        result.emit(deliver(a.work, a.dest, a.backups, a.force, a.video, credit, name), a.result)
 
 
 if __name__ == "__main__":
