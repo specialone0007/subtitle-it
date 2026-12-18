@@ -527,15 +527,17 @@ def pair(timing: list[Cue], other: list[Cue], min_share: float = 0.3) -> dict[in
 
 def spills(timing: list[Cue], pairs: dict[int, list[Cue]], min_share: float = 0.3) -> set[int]:
     """The timing cues whose paired cue of the other file runs into a
-    neighbouring timing cue: at least `min_share` of it lies under that
-    neighbour. Its text may hold the neighbour's words too, such as both
-    turns of an exchange the timing file splits in two. `timing` is sorted
+    neighbouring timing cue: the overlap covers at least `min_share` of
+    either cue, as in `pair`. Its text may hold the neighbour's words too,
+    such as both turns of an exchange the timing file splits in two, the
+    second often a short reply. `timing` is sorted
     by start, and `pairs` is `pair`'s result for it."""
     out = set()
     for i, t in enumerate(timing):
         for o in pairs[t.n]:
             for u in timing[max(i - 1, 0) : i + 2]:
-                if u is not t and min(u.end, o.end) - max(u.start, o.start) >= min_share * o.duration:
+                ov = min(u.end, o.end) - max(u.start, o.start)
+                if u is not t and ov > 0 and (ov >= min_share * o.duration or ov >= min_share * u.duration):
                     out.add(t.n)
     return out
 

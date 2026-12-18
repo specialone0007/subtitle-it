@@ -149,6 +149,32 @@ def test_an_english_cue_over_two_cues_gives_no_dashes(tmp_path: Path):
     assert _dash_fails(w, tr) == {1: "source 0, Turkish 2"}
 
 
+SHORT_REPLY_TIMING = """1
+00:00:01,000 --> 00:00:02,600
+Are you hurt?
+
+2
+00:00:02,600 --> 00:00:03,200
+No.
+"""
+
+SHORT_REPLY_EN = """1
+00:00:01,000 --> 00:00:03,000
+- Are you hurt?
+- No.
+"""
+
+
+def test_a_short_reply_in_the_next_cue_gives_no_dashes(tmp_path: Path):
+    # Only 20% of the English cue lies under cue 2, but 67% of cue 2.
+    (tmp_path / "film.en.srt").write_text(SHORT_REPLY_TIMING, encoding="utf-8")
+    (tmp_path / "film.en.sdh.srt").write_text(SHORT_REPLY_EN, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "film.en.srt", None, tmp_path / "film.en.sdh.srt")
+    (w / "out").mkdir(exist_ok=True)
+    assert _dash_fails(w, {1: "- Yaralandın mı?\n- Hayır.", 2: "Hayır."}) == {1: "source 0, Turkish 2"}
+
+
 def test_an_english_cue_inside_its_own_cue_does_not_spill(work: Path):
     rows = json.loads((work / "cues.json").read_text(encoding="utf-8"))
     assert not any(r.get("en_spills") for r in rows)
