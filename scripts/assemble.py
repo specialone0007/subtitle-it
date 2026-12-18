@@ -497,12 +497,6 @@ def _runs_on(lines: list[str]) -> bool:
     return any(ln and (ln.endswith(("...", "…")) or not SENTENCE_END_RE.search(ln)) for ln in ends)
 
 
-# A part number written as an ordinal: "birinci bölüm", "2. bölüm".
-ORDINAL_PART_RE = re.compile(
-    r"(?:\b(?:birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|dokuzuncu|onuncu)|\d+\.)\s*bölüm"
-)
-
-
 def _says_term(said: str, term: str) -> bool:
     """The casefolded source text says the term, in any common English form."""
     return bool(re.search(r"(?<!\w)" + re.escape(term) + r"(?:s|es|ed|ing|'s)?(?!\w)", said))
@@ -1005,7 +999,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             text = " ".join(drafted[n])
             if not turkish.has_rendering(text, name, every=True):
                 w(n, "title card", f"a title card shows the Turkish release title '{name}' from the bible")
-            if ORDINAL_PART_RE.search(turkish.lower(text)):
+            if turkish.ordinal_part(text):
                 w(n, "title card", "a part number reads 'BÖLÜM BİR', 'BÖLÜM İKİ', never 'BİRİNCİ BÖLÜM'")
     bible_words = " ".join(a for answers in renderings.values() for a in answers)
     for n, used, usual, count in turkish.family_drift(drafted, bible_words):

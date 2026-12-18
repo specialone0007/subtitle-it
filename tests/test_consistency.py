@@ -1155,16 +1155,18 @@ def test_title_cards_carry_the_turkish_release_title(tmp_path: Path):
     # The card's source is in another language: no term is said, the
     # cards the decision lists are checked all the same.
     source = ["FAROS DEL PUERTO", "Hold the line.", "FAROS DEL PUERTO", "FAROS DEL PUERTO", "FAROS DEL PUERTO"]
+    source += ["FAROS DEL PUERTO"]
     tr = [
         "LİMAN IŞIKLARI: BÖLÜM İKİ",  # 1: the release title, in capitals
         "Hattı tut.",  # 2: not a card
         "LİMAN FENERLERİ",  # 3: a word-for-word card
         "LİMAN IŞIKLARI: İKİNCİ BÖLÜM",  # 4: the part as an ordinal
         "LİMAN IŞIKLARI: BÖLÜM İKİ",  # 5: the closing card, as the opening one
+        "LİMAN IŞIKLARI: BÖLÜM İKİ / 2. BÖLÜM",  # 6: the part as a numbered ordinal
     ]
     w = make_work(tmp_path, source, tr)
-    (w / "decisions.json").write_text(json.dumps(title_bible([1, "3-5"])), encoding="utf-8")
-    assert sorted(warned(w, "title card")) == [3, 4]
+    (w / "decisions.json").write_text(json.dumps(title_bible([1, "3-6"])), encoding="utf-8")
+    assert sorted(warned(w, "title card")) == [3, 4, 6]
     # The title is no term for the term check.
     assert not bible.term_rules(w)
 
@@ -1173,6 +1175,21 @@ def test_title_cards_carry_the_turkish_release_title(tmp_path: Path):
 def test_the_title_decision_lists_its_cards(value):
     d = {**term(bible.TITLE_ID, 'Turkish release title for "Harbour Lights"?', "Liman Işıkları"), "applies_to": value}
     assert any("title cards" in p for p in bible.check_decision(d, "decisions.json term:title"))
+
+
+@pytest.mark.parametrize(
+    ("answer", "refused"),
+    [
+        ("Liman Işıkları: Bölüm İki", False),
+        ("Liman Işıkları: İkinci Bölüm", True),
+        ("LİMAN IŞIKLARI: 2. BÖLÜM", True),
+    ],
+)
+def test_the_title_decision_writes_the_part_as_bolum_iki(answer, refused):
+    # Every card must hold every word of the answer: an ordinal answer
+    # would warn on every card, however the card is written.
+    d = {**term(bible.TITLE_ID, 'Turkish release title for "Harbour Lights"?', answer), "applies_to": [1]}
+    assert any("part number" in p for p in bible.check_decision(d, "decisions.json term:title")) == refused
 
 
 def test_title_cards_need_the_decision(tmp_path: Path):

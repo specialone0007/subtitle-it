@@ -49,6 +49,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
+import turkish  # noqa: E402
 
 KINDS = {"address", "voice", "name", "term"}
 # The term decision for the film's title cards: its answer is the Turkish
@@ -121,6 +122,10 @@ def check_decision(d: dict, where: str, full: bool = True, allowed: set[str] = C
             problems.append(f'{where}: applies_to is "film" or a list of cue numbers and ranges ("120-135")')
         if d["id"] == TITLE_ID and (d.get("kind") != "term" or not parse_applies_to(d.get("applies_to"))):
             problems.append(f"{where}: the title decision is a term decision whose applies_to lists the title cards")
+        if d["id"] == TITLE_ID and isinstance(d.get("answer"), str) and turkish.ordinal_part(d["answer"]):
+            # Every card must hold every word of the answer, so an ordinal
+            # answer would warn on every card, however it is written.
+            problems.append(f"{where}: the title's part number reads 'Bölüm İki', never 'İkinci Bölüm'")
     if not isinstance(d.get("evidence"), list) or not all(isinstance(n, int) for n in d.get("evidence", [None])):
         problems.append(f"{where}: evidence is a list of cue numbers")
     if d.get("confidence") not in allowed:

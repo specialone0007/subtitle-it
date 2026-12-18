@@ -11,7 +11,8 @@ book's terms were chosen from memory.
   Turkey and records it as the `term:title` decision, with the title
   cards it covers. A new `title card` warning holds each of those cards
   to every word of it, and to a part number written "BÖLÜM İKİ", never
-  "İKİNCİ BÖLÜM".
+  "İKİNCİ BÖLÜM". The bible refuses a title answer that writes the part
+  that way.
 - For a sequel, the bible writer reads the earlier film's work folder
   (its bible, decisions, glossary and the delivered subtitle with the
   user's fixes) and keeps its names, terms and sen/siz unless the film
