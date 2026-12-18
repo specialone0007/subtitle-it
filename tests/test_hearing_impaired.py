@@ -91,6 +91,12 @@ SPEECH_OR_TAG = [
     ("Yes (sighs) okay.", "Yes okay.", "Yes (sighs) okay.", None),
     ("[Door slams]", "", "", None),
     ("Fine. [door slams]", "Fine.", "Fine.", None),
+    # A note all in capitals goes from a plain file too; a short one can be
+    # a word said aloud, and one that asks or shouts is speech.
+    ("(INAUDIBLE) Where?", "Where?", "Where?", None),
+    ("(EN MANDARÍN) Ven aquí.", "Ven aquí.", "Ven aquí.", None),
+    ("Take the (TNT) now.", "Take the now.", "Take the (TNT) now.", None),
+    ("(HELP ME!)", "(HELP ME!)", "(HELP ME!)", None),
 ]
 
 
@@ -101,6 +107,22 @@ def test_clean_line_follows_the_files_flag(line, hi_text, plain_text, label):
     assert (plain.text, plain.label) == (plain_text, label)
     # Nothing removed means nothing found: the line counts as untouched.
     assert plain.found == (plain_text != line)
+
+
+@pytest.mark.parametrize(
+    ("lines", "left"),
+    [
+        (["- [Captain] Raise the sail.", "- [Deckhand]", "Aye, Captain."], ["- Raise the sail.", "- Aye, Captain."]),
+        (["- Strike!", "- [Guard]", "<i>Yes, sir.</i>"], ["- Strike!", "<i>- Yes, sir.</i>"]),
+        (["- [Guard]", "Stop there.", "- Why?"], ["- Stop there.", "- Why?"]),
+        # The speaker's line below has its own dash: nothing to pass on.
+        (["- [Guard]", "- Stop there.", "- Why?"], ["- Stop there.", "- Why?"]),
+        # A sound turn at the end leaves one speaker, with no dash.
+        (["- Hartley!", "- [gasps]"], ["Hartley!"]),
+    ],
+)
+def test_a_dash_line_left_empty_passes_its_dash_on(lines, left):
+    assert srt.strip_hi(lines)[0] == left
 
 
 def test_strip_hi_drops_sound_lines_and_an_orphan_dash():
@@ -128,6 +150,20 @@ def test_strip_hi_drops_sound_lines_and_an_orphan_dash():
 )
 def test_strip_hi_drops_a_description_that_runs_over_two_lines(lines, hi, left):
     assert srt.strip_hi(lines, hi)[0] == left
+
+
+def test_turkish_check_fails_a_note_in_capitals_in_any_cue():
+    assert assemble.hi_problems(["(DUYULMUYOR) Mesaj ne?"], tagged=False) == [
+        ("sound description", "remove the description in parentheses: (DUYULMUYOR) Mesaj ne?")
+    ]
+    assert assemble.hi_problems(["(AB) üyesi."], tagged=False) == []
+
+
+def test_turkish_check_reads_no_label_on_text_on_screen():
+    card = "HARBOUR LIGHTS: İKİNCİ GECE"
+    assert assemble.hi_problems([card], tagged=True, on_screen=True) == []
+    # The same text spoken would be a label put back.
+    assert [p[0] for p in assemble.hi_problems([card], tagged=True)] == ["speaker label"]
 
 
 def test_turkish_check_reads_not_a_name_words_as_text():
@@ -410,3 +446,14 @@ def test_keep_mode_leaves_labels_alone(films: Path):
     r = assemble.run_checks(w)
     assert r["hard_fail_count"] == 0, r["hard"]
     assert r["delivered_cues"] == 4
+
+
+def test_check_passes_a_title_card_with_a_colon(films: Path):
+    w = built(films)
+    path = w / "cues.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    rows[0]["on_screen"] = {"fr": ["HARBOUR LIGHTS : DEUXIÈME NUIT"]}
+    path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    assert rows[0]["tags_removed"]
+    (w / "out" / "tr_01.txt").write_text(GOOD.replace("Gel.", "HARBOUR LIGHTS: İKİNCİ GECE"), encoding="utf-8")
+    assert not [x for x in assemble.run_checks(w)["hard"] if x["check"] == "speaker label"]

@@ -525,6 +525,23 @@ def pair(timing: list[Cue], other: list[Cue], min_share: float = 0.3) -> dict[in
     return result
 
 
+def spills(timing: list[Cue], pairs: dict[int, list[Cue]], min_share: float = 0.3) -> set[int]:
+    """The timing cues whose paired cue of the other file runs into a
+    neighbouring timing cue: the overlap covers at least `min_share` of
+    either cue, as in `pair`. Its text may hold the neighbour's words too,
+    such as both turns of an exchange the timing file splits in two, the
+    second often a short reply. `timing` is sorted
+    by start, and `pairs` is `pair`'s result for it."""
+    out = set()
+    for i, t in enumerate(timing):
+        for o in pairs[t.n]:
+            for u in timing[max(i - 1, 0) : i + 2]:
+                ov = min(u.end, o.end) - max(u.start, o.start)
+                if u is not t and ov > 0 and (ov >= min_share * o.duration or ov >= min_share * u.duration):
+                    out.add(t.n)
+    return out
+
+
 def overlapping_pairs(cues: list[Cue]) -> list[tuple[Cue, Cue]]:
     """Every two cues on screen at the same moment, the one that starts
     first (by start, then number) first. Cues that only touch, one ending
@@ -558,8 +575,13 @@ SQUARE_RE = re.compile(r"\[[^\]]*\]")
 # One in parentheses: "(sighs)". Plain files use parentheses for speech too
 # ("I said (and I mean it) no."), so these go only from a hearing-impaired
 # file, and even there a parenthesis that reads as speech stays: see
-# _paren_is_speech.
+# _paren_is_speech. One all in capitals is a note in any file: see
+# caps_notes.
 PAREN_RE = re.compile(r"\([^)]*\)")
+# Capital letters a parenthesis needs before it counts as a note in a plain
+# file: "(INAUDIBLE)" and "(EN MANDARÍN)" are notes, while a short one such
+# as "(TNT)" or "(DEA)" can be a word said aloud and stays.
+CAPS_NOTE_LETTERS = 5
 # Tags and a dialogue dash in front of a line: "<i>- ".
 _LEAD_RE = re.compile(r"^(?P<tags>(?:\s*(?:<[^>]+>|\{\\[^}]*\}))*)\s*(?P<dash>-\s*)?")
 # A speaker label with a colon: "MARA:", "[MARA]:", "(MARA):",
@@ -845,6 +867,20 @@ def paren_descriptions(line: str) -> list[str]:
     return [m.group(0) for m in PAREN_RE.finditer(plain) if not _paren_is_speech(plain, m)]
 
 
+def _caps_note(rest: str, m: re.Match) -> bool:
+    """A parenthesis all in capitals that is no speech: "(INAUDIBLE)", "(EN
+    MANDARÍN)". Any file loses it, a plain one too (CAPS_NOTE_LETTERS)."""
+    inner = strip_tags(m.group(0)[1:-1])
+    upper = sum(ch.isupper() for ch in inner)
+    return upper >= CAPS_NOTE_LETTERS and not any(ch.islower() for ch in inner) and not _paren_is_speech(rest, m)
+
+
+def caps_notes(line: str) -> list[str]:
+    """The notes in parentheses all in capitals that every file loses."""
+    plain = strip_tags(line)
+    return [m.group(0) for m in PAREN_RE.finditer(plain) if _caps_note(plain, m)]
+
+
 def _bracket_name(m: re.Match) -> str | None:
     words = m.group("name").split()
     # A bracket in capitals with no colon is a sound: "[IN SPANISH] Hola.",
@@ -872,7 +908,8 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
     bracketed name in front of speech ("[Mara] Hi.", "[Guard 2] Hi.") and
     music notes with no words. Only in a hearing-impaired file: a speaker
     label in capitals ("- MARA: Hi." becomes "- Hi.") and descriptions in
-    parentheses that are not speech. In a plain file a label in capitals
+    parentheses that are not speech. A note in parentheses all in capitals
+    ("(INAUDIBLE)") goes from every file. In a plain file a label in capitals
     is still returned as the speaker hint, and its text stays. Capitals
     before a colon that do not look like a name ("OK:", "DAY 3:") are text
     in either file. Tags and the dialogue dash stay. A line with no word
@@ -901,10 +938,9 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
     # its space.
     if SQUARE_RE.search(rest):
         rest, found = SQUARE_RE.sub("\x00", rest), True
-    if hi:
-        drop = [m for m in PAREN_RE.finditer(rest) if not _paren_is_speech(rest, m)]
-        for m in reversed(drop):
-            rest, found = rest[: m.start()] + "\x00" + rest[m.end() :], True
+    drop = [m for m in PAREN_RE.finditer(rest) if (hi and not _paren_is_speech(rest, m)) or _caps_note(rest, m)]
+    for m in reversed(drop):
+        rest, found = rest[: m.start()] + "\x00" + rest[m.end() :], True
     if not re.search(r"\w", strip_tags(rest)) and re.search(r"[♪♫]", rest):
         rest, found = "", True  # music playing, no words: a sound description too
     if not found:
@@ -974,17 +1010,29 @@ def strip_hi(lines: list[str], hi: bool = True) -> tuple[list[str], list[str], b
     hearing-impaired one. A description that runs over two lines goes too
     (see close_spans). Returns
     (lines, label names in order, whether anything was found). Lines left
-    empty are dropped. When a two-speaker cue keeps one speaker's line only,
-    that line loses its dialogue dash: one speaker gets none."""
+    empty are dropped. In a two-speaker cue, a dash line left empty passes
+    its dash to the speech on the next line, which has none: "- [Guard]" /
+    "Stop there." is that speaker's turn. When a two-speaker cue keeps one
+    speaker's line only, that line loses its dialogue dash: one speaker
+    gets none."""
     out, names, found = [], [], False
+    two = dash_lines(lines) >= 2
+    carry = False  # a dash line was left empty: its turn goes on below
     for ln in close_spans(lines, hi):
         c = clean_line(ln, hi)
         found |= c.found
         if c.label:
             names.append(c.label)
         if c.text:
-            out.append(c.text)
-    if dash_lines(lines) >= 2 and dash_lines(out) == 1:
+            text = c.text
+            if carry and not is_dash_line(text):
+                lead = _LEAD_RE.match(text)
+                text = lead.group("tags") + "- " + text[lead.end() :]
+            out.append(text)
+            carry = False
+        elif two and is_dash_line(ln):
+            carry = True
+    if two and dash_lines(out) == 1:
         out = [undash(ln) for ln in out]
     return out, names, found
 

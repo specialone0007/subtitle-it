@@ -441,21 +441,24 @@ def sound_only_cues(work: Path, rows: dict[int, dict]) -> set[int]:
     return marked
 
 
-def hi_problems(lines: list[str], tagged: bool) -> list[tuple[str, str]]:
+def hi_problems(lines: list[str], tagged: bool, on_screen: bool = False) -> list[tuple[str, str]]:
     """Hearing-impaired text in a Turkish cue. Square brackets are always
-    one. A speaker label at the start of a line, or a description in
+    one, and so is a note in parentheses all in capitals ("(DUYULMUYOR)").
+    A speaker label at the start of a line, or a description in
     parentheses, is one only when the source cue had tags removed
-    (`tagged`): elsewhere "BÖLÜM 1: ..." or "(Orada mısın?)" is text. A cue
-    left with no words once cleaned is one too."""
+    (`tagged`): elsewhere "BÖLÜM 1: ..." or "(Orada mısın?)" is text. Text
+    on screen (`on_screen`) has no speaker: a title card's "HARBOUR LIGHTS:
+    İKİNCİ GECE" is no label. A cue left with no words once cleaned is one
+    too."""
     out = []
     for ln in lines:
         plain = srt.strip_tags(ln)
-        label = srt.clean_line(ln, hi=True).label
+        label = None if on_screen else srt.clean_line(ln, hi=True).label
         if label and (tagged or re.match(r"\s*(?:-\s*)?\[", plain)):
             out.append(("speaker label", f"remove the label '{label}': {ln}"))
         elif srt.SQUARE_RE.search(plain):
             out.append(("sound description", f"remove the description in square brackets: {ln}"))
-        elif tagged and srt.paren_descriptions(ln):
+        elif (tagged and srt.paren_descriptions(ln)) or srt.caps_notes(ln):
             out.append(("sound description", f"remove the description in parentheses: {ln}"))
     if not out and lines and not srt.strip_hi(lines, tagged)[0]:
         out.append(("sound description", "the cue is only a sound description"))
@@ -801,6 +804,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     by_start = sorted(kept, key=lambda c: (c.start, c.n))
     next_start = {a.n: b.start for a, b in zip(by_start, by_start[1:])}
     prev_lines = {b.n: a.lines for a, b in zip(by_start, by_start[1:])}
+    prev_en = {b.n: rows[a.n]["en"] for a, b in zip(by_start, by_start[1:])}
     parts: dict[int, list[layout.Part]] = {}
     extended = sound_turns = sound_turns_dropped = 0
     for c in kept:
@@ -841,6 +845,15 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             w(c.n, "song mark on speech", "no track marks this cue as sung and it is no kept song: leave the ♪ out")
         src_dashes = 0 if speech and srt.dash_lines(src) < 2 else srt.dialogue_dashes(src, prev_lines.get(c.n))
         allowed = {src_dashes}
+        # The English cross-check is a hearing-impaired file more often than
+        # the timing file, and marks two speakers where the timing file has
+        # no dashes: the Turkish may follow it. Not where the English cue
+        # runs into a neighbour, which may hold the second turn.
+        en = rows[c.n]["en"]
+        en_ok = en and not speech and not rows[c.n].get("en_spills")
+        en_dashes = srt.dialogue_dashes(en, prev_en.get(c.n)) if en_ok else 0
+        if en_dashes >= 2:
+            allowed.add(en_dashes)
         if rows[c.n].get("sound_turn"):
             # One speaker's turn is only a sound: the Turkish may leave it
             # out, and the one speaker left has no dash.
@@ -850,13 +863,14 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             if not srt.dash_lines(tr) and TR_SOUND_RE.search(srt.strip_tags(" ".join(tr))):
                 w(c.n, "sound turn", "the sound turn's dash is gone but a sound still stands as its own sentence")
         if srt.dash_lines(tr) not in allowed:
-            h(c.n, "dialogue dashes", f"source {src_dashes}, Turkish {srt.dash_lines(tr)}")
+            english = f", English {en_dashes}" if en_dashes >= 2 else ""
+            h(c.n, "dialogue dashes", f"source {src_dashes}{english}, Turkish {srt.dash_lines(tr)}")
         if any(LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in tr) and not any(
             LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in [*src, *(rows[c.n]["en"] or [])]
         ):
             h(c.n, "line-join slash", "a ' / ' from the listings is in the Turkish: write a real line break instead")
         if remove_hi:
-            for check, detail in hi_problems(tr, bool(rows[c.n].get("tags_removed"))):
+            for check, detail in hi_problems(tr, bool(rows[c.n].get("tags_removed")), bool(rows[c.n].get("on_screen"))):
                 h(c.n, check, detail)
         tr_plain = srt.strip_tags(" ".join(tr)).strip()
         ref_plain = srt.strip_tags(" ".join(ref)).strip()

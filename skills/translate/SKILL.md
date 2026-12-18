@@ -251,7 +251,9 @@ Then: `prepare.py build --work WORK --timing T [--source S] [--en E] --hi <remov
 tags"; `remove` when the section is missing. With `remove`, `build` takes
 sound descriptions and speaker labels out of every text the agents see
 (the labels stay as speaker hints): square brackets from every file,
-parentheses and labels in capitals only from a hearing-impaired one. It
+parentheses and labels in capitals only from a hearing-impaired one,
+except a note in parentheses all in capitals (`(INAUDIBLE)`), which goes
+from every file. It
 leaves out cues that are only
 sounds; they are not in the delivered file. Keep its `hearing_impaired`,
 `cues_with_tags_or_labels_removed` and `sound_only_cues_dropped` for the
@@ -707,7 +709,8 @@ counts those above 30 in `above_30`. A cue that cannot be laid
 out is a `line length` or `lines per cue` hard fail with the reason, and
 goes to the fix round like any other. With `remove`, square brackets in
 the Turkish are a hard fail too, and so are a speaker label or a
-description in parentheses on a cue whose source had tags removed. The draft is
+description in parentheses on a cue whose source had tags removed, and a
+note in parentheses all in capitals on any cue. The draft is
 numbered from 1; `WORK/cue_map.json` leads each draft cue back to the
 work folder's cue number. The delivered file is numbered again when a
 credit cue opens it, so after step 12 `WORK/delivered_map.json` is the
