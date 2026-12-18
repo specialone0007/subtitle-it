@@ -1133,3 +1133,56 @@ def test_ve_opening_warns_on_a_spoken_line_only(tmp_path: Path):
     w = make_work(tmp_path, english, turkish)
     warned = sorted(x["cue"] for x in assemble.run_checks(w)["warnings"] if x["check"] == "ve opening")
     assert warned == [1, 2]
+
+
+def title_bible(cards) -> dict:
+    return term_decisions(
+        {
+            **term(bible.TITLE_ID, 'Turkish release title for "Harbour Lights" on title cards?', "Liman Işıkları: Bölüm İki"),
+            "applies_to": cards,
+        }
+    )
+
+
+def test_title_cards_carry_the_turkish_release_title(tmp_path: Path):
+    # The card's source is in another language: no term is said, the
+    # cards the decision lists are checked all the same.
+    source = ["FAROS DEL PUERTO", "Hold the line.", "FAROS DEL PUERTO", "FAROS DEL PUERTO", "FAROS DEL PUERTO"]
+    tr = [
+        "LİMAN IŞIKLARI: BÖLÜM İKİ",  # 1: the release title, in capitals
+        "Hattı tut.",  # 2: not a card
+        "LİMAN FENERLERİ",  # 3: a word-for-word card
+        "LİMAN IŞIKLARI: İKİNCİ BÖLÜM",  # 4: the part as an ordinal
+        "LİMAN IŞIKLARI: BÖLÜM İKİ",  # 5: the closing card, as the opening one
+    ]
+    w = make_work(tmp_path, source, tr)
+    (w / "decisions.json").write_text(json.dumps(title_bible([1, "3-5"])), encoding="utf-8")
+    assert sorted(warned(w, "title card")) == [3, 4]
+    # The title is no term for the term check.
+    assert not bible.term_rules(w)
+
+
+@pytest.mark.parametrize("value", [None, "film", []])
+def test_the_title_decision_lists_its_cards(value):
+    d = {**term(bible.TITLE_ID, 'Turkish release title for "Harbour Lights"?', "Liman Işıkları"), "applies_to": value}
+    assert any("title cards" in p for p in bible.check_decision(d, "decisions.json term:title"))
+
+
+def test_title_cards_need_the_decision(tmp_path: Path):
+    (tmp_path / "decisions.json").write_text(json.dumps(term_decisions()), encoding="utf-8")
+    assert bible.title_cards(tmp_path) is None
+    (tmp_path / "decisions.json").write_text(json.dumps(title_bible(["1-2"])), encoding="utf-8")
+    assert bible.title_cards(tmp_path) == ("Liman Işıkları: Bölüm İki", {1, 2})
+
+
+def test_a_question_that_quotes_the_earlier_films_word_keeps_one_rule(tmp_path: Path):
+    # The bible writer says in the question what the first film used, so
+    # the second reader and the judge see it; that Turkish is no source term.
+    got = rules_by_term(
+        tmp_path,
+        {
+            **term("term:pilot", 'Turkish for "the Pilot"? The first film\'s subtitle says "Kılavuz".', "Kılavuz"),
+            "applies_to": "film",
+        },
+    )
+    assert list(got) == ["the pilot"] and got["the pilot"]["renderings"] == {"Kılavuz"}

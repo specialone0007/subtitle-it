@@ -51,6 +51,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
 
 KINDS = {"address", "voice", "name", "term"}
+# The term decision for the film's title cards: its answer is the Turkish
+# release title, its `applies_to` the cues that show the title.
+TITLE_ID = "term:title"
 FORMS = {"sen", "siz"}
 CONFIDENCE = {"sure", "likely", "guess"}
 # `apply` marks a judge's safe default as a tie. Readers never write it.
@@ -116,6 +119,8 @@ def check_decision(d: dict, where: str, full: bool = True, allowed: set[str] = C
             problems.append(f"{where}: an address decision names its speaker and listener")
         if "applies_to" in d and parse_applies_to(d["applies_to"]) is False:
             problems.append(f'{where}: applies_to is "film" or a list of cue numbers and ranges ("120-135")')
+        if d["id"] == TITLE_ID and (d.get("kind") != "term" or not parse_applies_to(d.get("applies_to"))):
+            problems.append(f"{where}: the title decision is a term decision whose applies_to lists the title cards")
     if not isinstance(d.get("evidence"), list) or not all(isinstance(n, int) for n in d.get("evidence", [None])):
         problems.append(f"{where}: evidence is a list of cue numbers")
     if d.get("confidence") not in allowed:
@@ -1015,7 +1020,9 @@ def term_rules(work: Path) -> list[dict]:
         data = load_decisions(work)
     except SystemExit:
         return []
-    rules = [r for d in _term_decisions(data) for r in _decision_rules(d)]
+    # The title cards have a check of their own (`title_cards`): a card's
+    # source is often not English, and the cards need every word.
+    rules = [r for d in _term_decisions(data) if d["id"] != TITLE_ID for r in _decision_rules(d)]
     family = family_words(data)
     for r in rules:
         r["renderings"] = r["renderings"] | family.get(r["key"], set())
@@ -1102,6 +1109,24 @@ def _decision_rules(d: dict, evidence_only: bool = False) -> list[dict]:
         for term, renderings in pairs
         if {r.casefold() for r in renderings} != {term.casefold()}
     ]
+
+
+def title_cards(work: Path) -> tuple[str, set[int]] | None:
+    """The Turkish release title the bible gives the film's title cards,
+    without the answer's notes, and the cues that show it: the `term:title`
+    decision's answer and `applies_to`. None when there is no such decision
+    or no usable decisions.json."""
+    if not (work / "decisions.json").exists():
+        return None
+    try:
+        data = load_decisions(work)
+    except SystemExit:
+        return None
+    for d in _term_decisions(data):
+        if d["id"] == TITLE_ID:
+            title = _rendering_and_exceptions(d["answer"])[0]
+            return (title, parse_applies_to(d["applies_to"])) if title else None
+    return None
 
 
 def term_renderings(work: Path) -> dict[str, set[str]]:
