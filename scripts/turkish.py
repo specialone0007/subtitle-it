@@ -49,6 +49,18 @@ def lower(word: str) -> str:
     return word.replace("I", "ı").replace("İ", "i").lower()
 
 
+# A part number written as an ordinal: "birinci bölüm", "2. bölüm". A title
+# card reads "BÖLÜM İKİ".
+ORDINAL_PART_RE = re.compile(
+    r"(?:\b(?:birinci|ikinci|üçüncü|dördüncü|beşinci|altıncı|yedinci|sekizinci|dokuzuncu|onuncu)|\d+\.)\s*bölüm"
+)
+
+
+def ordinal_part(text: str) -> bool:
+    """The text writes a part number as an ordinal ("İKİNCİ BÖLÜM")."""
+    return bool(ORDINAL_PART_RE.search(lower(text)))
+
+
 def _first_word(text: str) -> str:
     m = WORD_RE.search(TAG_RE.sub("", text))
     return lower(m.group()) if m else ""

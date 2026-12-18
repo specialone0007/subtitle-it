@@ -2,6 +2,7 @@
 speaker, and a two-speaker cue split in two when it cannot be shown so."""
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -189,7 +190,8 @@ def test_deliver_keeps_the_map_and_learn_reads_it(work: Path, tmp_path: Path):
 def test_deliver_leaves_out_the_map_when_the_user_edited_the_file(work: Path, tmp_path: Path):
     assemble.run_checks(work)
     dest = tmp_path / "Film.srt"
-    assemble.deliver(work, dest, tmp_path / "backups", force=False)
+    assert assemble.deliver(work, dest, tmp_path / "backups", force=False)["report_to_update"] is None
+    (work / "report.md").write_text("# Report\n", encoding="utf-8")
     # The user edits the delivered file: the old map no longer describes it.
     dest.write_text(dest.read_text(encoding="utf-8").replace("Tamam.", "Peki."), encoding="utf-8")
     assemble.run_checks(work)
@@ -197,7 +199,14 @@ def test_deliver_leaves_out_the_map_when_the_user_edited_the_file(work: Path, tm
     backup = Path(info["backup_of_old_file"])
     assert "Peki." in backup.read_text(encoding="utf-8")
     assert not Path(str(backup) + ".map.json").exists()
+    # The report of the first delivery is there to be updated, not left stale.
+    assert info["report_to_update"] == str(work / "report.md")
     assert [p.name for p in (tmp_path / "backups").iterdir()] == [backup.name]
+    # A report older than the build is an earlier run's: written anew.
+    newer = (work / "report.md").stat().st_mtime + 5
+    os.utime(work / "build.json", (newer, newer))
+    assemble.run_checks(work)
+    assert assemble.deliver(work, dest, tmp_path / "backups", force=False)["report_to_update"] is None
 
 
 def test_two_deliveries_in_one_second_keep_both_backups(work: Path, tmp_path: Path, monkeypatch):

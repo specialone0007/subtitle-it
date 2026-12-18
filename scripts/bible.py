@@ -49,8 +49,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
+import turkish  # noqa: E402
 
 KINDS = {"address", "voice", "name", "term"}
+# The term decision for the film's title cards: its answer is the Turkish
+# release title, its `applies_to` the cues that show the title.
+TITLE_ID = "term:title"
 FORMS = {"sen", "siz"}
 CONFIDENCE = {"sure", "likely", "guess"}
 # `apply` marks a judge's safe default as a tie. Readers never write it.
@@ -116,6 +120,12 @@ def check_decision(d: dict, where: str, full: bool = True, allowed: set[str] = C
             problems.append(f"{where}: an address decision names its speaker and listener")
         if "applies_to" in d and parse_applies_to(d["applies_to"]) is False:
             problems.append(f'{where}: applies_to is "film" or a list of cue numbers and ranges ("120-135")')
+        if d["id"] == TITLE_ID and (d.get("kind") != "term" or not parse_applies_to(d.get("applies_to"))):
+            problems.append(f"{where}: the title decision is a term decision whose applies_to lists the title cards")
+        if d["id"] == TITLE_ID and isinstance(d.get("answer"), str) and turkish.ordinal_part(d["answer"]):
+            # Every card must hold every word of the answer, so an ordinal
+            # answer would warn on every card, however it is written.
+            problems.append(f"{where}: the title's part number reads 'Bölüm İki', never 'İkinci Bölüm'")
     if not isinstance(d.get("evidence"), list) or not all(isinstance(n, int) for n in d.get("evidence", [None])):
         problems.append(f"{where}: evidence is a list of cue numbers")
     if d.get("confidence") not in allowed:
@@ -947,12 +957,17 @@ def parse_applies_to(value) -> set[int] | None | bool:
 
 
 MAP_RE = re.compile(r"=|->|→")
+# A comma tail that says the word stays as it is: "Harbour Watch,
+# unchanged". One test film's bible gave 21 false warnings this way, as if
+# the subtitle had to say "unchanged". A comma in the Turkish itself stays.
+KEPT_TAIL_RE = re.compile(r",\s*(?:unchanged|kept\b|as is\b|not translated|untranslated)", re.IGNORECASE)
 
 
 def _rendering_and_exceptions(answer: str) -> tuple[str, set[int]]:
     """The rendering an answer gives, and the cues its notes exempt. Notes
-    are what sits in parentheses and what follows the first ";" outside
-    them; the rendering is the rest. Cue numbers in the notes are
+    are what sits in parentheses, what follows the first ";" outside
+    them, and a comma tail that says the word is kept ("Harbour Watch,
+    unchanged"); the rendering is the rest. Cue numbers in the notes are
     exceptions: "Kaptan (the boat's name at cue 8 stays Skipper)", "muhbir; 1290
     keeps the pun". A ";" inside parentheses is part of the note: "ağ
     (güvertedeki ağ; güverte ağı)" renders "ağ"."""
@@ -967,8 +982,11 @@ def _rendering_and_exceptions(answer: str) -> tuple[str, set[int]]:
         (notes if depth else main).append(ch)
         if ch == ")" and depth:
             depth -= 1
+    rendering = "".join(main)
+    if tail := KEPT_TAIL_RE.search(rendering):
+        rendering, rest = rendering[: tail.start()], rendering[tail.start() :] + " " + rest
     notes_text = "".join(notes) + " " + rest
-    return " ".join("".join(main).split()), {int(x) for x in NUMBER_RE.findall(notes_text)}
+    return " ".join(rendering.split()), {int(x) for x in NUMBER_RE.findall(notes_text)}
 
 
 def _is_name(term: str) -> bool:
@@ -1015,7 +1033,9 @@ def term_rules(work: Path) -> list[dict]:
         data = load_decisions(work)
     except SystemExit:
         return []
-    rules = [r for d in _term_decisions(data) for r in _decision_rules(d)]
+    # The title cards have a check of their own (`title_cards`): a card's
+    # source is often not English, and the cards need every word.
+    rules = [r for d in _term_decisions(data) if d["id"] != TITLE_ID for r in _decision_rules(d)]
     family = family_words(data)
     for r in rules:
         r["renderings"] = r["renderings"] | family.get(r["key"], set())
@@ -1102,6 +1122,24 @@ def _decision_rules(d: dict, evidence_only: bool = False) -> list[dict]:
         for term, renderings in pairs
         if {r.casefold() for r in renderings} != {term.casefold()}
     ]
+
+
+def title_cards(work: Path) -> tuple[str, set[int]] | None:
+    """The Turkish release title the bible gives the film's title cards,
+    without the answer's notes, and the cues that show it: the `term:title`
+    decision's answer and `applies_to`. None when there is no such decision
+    or no usable decisions.json."""
+    if not (work / "decisions.json").exists():
+        return None
+    try:
+        data = load_decisions(work)
+    except SystemExit:
+        return None
+    for d in _term_decisions(data):
+        if d["id"] == TITLE_ID:
+            title = _rendering_and_exceptions(d["answer"])[0]
+            return (title, parse_applies_to(d["applies_to"])) if title else None
+    return None
 
 
 def term_renderings(work: Path) -> dict[str, set[str]]:

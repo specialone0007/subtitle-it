@@ -989,6 +989,18 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             # the bible's "Liman Kurulu Başkanı".
             if not any(turkish.has_rendering(text, a, every=True) for a in answers | cited):
                 w(n, "term rendering", f"'{term}' is '{' or '.join(sorted(answers))}' in the bible; this cue has no form of it")
+    # A title card carries the film's Turkish release title, every word
+    # of it, the closing card as the opening one, and a part number as
+    # "BÖLÜM İKİ", never "İKİNCİ BÖLÜM".
+    title = bible.title_cards(work)
+    if title:
+        name, cards = title
+        for n in sorted(cards & drafted.keys()):
+            text = " ".join(drafted[n])
+            if not turkish.has_rendering(text, name, every=True):
+                w(n, "title card", f"a title card shows the Turkish release title '{name}' from the bible")
+            if turkish.ordinal_part(text):
+                w(n, "title card", "a part number reads 'BÖLÜM BİR', 'BÖLÜM İKİ', never 'BİRİNCİ BÖLÜM'")
     bible_words = " ".join(a for answers in renderings.values() for a in answers)
     for n, used, usual, count in turkish.family_drift(drafted, bible_words):
         w(n, "term drift", f"'{used}' here, '{usual}' in {count} other cues: use one form for the whole film")
@@ -1397,7 +1409,7 @@ LISTEN_KINDS = ("bookish", "rare", "word-for-word", "sentence-shape", "register"
 
 # New warnings of these kinds, on an edited cue, its sentence group or its
 # repeat pair, drop the edit. Reading speed is held by the budget instead.
-GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term rendering", "term variant", "term drift"}
+GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term rendering", "term variant", "term drift", "title card"}
 # Kinds a change on one cue can raise on another cue anywhere in the film.
 FILM_WIDE = {"term drift", "term variant"}
 QUOTE_RE = re.compile(r"'([^']+)'")
@@ -2357,7 +2369,8 @@ def deliver(
     `credit` adds the opening and closing credit cues (`with_credit`),
     naming `translator` when given; only the delivered file has them, never
     the draft. `on_screen` is the report's on-screen section
-    (`on_screen_report`)."""
+    (`on_screen_report`). `report_to_update` is the path of a report
+    written for an earlier delivery of this build, else None."""
     if credit:
         credit_lines(CREDIT_HELLO, translator)  # a name too long stops before any file moves
     checks = json.loads((work / "checks.json").read_text(encoding="utf-8"))
@@ -2467,7 +2480,12 @@ def deliver(
     }
     (work / "delivered.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     shutil.rmtree(work / "chunks", ignore_errors=True)
-    return info
+    # A report written for an earlier delivery of this build describes the
+    # file that was there before: the run updates it rather than leaving it
+    # stale. One older than the build is an earlier run's, written anew.
+    report_md, build = work / "report.md", work / "build.json"
+    earlier = report_md.exists() and (not build.exists() or report_md.stat().st_mtime > build.stat().st_mtime)
+    return {**info, "report_to_update": str(report_md) if earlier else None}
 
 
 def _summary(result: dict) -> dict:

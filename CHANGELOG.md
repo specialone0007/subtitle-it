@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.23.0 (2026-12-18)
+
+The film bible now starts from what Turkish viewers already know. On a
+two-part film from a book, the title cards were translated word for word,
+the second part gave a key term another word than the first, and the
+book's terms were chosen from memory.
+
+- The bible writer looks up the title the film was released under in
+  Turkey and records it as the `term:title` decision, with the title
+  cards it covers. A new `title card` warning holds each of those cards
+  to every word of it, and to a part number written "BÖLÜM İKİ", never
+  "İKİNCİ BÖLÜM". The bible refuses a title answer that writes the part
+  that way.
+- For a sequel, the bible writer reads the earlier film's work folder
+  (its bible, decisions, glossary and the delivered subtitle with the
+  user's fixes) and keeps its names, terms and sen/siz unless the film
+  gives a reason. For a film from a book that came out in Turkish, it
+  uses the Turkish edition's terms and says where it found them. Each
+  such question says the earlier word, and the second reader and the
+  judge keep it unless the cues argue against it.
+- `assemble.py deliver` returns `report_to_update` when the film was
+  delivered before in this build, and the skill then updates that
+  report rather than leaving it stale.
+- A term answer that ends in a note after a comma, such as "Harbour
+  Watch, unchanged", is checked for the word alone. On one test film,
+  21 term warnings asked the subtitle to say "unchanged".
+
 ## 0.22.3 (2026-12-18)
 
 Three check rules that undid good lines are corrected. On one 2026 film,

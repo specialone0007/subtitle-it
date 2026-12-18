@@ -281,6 +281,11 @@ than none.
 the relationship on paper. A pair can shift for one scene, such as a
 cold *siz* in a fight, and shift back.
 
+**What viewers already know.** The film's title cards carry its Turkish
+release title, found by web search. A sequel keeps the earlier film's
+words from that film's work folder, and a film from a book uses the
+Turkish edition's terms.
+
 **The voices join the bible.** The bible writer works from the text
 while the audio step runs. Once the voices are in, a voice mapper agent
 decides which character each voice is, and `bible.py voices` adds those
@@ -401,6 +406,7 @@ fail.
 | --- | --- |
 | Glossary variant | A glossary term is written another way |
 | `term rendering` | The source says a term the bible decided, and the Turkish lacks a word of the bible's rendering |
+| `title card` | A title card lacks a word of the Turkish release title the bible gives, or writes a part number as "İKİNCİ BÖLÜM" |
 | `term drift` | A second form of a word the rest of the film writes one way: "ağabey" among "abi" |
 | `repeat drift` | A line the film says again in the same words is written two ways in Turkish |
 | `bible repeat` | The same, for a line the bible says is said word for word, also when it is cut over other cues each time |
