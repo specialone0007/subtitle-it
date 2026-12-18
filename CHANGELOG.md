@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.22.2 (2026-12-18)
+
+Three rules that made lines a viewer had to fix are corrected. On one
+2026 film in Spanish, a viewer fixed 18 lines after watching it, and
+three kinds of them came straight from the plugin's own instructions.
+The rest were weaker word choices the rules already cover, and stay as
+they are.
+
+- The language pack said a sentence over several cues may keep its verb
+  for the last cue. The viewer reads one cue at a time, so a verb now
+  waits one cue at most: over 3 or more cues the Turkish becomes short
+  sentences, each with its own verb. The reviewer and the listener keep
+  the same limit when they rewrite a sentence spread over several cues.
+- The pack and the reviewer said the source wins whenever it and the
+  English disagree, so a literal word stayed where the English had the
+  plain meaning (a soft word for dying, who "he" or "it" is, a habit or
+  right now). The source still wins on a fact; where the English says
+  it plainly, so does the Turkish.
+- The bible writer had no rule for a Latin or other foreign phrase and
+  kept one as it was, which every later step then followed. It now
+  gives such a phrase the Turkish people say, unless Turkish speech uses
+  it too.
+- The pack's size limit rises from 14,750 to 14,960 characters for the
+  two reworded rules.
+
 ## 0.22.1 (2026-12-17)
 
 A run now spends less on waiting, and the subtitle it delivers is the

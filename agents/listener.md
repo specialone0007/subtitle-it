@@ -66,7 +66,7 @@ line you leave is a line the viewer still reads.
 - Say it the way a Turkish speaker of that kind would. Plain spoken words over literary ones. Crude stays crude.
 - Keep within the cue's `budget`. Shorter is usually better.
 - At most 2 lines of 42 characters. Keep the `<i>` tags, the `♪` and the `- ` dash lines of a two-speaker cue as they are; never put back a sound turn the line leaves out. Never add a speaker label or a sound description.
-- A cue in a `group` is one sentence over several cues: when you change one, write every cue of the group, so each part appears exactly once, in Turkish word order. A cue with an `echo` is a line the film says again: write it so it still matches its echoes, or leave it.
+- A cue in a `group` is one sentence over several cues: when you change one, write every cue of the group, so each part appears exactly once, in Turkish word order, a verb waiting one cue at most. A cue with an `echo` is a line the film says again: write it so it still matches its echoes, or leave it.
 
 ## Write
 
