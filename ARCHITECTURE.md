@@ -352,7 +352,7 @@ fail.
 | Missing, extra or empty cue | The Turkish has a cue the source lacks, lacks one, or leaves one empty |
 | `italic tags` | Italics differ from the source |
 | `song mark` | A kept song has no `♪`, or no italics in a musical, even where its source shows plain text |
-| `dialogue dashes` | The dashes that mark two speakers differ from the source, except a marked sound turn left out with its dash |
+| `dialogue dashes` | The dashes that mark two speakers differ from the source and from an English cross-check that shows two speakers, except a marked sound turn left out with its dash |
 | Layout | The cue cannot be laid out in two lines of 42 characters |
 | Square brackets | With hearing-impaired tags on `remove` (the default), the Turkish holds `[` or `]` |
 | Speaker label or description | The Turkish holds a label or a parenthesis where the source cue had tags removed |

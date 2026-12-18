@@ -1,0 +1,120 @@
+"""Two speakers the timing file shows without dashes, while the English
+cross-check (often a hearing-impaired file) marks them: the dash check
+lets the Turkish follow either file."""
+
+from pathlib import Path
+
+import pytest
+
+import assemble
+import prepare
+
+TIMING = """1
+00:00:01,000 --> 00:00:02,500
+Are you hurt?
+Not at all.
+
+2
+00:00:03,000 --> 00:00:05,000
+The ferry leaves at dawn,
+so pack tonight.
+
+3
+00:00:06,000 --> 00:00:07,500
+Where is Ivo?
+He went home.
+
+4
+00:00:08,000 --> 00:00:09,500
+Raise the sail.
+Aye, Captain.
+
+5
+00:00:10,000 --> 00:00:11,000
+Goodbye.
+"""
+
+# The same film's English with dashes on cue 1 only, and on cue 4 a role
+# in brackets alone on its dash line, the speech on the line below.
+EN = """1
+00:00:01,000 --> 00:00:02,500
+- Are you hurt?
+- Not at all.
+
+2
+00:00:03,000 --> 00:00:05,000
+The ferry leaves at dawn,
+so pack tonight.
+
+3
+00:00:06,000 --> 00:00:07,500
+Where is Ivo?
+He went home.
+
+4
+00:00:08,000 --> 00:00:09,500
+- [Captain] Raise the sail.
+- [Deckhand]
+Aye, Captain.
+
+5
+00:00:10,000 --> 00:00:11,000
+Goodbye.
+"""
+
+TR = {
+    1: "- Yaralandın mı?\n- Hiç de değil.",
+    2: "Feribot şafakta kalkıyor,\nbu gece hazırlan.",
+    3: "Ivo nerede?\nEve gitti.",
+    4: "- Yelkeni kaldırın.\n- Emredersiniz, kaptan.",
+    5: "Hoşça kal.",
+}
+
+
+def _work(tmp_path: Path, with_en: bool) -> Path:
+    (tmp_path / "film.en.srt").write_text(TIMING, encoding="utf-8")
+    en = None
+    if with_en:
+        en = tmp_path / "film.en.sdh.srt"
+        en.write_text(EN, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "film.en.srt", None, en)
+    (w / "out").mkdir(exist_ok=True)
+    return w
+
+
+def _dash_fails(w: Path, tr: dict[int, str]) -> dict[int, str]:
+    text = "".join(f"{n}\n{t}\n\n" for n, t in tr.items())
+    (w / "out" / "tr_01.txt").write_text(text, encoding="utf-8")
+    return {x["cue"]: x["detail"] for x in assemble.run_checks(w)["hard"] if x["check"] == "dialogue dashes"}
+
+
+@pytest.fixture
+def work(tmp_path: Path) -> Path:
+    return _work(tmp_path, with_en=True)
+
+
+def test_two_dashes_from_the_english_pass(work: Path):
+    assert _dash_fails(work, TR) == {}
+
+
+def test_no_dashes_as_in_the_timing_file_pass_too(work: Path):
+    assert _dash_fails(work, {**TR, 1: "Yaralandın mı?\nHiç de değil.", 4: "Yelkeni kaldırın.\nEmredersiniz, kaptan."}) == {}
+
+
+def test_one_sentence_over_two_lines_passes_with_no_dashes(work: Path):
+    # Cue 2 is one speaker in both files: TR writes it with no dash.
+    assert 2 not in _dash_fails(work, TR)
+
+
+def test_two_speakers_neither_file_shows_still_fail(work: Path):
+    assert _dash_fails(work, {**TR, 3: "- Ivo nerede?\n- Eve gitti."}) == {3: "source 0, Turkish 2"}
+
+
+def test_the_fail_names_the_english_count(work: Path):
+    assert _dash_fails(work, {**TR, 1: "- Yaralandın mı? Hiç de değil."}) == {1: "source 0, English 2, Turkish 1"}
+
+
+def test_with_no_english_file_only_the_source_counts(tmp_path: Path):
+    w = _work(tmp_path, with_en=False)
+    assert _dash_fails(w, TR) == {1: "source 0, Turkish 2", 4: "source 0, Turkish 2"}

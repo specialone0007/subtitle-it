@@ -103,6 +103,22 @@ def test_clean_line_follows_the_files_flag(line, hi_text, plain_text, label):
     assert plain.found == (plain_text != line)
 
 
+@pytest.mark.parametrize(
+    ("lines", "left"),
+    [
+        (["- [Captain] Raise the sail.", "- [Deckhand]", "Aye, Captain."], ["- Raise the sail.", "- Aye, Captain."]),
+        (["- Strike!", "- [Guard]", "<i>Yes, sir.</i>"], ["- Strike!", "<i>- Yes, sir.</i>"]),
+        (["- [Guard]", "Stop there.", "- Why?"], ["- Stop there.", "- Why?"]),
+        # The speaker's line below has its own dash: nothing to pass on.
+        (["- [Guard]", "- Stop there.", "- Why?"], ["- Stop there.", "- Why?"]),
+        # A sound turn at the end leaves one speaker, with no dash.
+        (["- Hartley!", "- [gasps]"], ["Hartley!"]),
+    ],
+)
+def test_a_dash_line_left_empty_passes_its_dash_on(lines, left):
+    assert srt.strip_hi(lines)[0] == left
+
+
 def test_strip_hi_drops_sound_lines_and_an_orphan_dash():
     lines, names, found = srt.strip_hi(["- [Door slams]", "- MARA: Who's there?"])
     assert lines == ["Who's there?"] and names == ["MARA"] and found

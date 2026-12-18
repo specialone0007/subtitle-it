@@ -974,17 +974,29 @@ def strip_hi(lines: list[str], hi: bool = True) -> tuple[list[str], list[str], b
     hearing-impaired one. A description that runs over two lines goes too
     (see close_spans). Returns
     (lines, label names in order, whether anything was found). Lines left
-    empty are dropped. When a two-speaker cue keeps one speaker's line only,
-    that line loses its dialogue dash: one speaker gets none."""
+    empty are dropped. In a two-speaker cue, a dash line left empty passes
+    its dash to the speech on the next line, which has none: "- [Guard]" /
+    "Stop there." is that speaker's turn. When a two-speaker cue keeps one
+    speaker's line only, that line loses its dialogue dash: one speaker
+    gets none."""
     out, names, found = [], [], False
+    two = dash_lines(lines) >= 2
+    carry = False  # a dash line was left empty: its turn goes on below
     for ln in close_spans(lines, hi):
         c = clean_line(ln, hi)
         found |= c.found
         if c.label:
             names.append(c.label)
         if c.text:
-            out.append(c.text)
-    if dash_lines(lines) >= 2 and dash_lines(out) == 1:
+            text = c.text
+            if carry and not is_dash_line(text):
+                lead = _LEAD_RE.match(text)
+                text = lead.group("tags") + "- " + text[lead.end() :]
+            out.append(text)
+            carry = False
+        elif two and is_dash_line(ln):
+            carry = True
+    if two and dash_lines(out) == 1:
         out = [undash(ln) for ln in out]
     return out, names, found
 
