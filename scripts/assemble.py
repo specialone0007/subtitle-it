@@ -2375,7 +2375,8 @@ def deliver(
     `credit` adds the opening and closing credit cues (`with_credit`),
     naming `translator` when given; only the delivered file has them, never
     the draft. `on_screen` is the report's on-screen section
-    (`on_screen_report`)."""
+    (`on_screen_report`). `report_to_update` is the path of a report
+    written for an earlier delivery of this build, else None."""
     if credit:
         credit_lines(CREDIT_HELLO, translator)  # a name too long stops before any file moves
     checks = json.loads((work / "checks.json").read_text(encoding="utf-8"))
@@ -2485,7 +2486,12 @@ def deliver(
     }
     (work / "delivered.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     shutil.rmtree(work / "chunks", ignore_errors=True)
-    return info
+    # A report written for an earlier delivery of this build describes the
+    # file that was there before: the run updates it rather than leaving it
+    # stale. One older than the build is an earlier run's, written anew.
+    report_md, build = work / "report.md", work / "build.json"
+    earlier = report_md.exists() and (not build.exists() or report_md.stat().st_mtime > build.stat().st_mtime)
+    return {**info, "report_to_update": str(report_md) if earlier else None}
 
 
 def _summary(result: dict) -> dict:

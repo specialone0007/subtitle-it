@@ -845,6 +845,15 @@ a film's lines, not every line), the share of them that start within
 A `cut_short` line with `overlap` true was ended on purpose where another
 line starts; `cut_short_for_overlap` counts them.
 
+When `deliver`'s `report_to_update` names a file, this film was delivered
+before (lines fixed after a delivery, say), and that report describes the
+old file: update it in place rather than leave it stale. Bring the
+figures that depend on the delivered file up to date (cue count, hard
+fails and warnings left, the fast lines as delivered, the on-screen text,
+the goodbye, line timing from `retime.py check`), drop from `## Check
+after watching` what the new delivery settled, and add one line at the
+top with the date and what changed. Otherwise:
+
 Write `WORK/report.md`: sources and timing confidence (for a file made
 from the audio, say so and name the model and device; when
 `transcribe.py cover` took another file, each candidate's `left_out` and
