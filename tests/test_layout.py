@@ -466,6 +466,9 @@ def test_deliver_cli_takes_the_credit_from_the_preferences(tmp_path: Path):
     other.write_text("## Credit\n\noff\n", encoding="utf-8")
     assemble.main(base + ["--prefs", str(other)])
     assert json.loads(res.read_text(encoding="utf-8"))["credit"] is False
+    # A mistyped --prefs stops the run instead of dropping the name.
+    with pytest.raises(SystemExit, match="--prefs names no file"):
+        assemble.main(base + ["--prefs", str(tmp_path / "missing.md")])
     # A flag wins over the preferences.
     assemble.main(base + ["--credit-name", "harbourfan"])
     assert json.loads(res.read_text(encoding="utf-8"))["credit_name"] == "harbourfan"

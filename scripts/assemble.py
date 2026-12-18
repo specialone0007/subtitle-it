@@ -35,7 +35,8 @@ ffprobe can read). On-screen text well into the end cards, such as the
 title shown again, may follow it. With neither --no-credit nor
 --credit-name, the credit is the preferences' "Credit" (--prefs, by
 default preferences.md beside the backups folder), so a delivery run by
-hand credits the same name as the skill's.
+hand credits the same name as the skill's. A --prefs file that is not
+there stops the delivery.
 W/cue_map.json maps each draft number to the timing file's cue; `deliver`
 writes it as W/delivered_map.json, numbered around the credit cues,
 which are listed under "credits", and `where` answers
@@ -2611,6 +2612,10 @@ def main(argv: list[str] | None = None) -> None:
         # A flag wins; with none, the preferences decide, so a delivery run
         # by hand never drops the name the skill's own delivery would give.
         if a.credit is None and a.credit_name is None:
+            # A file named on purpose must be there; only the default place
+            # may be missing, as on a setup from before the credit existed.
+            if a.prefs is not None and not a.prefs.is_file():
+                raise SystemExit(f"--prefs names no file: {a.prefs}")
             credit, name = credit_from_prefs(a.prefs or a.backups.parent / "preferences.md")
         else:
             credit, name = a.credit is not False, a.credit_name or ""
