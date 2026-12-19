@@ -186,35 +186,46 @@ NUMBER_RE = re.compile(
 # "fit" alone also means "in shape". A nautical mile ("56 deniz mili") has
 # "deniz" between the number and the unit, so it stays.
 IMPERIAL_UNITS = [
-    (re.compile(r"fit(?:[eiı]|in|le|t[ea]\w*|lik\w*|ler\w*)?"), "metres: 1 fit is 30 cm"),
-    (re.compile(r"inç\w*"), "centimetres: 1 inç is 2,5 cm"),
-    (re.compile(r"mil(?:e|i|in|de|den|le|lik\w*|ler\w*)?"), "kilometres: 1 mil is 1,6 km"),
-    (re.compile(r"libre\w*"), "kilos: 1 libre is 450 g"),
-    (re.compile(r"galon\w*"), "litres: 1 galon is 3,8 litres"),
-    (re.compile(r"yarda\w*"), "metres: 1 yarda is 90 cm"),
+    (re.compile(r"fit(?:[eiı]|in|le|t[ea]\w*|lik\w*|ler\w*)?"), "metres (1 fit = 30 cm)"),
+    (re.compile(r"inç\w*"), "cm (1 inç = 2,5 cm)"),
+    (re.compile(r"mil(?:e|i|in|de|den|le|lik\w*|ler\w*)?"), "km (1 mil = 1,6 km)"),
+    (re.compile(r"libre\w*"), "kilos (1 libre = 450 g)"),
+    (re.compile(r"galon\w*"), "litres (1 galon = 3,8 l)"),
+    (re.compile(r"yarda\w*"), "metres (1 yarda = 90 cm)"),
 ]
 FAHRENHEIT_RE = re.compile(r"fahrenh(?:eit|ayt)\w*")
 
 
 def imperial_units(text: str) -> list[tuple[str, str]]:
     """Each measure in `text` left in an imperial unit, with the metric unit
-    it becomes: [("30 fit", "metres: 1 fit is 30 cm")]. Netflix Turkish
+    it becomes: [("30 fit", "metres (1 fit = 30 cm)")]. Netflix Turkish
     style guide I.13: measures are written in SI units."""
     plain = TAG_RE.sub("", text)
     out = []
     words = list(WORD_RE.finditer(plain))
-    for a, b in zip(words, words[1:]):
-        if not NUMBER_RE.fullmatch(lower(a.group())) or not plain[a.end() : b.start()].isspace():
+
+    def is_number(i: int) -> bool:
+        return bool(NUMBER_RE.fullmatch(lower(words[i].group())))
+
+    for i in range(1, len(words)):
+        a, b = words[i - 1], words[i]
+        if not is_number(i - 1) or not plain[a.end() : b.start()].isspace():
             continue
-        # A number in digits is quoted whole: "120.000 fit", not "000 fit".
-        start = re.search(r"[\d.,]*$", plain[: a.end()]).start() if a.group().isdigit() else a.start()
-        for rx, metric in IMPERIAL_UNITS:
-            if rx.fullmatch(lower(b.group())):
-                out.append((plain[start : b.end()], metric))
-                break
+        unit = next((metric for rx, metric in IMPERIAL_UNITS if rx.fullmatch(lower(b.group()))), None)
+        if unit is None:
+            continue
+        # The amount is quoted whole: "Otuz bin fit", not "bin fit".
+        j = i - 1
+        while j > 0 and is_number(j - 1) and plain[words[j - 1].end() : words[j].start()].isspace():
+            j -= 1
+        start = words[j].start()
+        # A number in digits keeps its separators: "120.000 fit", not "000 fit".
+        if words[j].group().isdigit():
+            start = re.search(r"[\d.,]*$", plain[: words[j].end()]).start()
+        out.append((plain[start : b.end()], unit))
     for m in words:
         if FAHRENHEIT_RE.fullmatch(lower(m.group())):
-            out.append((m.group(), "Celsius: (°F − 32) × 5/9, a difference only × 5/9"))
+            out.append((m.group(), "Celsius ((°F − 32) × 5/9; a gap × 5/9)"))
     return out
 
 
