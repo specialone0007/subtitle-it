@@ -936,6 +936,9 @@ WHOLE_GAP_MS = 150
 WHOLE_MAX_CHARS = 60
 WHOLE_MAX_MS = 7000
 WHOLE_END_RE = re.compile(r"[.?!][\"'”’)\]]*$")
+# The English "I" is written in capitals mid-sentence too: a second part
+# that starts with it ("I mean," then "I'm sure.") still goes on.
+WHOLE_I_RE = re.compile(r"I(?![^\W\d_])")
 ITALIC_LINE_RE = re.compile(r"\s*<i>(.*)</i>\s*", re.I)
 
 
@@ -945,9 +948,10 @@ def one_sentence(a: srt.Cue, b: srt.Cue, hi: bool) -> list[str] | None:
 
     Each is one line of speech, and `b` starts within WHOLE_GAP_MS of the
     end of `a`. `a` stops in the middle of the sentence (on a letter, a
-    digit or a comma), `b` goes on in lower case and ends the sentence. A
-    cue with two speakers, a song line, or a sound description in `b`
-    is left alone, and so is a pair only one of which is in italics."""
+    digit or a comma), `b` goes on in lower case, or with the English "I",
+    and ends the sentence. A cue with two speakers, a song line, or a
+    sound description in `b` is left alone, and so is a pair only one of
+    which is in italics."""
     if not 0 <= b.start - a.end <= WHOLE_GAP_MS or b.end - a.start > WHOLE_MAX_MS:
         return None
     if len(a.lines) != 1 or len(b.lines) != 1 or srt.is_lyric(a.lines) or srt.is_lyric(b.lines):
@@ -964,7 +968,7 @@ def one_sentence(a: srt.Cue, b: srt.Cue, hi: bool) -> list[str] | None:
     if srt.TAG_RE.search(first) or srt.TAG_RE.search(second):
         return None
     ta, tb = srt.strip_tags(said_a[0]).strip(), second
-    if not ta or not tb or not (ta[-1].isalnum() or ta[-1] == ",") or not tb[0].islower():
+    if not ta or not tb or not (ta[-1].isalnum() or ta[-1] == ",") or not (tb[0].islower() or WHOLE_I_RE.match(tb)):
         return None
     if not WHOLE_END_RE.search(tb) or len(ta) + 1 + len(tb) > WHOLE_MAX_CHARS:
         return None
