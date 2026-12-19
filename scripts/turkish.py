@@ -181,17 +181,19 @@ NUMBER_RE = re.compile(
     r"\d+|(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon)"
     r"(?:lerce|larca)?|birkaç|kaç|buçuk|yarım"
 )
-# Imperial units in Turkish spelling, with any ending ("fitteyiz",
-# "millik"), and the metric unit each one becomes. Only after a number:
-# "fit" alone also means "in shape". A nautical mile ("56 deniz mili") has
-# "deniz" between the number and the unit, so it stays.
-# A unit takes only case, plural and "-lik" endings, so a word that merely
-# starts like one ("bir yardakçı", "bir libretto") is not a measure.
-UNIT_ENDING = r"(?:y?[ıiuüae]|n?[ıiuü]n|[dt][ae]\w*|y?l[ae]|l[ıiuü]k\w*|l[ae]r\w*)?"
+# Imperial units in Turkish spelling, and the metric unit each one
+# becomes. Only after a number: "fit" alone also means "in shape". A
+# nautical mile ("56 deniz mili") has "deniz" between the number and the
+# unit, so it stays. A unit takes a possessive ("yardası", "galonu"), a
+# case after it ("yardasında") and case, plural and "-lik" endings
+# ("fitteyiz", "millik"), so a word that merely starts like one ("bir
+# yardakçı", "bir libretto", "fitil") is not a measure.
+_CASE = r"(?:y?[ıiuüae]|n?[ıiuü]n|[dt][ae]\w*|y?l[ae]|l[ıiuü]k\w*|l[ae]r\w*)"
+UNIT_ENDING = rf"(?:s?[ıiuü](?:n{_CASE}|y?l[ae])?|{_CASE})?"
 IMPERIAL_UNITS = [
-    (re.compile(r"fit(?:[eiı]|in|le|t[ea]\w*|lik\w*|ler\w*)?"), "metres (1 fit = 30 cm)"),
+    (re.compile(r"fit" + UNIT_ENDING), "metres (1 fit = 30 cm)"),
     (re.compile(r"inç" + UNIT_ENDING), "cm (1 inç = 2,5 cm)"),
-    (re.compile(r"mil(?:e|i|in|de|den|le|lik\w*|ler\w*)?"), "km (1 mil = 1,6 km)"),
+    (re.compile(r"mil" + UNIT_ENDING), "km (1 mil = 1,6 km)"),
     (re.compile(r"libre" + UNIT_ENDING), "kilos (1 libre = 450 g)"),
     (re.compile(r"galon" + UNIT_ENDING), "litres (1 galon = 3,8 l)"),
     (re.compile(r"yarda" + UNIT_ENDING), "metres (1 yarda = 90 cm)"),

@@ -55,6 +55,10 @@ def test_spelling_slips(text, slips):
         ("Fit kalmak için koşuyor.", []),  # "fit" with no number: in shape
         ("Sen bir yardakçısın.", []),  # a word that only starts like a unit
         ("Bir libretto yazdı.", []),
+        ("İki fitil, bir milim, on milli.", []),
+        ("Son 20 yardası kaldı, on yardasında durdu.", ["20 yardası", "on yardasında"]),
+        ("Beş libresi gitti, iki galonunu içti.", ["Beş libresi", "iki galonunu"]),
+        ("Otuz fitini, üç milini geçti.", ["Otuz fitini", "üç milini"]),
         ("İki galonluk bidon, beş yardadan, üç inçten.", ["İki galonluk", "beş yardadan", "üç inçten"]),
         ("Dokuz metre, yirmi kilo, 35 derece.", []),
     ],
