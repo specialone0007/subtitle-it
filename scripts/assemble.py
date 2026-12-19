@@ -930,6 +930,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             w(c.n, "accent", f'"{word}": probably {meant}')
         for word, right in turkish.spelling_slips(" ".join(tr)):
             w(c.n, "spelling", f'"{word}": the TDK writes "{right}"')
+        for found, metric in turkish.imperial_units(" ".join(tr)):
+            w(c.n, "imperial unit", f'"{found}": write it in {metric}, unless the unit matters to the story')
         for word, right in turkish.name_suffix_slips(" ".join(tr)):
             w(c.n, "name suffix", f'"{word}": the name ends in another sound when said; write "{right}"')
 

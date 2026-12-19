@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.24.0 (2026-12-20)
+
+Measures in feet, miles, pounds or Fahrenheit stayed as they were, so a
+Turkish viewer read "95 derece" as boiling water when the film meant a
+hot day. Now every measure is written in metric, as the Netflix Turkish style
+guide asks, unless the unit itself matters to the story.
+
+- The language pack gives the rule: feet and inches become metres and
+  centimetres, miles kilometres, pounds kilos, gallons litres and
+  Fahrenheit Celsius, rounded as the speaker rounds. Nautical miles,
+  knots, psi, amps, volts and angles stay.
+- A new check warning, `imperial unit`, names a number left before "fit",
+  "inç", "mil", "libre", "galon" or "yarda", and any "Fahrenheit", so the
+  reviewers convert it.
+
 ## 0.23.3 (2026-12-19)
 
 A title before a name, such as "Captain Mara", stayed in English when

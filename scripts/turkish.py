@@ -12,6 +12,8 @@ From the Netflix Turkish Timed Text Style Guide:
 - I.22 accents: "hâlâ" (still) and "hala" (aunt), "âşık" (in love) and
   "aşık" (knucklebone) differ only by the circumflex, and the plain
   spelling is the common slip.
+- I.13 numbers: measures are written in SI units, unless the unit itself
+  matters to the story: "30 fit" is "dokuz metre".
 
 From the TDK spelling rules, for the checks:
 
@@ -170,6 +172,50 @@ def _same_case(found: str, fix: str) -> str:
         return fix
     first = "İ" if fix[0] == "i" else fix[0].upper()
     return first + fix[1:]
+
+
+# --- units -----------------------------------------------------------------
+
+# A number said as a word, or written in digits, before a unit.
+NUMBER_RE = re.compile(
+    r"\d+|(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon)"
+    r"(?:lerce|larca)?|birkaç|kaç|buçuk|yarım"
+)
+# Imperial units in Turkish spelling, with any ending ("fitteyiz",
+# "millik"), and the metric unit each one becomes. Only after a number:
+# "fit" alone also means "in shape". A nautical mile ("56 deniz mili") has
+# "deniz" between the number and the unit, so it stays.
+IMPERIAL_UNITS = [
+    (re.compile(r"fit(?:[eiı]|in|le|t[ea]\w*|lik\w*|ler\w*)?"), "metres: 1 fit is 30 cm"),
+    (re.compile(r"inç\w*"), "centimetres: 1 inç is 2,5 cm"),
+    (re.compile(r"mil(?:e|i|in|de|den|le|lik\w*|ler\w*)?"), "kilometres: 1 mil is 1,6 km"),
+    (re.compile(r"libre\w*"), "kilos: 1 libre is 450 g"),
+    (re.compile(r"galon\w*"), "litres: 1 galon is 3,8 litres"),
+    (re.compile(r"yarda\w*"), "metres: 1 yarda is 90 cm"),
+]
+FAHRENHEIT_RE = re.compile(r"fahrenh(?:eit|ayt)\w*")
+
+
+def imperial_units(text: str) -> list[tuple[str, str]]:
+    """Each measure in `text` left in an imperial unit, with the metric unit
+    it becomes: [("30 fit", "metres: 1 fit is 30 cm")]. Netflix Turkish
+    style guide I.13: measures are written in SI units."""
+    plain = TAG_RE.sub("", text)
+    out = []
+    words = list(WORD_RE.finditer(plain))
+    for a, b in zip(words, words[1:]):
+        if not NUMBER_RE.fullmatch(lower(a.group())) or not plain[a.end() : b.start()].isspace():
+            continue
+        # A number in digits is quoted whole: "120.000 fit", not "000 fit".
+        start = re.search(r"[\d.,]*$", plain[: a.end()]).start() if a.group().isdigit() else a.start()
+        for rx, metric in IMPERIAL_UNITS:
+            if rx.fullmatch(lower(b.group())):
+                out.append((plain[start : b.end()], metric))
+                break
+    for m in words:
+        if FAHRENHEIT_RE.fullmatch(lower(m.group())):
+            out.append((m.group(), "Celsius: (°F − 32) × 5/9, a difference only × 5/9"))
+    return out
 
 
 # --- apostrophe suffixes on names -----------------------------------------

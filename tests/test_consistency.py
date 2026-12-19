@@ -36,6 +36,29 @@ def test_spelling_slips(text, slips):
     assert turkish.spelling_slips(text) == slips
 
 
+# --- imperial units --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Otuz fit.", ["Otuz fit"]),
+        ("Houston, 120.000 fitteyiz.", ["120.000 fitteyiz"]),
+        ("Saatte 20 millik bir hız.", ["20 millik"]),
+        ("<i>bir iki inç gömülmüş.</i>", ["iki inç"]),
+        ("Elli libre ve düşüyor.", ["Elli libre"]),
+        ("On galon benzin, yüz yarda ileride.", ["On galon", "yüz yarda"]),
+        ("Isı 3.000 derece Fahrenheit'a çıkacak.", ["Fahrenheit"]),
+        ("Ay'a uzaklığınız 56 deniz mili.", []),  # nautical miles stay
+        ("İki milyon dolar, bir milyar insan.", []),
+        ("Fit kalmak için koşuyor.", []),  # "fit" with no number: in shape
+        ("Dokuz metre, yirmi kilo, 35 derece.", []),
+    ],
+)
+def test_imperial_units(text, found):
+    assert [f for f, _ in turkish.imperial_units(text)] == found
+
+
 # --- name suffixes ---------------------------------------------------------
 
 
@@ -437,6 +460,11 @@ def test_check_warns_on_spelling_and_name_suffix(tmp_path: Path):
     w = make_work(tmp_path, ["Thanks, I know everything.", "Casey's keys."], ["Sağol, herşeyi biliyorum.", "Casey'in anahtarı."])
     assert sorted(warned(w, "spelling")) == [1] and "her şeyi" in warned(w, "spelling")[1]
     assert warned(w, "name suffix") == {2: '"Casey\'in": the name ends in another sound when said; write "Casey\'nin"'}
+
+
+def test_check_warns_on_an_imperial_unit(tmp_path: Path):
+    w = make_work(tmp_path, ["The wall is ten feet high.", "Ten metres."], ["Duvar on fit yüksekliğinde.", "On metre."])
+    assert warned(w, "imperial unit") == {1: '"on fit": write it in metres: 1 fit is 30 cm, unless the unit matters to the story'}
 
 
 def test_check_warns_when_a_term_lacks_the_bible_rendering_and_on_drift(tmp_path: Path):
