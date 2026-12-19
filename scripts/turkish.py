@@ -185,13 +185,16 @@ NUMBER_RE = re.compile(
 # "millik"), and the metric unit each one becomes. Only after a number:
 # "fit" alone also means "in shape". A nautical mile ("56 deniz mili") has
 # "deniz" between the number and the unit, so it stays.
+# A unit takes only case, plural and "-lik" endings, so a word that merely
+# starts like one ("bir yardakçı", "bir libretto") is not a measure.
+UNIT_ENDING = r"(?:y?[ıiuüae]|n?[ıiuü]n|[dt][ae]\w*|y?l[ae]|l[ıiuü]k\w*|l[ae]r\w*)?"
 IMPERIAL_UNITS = [
     (re.compile(r"fit(?:[eiı]|in|le|t[ea]\w*|lik\w*|ler\w*)?"), "metres (1 fit = 30 cm)"),
-    (re.compile(r"inç\w*"), "cm (1 inç = 2,5 cm)"),
+    (re.compile(r"inç" + UNIT_ENDING), "cm (1 inç = 2,5 cm)"),
     (re.compile(r"mil(?:e|i|in|de|den|le|lik\w*|ler\w*)?"), "km (1 mil = 1,6 km)"),
-    (re.compile(r"libre\w*"), "kilos (1 libre = 450 g)"),
-    (re.compile(r"galon\w*"), "litres (1 galon = 3,8 l)"),
-    (re.compile(r"yarda\w*"), "metres (1 yarda = 90 cm)"),
+    (re.compile(r"libre" + UNIT_ENDING), "kilos (1 libre = 450 g)"),
+    (re.compile(r"galon" + UNIT_ENDING), "litres (1 galon = 3,8 l)"),
+    (re.compile(r"yarda" + UNIT_ENDING), "metres (1 yarda = 90 cm)"),
 ]
 FAHRENHEIT_RE = re.compile(r"fahrenh(?:eit|ayt)\w*")
 

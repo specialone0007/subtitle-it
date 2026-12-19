@@ -53,6 +53,9 @@ def test_spelling_slips(text, slips):
         ("Ay'a uzaklığınız 56 deniz mili.", []),  # nautical miles stay
         ("İki milyon dolar, bir milyar insan.", []),
         ("Fit kalmak için koşuyor.", []),  # "fit" with no number: in shape
+        ("Sen bir yardakçısın.", []),  # a word that only starts like a unit
+        ("Bir libretto yazdı.", []),
+        ("İki galonluk bidon, beş yardadan, üç inçten.", ["İki galonluk", "beş yardadan", "üç inçten"]),
         ("Dokuz metre, yirmi kilo, 35 derece.", []),
     ],
 )
