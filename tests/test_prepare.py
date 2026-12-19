@@ -205,6 +205,10 @@ def _two(first, second, gap=100, hi=False):
 def test_a_short_sentence_cut_into_two_cues_is_one_line():
     assert _two("And the only key", "was in her coat.") == ["And the only key was in her coat."]
     assert _two("Well,", "maybe tomorrow?") == ["Well, maybe tomorrow?"]
+    # The English "I" goes on the sentence, though written in capitals.
+    assert _two("I mean,", "I'd rather walk.") == ["I mean, I'd rather walk."]
+    assert _two("Well,", "I know.") == ["Well, I know."]
+    assert _two("Well,", "I’m sure.") == ["Well, I’m sure."]
     # Over 42 characters it takes two lines.
     assert _two("Before the ferry left,", "she tried to tell us something.") == [
         "Before the ferry left,",
@@ -224,6 +228,8 @@ def test_two_cues_that_are_not_one_short_sentence_stay_apart():
     assert _two("And then she left.", "with the key.") is None
     assert _two("And the only key...", "was in her coat.") is None
     assert _two("And the only key", "Was in her coat.") is None
+    assert _two("Well,", "It was her coat.") is None
+    assert _two("Well,", "Ivy knows.") is None
     # The sentence goes on after the second part.
     assert _two("And the only key", "was in her coat,") is None
     assert _two("And the only key", "was in her coat") is None

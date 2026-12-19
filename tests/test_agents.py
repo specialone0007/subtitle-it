@@ -105,8 +105,10 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # the lines show it". Two rules a viewer's fixes on one 2026 film
     # showed wrong were reworded in place: a verb may wait one cue, not
     # until the last, and the English says plainly what the source leaves
-    # to the scene. That added about 200 characters.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_960
+    # to the scene. That added about 200 characters. The names rule then
+    # took in an animal or a thing before a name ("Fox Ollie" -> "Tilki
+    # Ollie"), which a viewer chose on one 2026 film: about 50 more.
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_005
 
 
 def test_the_rules_a_viewer_fixed_stay_as_reworded():
@@ -126,6 +128,19 @@ def test_the_rules_a_viewer_fixed_stay_as_reworded():
         assert "leaves to the scene" in text and "plainly too" in text
     slang = (AGENTS / "bible-writer.md").read_text(encoding="utf-8").split("8. Slang and idioms:")[1].split("\n")[0]
     assert "A Latin or other foreign phrase" in slang and "gets the Turkish people say" in slang
+
+
+def test_an_animal_or_a_thing_before_a_name_is_translated():
+    # One 2026 film: a viewer chose the Turkish word for the animal before a
+    # character's name over the English one. Names, surnames and titles
+    # still stay as in the original.
+    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    names = next(ln for ln in pack.split("\n") if ln.startswith("- Keep names"))
+    assert "not an animal or a thing before a name" in names and '"Fox Ollie" → "Tilki Ollie"' in names
+    for name in ("bible-writer.md", "second-reader.md", "bible-judge.md"):
+        text = (AGENTS / name).read_text(encoding="utf-8")
+        assert "names and titles as in the original, but an animal or a thing before a name" in text
+        assert '"Fox Ollie" is "Tilki Ollie"' in text
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.23.2 (2026-12-19)
+
+A character called by an animal or a thing before their name stayed in
+English when nothing in the film settled it. Now that word is translated
+and the name kept: "Fox Ollie" becomes "Tilki Ollie". A short English
+sentence cut into two cues, with the second half starting "I" ("I mean,"
+then "I'd rather walk."), is now one cue, so the second half no longer
+shows after its first word is said.
+
+- The bible writer, the second reader and the bible judge take this as
+  their safe default for names, and the language pack says it for the
+  translators. Names and titles otherwise stay as in the original, as
+  before.
+- `prepare.py build` joins such a pair: the English "I" no longer reads
+  as the start of a new sentence. On one 2026 film this joined 1 more
+  pair, 14 in all.
+
 ## 0.23.1 (2026-12-19)
 
 A subtitle delivered a second time by hand, after fixing lines, lost the
