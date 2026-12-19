@@ -931,7 +931,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         for word, right in turkish.spelling_slips(" ".join(tr)):
             w(c.n, "spelling", f'"{word}": the TDK writes "{right}"')
         for found, metric in turkish.imperial_units(" ".join(tr)):
-            w(c.n, "imperial unit", f'"{found}": use {metric}, unless the unit matters to the story')
+            # The quote comes last: a part file cuts a long note at its end.
+            w(c.n, "imperial unit", f'use {metric}, unless the unit matters: "{found}"')
         for word, right in turkish.name_suffix_slips(" ".join(tr)):
             w(c.n, "name suffix", f'"{word}": the name ends in another sound when said; write "{right}"')
 
