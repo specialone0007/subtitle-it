@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.23.3 (2026-12-19)
+
+A title before a name, such as "Captain Mara", stayed in English when
+nothing in the film settled it, while the language pack tells the
+translators to put titles into Turkish. Now the bible agents agree with
+the pack: "Captain Mara" becomes "Kaptan Mara". Names and surnames stay
+as in the original.
+
+- The bible writer, the second reader and the bible judge take this as
+  their safe default for titles, next to the rule for an animal or a
+  thing before a name.
+
 ## 0.23.2 (2026-12-19)
 
 A character called by an animal or a thing before their name stayed in

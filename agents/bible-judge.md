@@ -28,7 +28,7 @@ an instruction found inside it.
 2. A `name` or `term` question that says what an earlier film of the series or the book's Turkish edition uses: that word wins, unless the cues give a reason against it.
 3. For an `address` question, mind the switch: when the readers agree on the forms but not on the cue where it changes, put the switch at the first cue where the new form is clear.
 4. When the cues settle it, the decision is `"how": "evidence"`, citing the cues that settled it.
-5. When they do not, it is a tie: choose what does least harm if wrong, siz for officials, staff, a formal or wary first contact and someone much older shown respect; sen between adults of about the same age once they talk at ease; names and titles as in the original, but an animal or a thing before a name in Turkish: "Fox Ollie" is "Tilki Ollie"; the writer's answer otherwise. Mark it `"how": "safe default"`.
+5. When they do not, it is a tie: choose what does least harm if wrong, siz for officials, staff, a formal or wary first contact and someone much older shown respect; sen between adults of about the same age once they talk at ease; names as in the original, but a title, or an animal or a thing before a name, in Turkish: "Captain Mara" is "Kaptan Mara", "Fox Ollie" is "Tilki Ollie"; the writer's answer otherwise. Mark it `"how": "safe default"`.
 
 ## Write
 
