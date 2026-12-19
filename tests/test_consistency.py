@@ -36,6 +36,37 @@ def test_spelling_slips(text, slips):
     assert turkish.spelling_slips(text) == slips
 
 
+# --- imperial units --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Otuz fit.", ["Otuz fit"]),
+        ("Houston, 120.000 fitteyiz.", ["120.000 fitteyiz"]),
+        ("Saatte 20 millik bir hız.", ["20 millik"]),
+        ("<i>bir iki inç gömülmüş.</i>", ["bir iki inç"]),
+        ("Otuz bin fit.", ["Otuz bin fit"]),  # the amount is quoted whole
+        ("Elli libre ve düşüyor.", ["Elli libre"]),
+        ("On galon benzin, yüz yarda ileride.", ["On galon", "yüz yarda"]),
+        ("Isı 3.000 derece Fahrenheit'a çıkacak.", ["Fahrenheit"]),
+        ("Ay'a uzaklığınız 56 deniz mili.", []),  # nautical miles stay
+        ("İki milyon dolar, bir milyar insan.", []),
+        ("Fit kalmak için koşuyor.", []),  # "fit" with no number: in shape
+        ("Sen bir yardakçısın.", []),  # a word that only starts like a unit
+        ("Bir libretto yazdı.", []),
+        ("İki fitil, bir milim, on milli.", []),
+        ("Son 20 yardası kaldı, on yardasında durdu.", ["20 yardası", "on yardasında"]),
+        ("Beş libresi gitti, iki galonunu içti.", ["Beş libresi", "iki galonunu"]),
+        ("Otuz fitini, üç milini geçti.", ["Otuz fitini", "üç milini"]),
+        ("İki galonluk bidon, beş yardadan, üç inçten.", ["İki galonluk", "beş yardadan", "üç inçten"]),
+        ("Dokuz metre, yirmi kilo, 35 derece.", []),
+    ],
+)
+def test_imperial_units(text, found):
+    assert [f for f, _ in turkish.imperial_units(text)] == found
+
+
 # --- name suffixes ---------------------------------------------------------
 
 
@@ -437,6 +468,21 @@ def test_check_warns_on_spelling_and_name_suffix(tmp_path: Path):
     w = make_work(tmp_path, ["Thanks, I know everything.", "Casey's keys."], ["Sağol, herşeyi biliyorum.", "Casey'in anahtarı."])
     assert sorted(warned(w, "spelling")) == [1] and "her şeyi" in warned(w, "spelling")[1]
     assert warned(w, "name suffix") == {2: '"Casey\'in": the name ends in another sound when said; write "Casey\'nin"'}
+
+
+def test_check_warns_on_an_imperial_unit(tmp_path: Path):
+    w = make_work(tmp_path, ["The wall is ten feet high.", "Ten metres."], ["Duvar on fit yüksekliğinde.", "On metre."])
+    assert warned(w, "imperial unit") == {1: 'use metres (1 fit = 30 cm), unless the unit matters: "on fit"'}
+
+
+def test_an_imperial_unit_note_fits_a_part_file(tmp_path: Path):
+    # A part file shows "imperial unit: <note>" cut at NOTE_CHARS: the
+    # reviewer must see it whole.
+    lines = ["Isı 3.000 derece Fahrenheit'a çıkacak.", "Houston, yüz yirmi bin fitteyiz.", "Bir iki inç."]
+    w = make_work(tmp_path, ["Line one.", "Line two.", "Line three."], lines)
+    notes = warned(w, "imperial unit")
+    assert sorted(notes) == [1, 2, 3]
+    assert all(len(f"imperial unit: {n}") <= assemble.NOTE_CHARS for n in notes.values()), notes
 
 
 def test_check_warns_when_a_term_lacks_the_bible_rendering_and_on_drift(tmp_path: Path):

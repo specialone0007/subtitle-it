@@ -86,7 +86,7 @@ copies.
 | `bible.py` | Questions, blind comparison and judging for the film bible; adds the voices |
 | `assemble.py` | Join, check, cut review and listen parts, deliver |
 | `layout.py` | Lay out each cue as it is shown: lines, splits, time on screen |
-| `turkish.py` | Turkish rules as code: where a line may break, spelling, name suffixes |
+| `turkish.py` | Turkish rules as code: where a line may break, spelling, name suffixes, imperial units |
 | `questions.py` | Find a question the Turkish no longer asks |
 | `learn.py` | Find the lines you edited, for learn mode |
 | `compare.py` | Blind side-by-side comparison of two or three delivered files |
@@ -399,6 +399,7 @@ fail.
 | A missing circumflex | A plain "hala" or "aşık" that probably needs one |
 | A spelling slip against the Turkish Language Association (TDK) | "sağol" for "sağ ol" |
 | A name suffix that does not fit how the name sounds | "Casey'in" for "Casey'nin" |
+| `imperial unit`: a measure left in feet, inches, miles, pounds, gallons, yards or Fahrenheit | "30 fit" for "dokuz metre" |
 
 **Warnings about consistency**
 

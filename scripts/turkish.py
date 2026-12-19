@@ -12,6 +12,8 @@ From the Netflix Turkish Timed Text Style Guide:
 - I.22 accents: "hâlâ" (still) and "hala" (aunt), "âşık" (in love) and
   "aşık" (knucklebone) differ only by the circumflex, and the plain
   spelling is the common slip.
+- I.13 numbers: measures are written in SI units, unless the unit itself
+  matters to the story: "30 fit" is "dokuz metre".
 
 From the TDK spelling rules, for the checks:
 
@@ -170,6 +172,66 @@ def _same_case(found: str, fix: str) -> str:
         return fix
     first = "İ" if fix[0] == "i" else fix[0].upper()
     return first + fix[1:]
+
+
+# --- units -----------------------------------------------------------------
+
+# A number said as a word, or written in digits, before a unit.
+NUMBER_RE = re.compile(
+    r"\d+|(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli|altmış|yetmiş|seksen|doksan|yüz|bin|milyon)"
+    r"(?:lerce|larca)?|birkaç|kaç|buçuk|yarım"
+)
+# Imperial units in Turkish spelling, and the metric unit each one
+# becomes. Only after a number: "fit" alone also means "in shape". A
+# nautical mile ("56 deniz mili") has "deniz" between the number and the
+# unit, so it stays. A unit takes a possessive ("yardası", "galonu"), a
+# case after it ("yardasında") and case, plural and "-lik" endings
+# ("fitteyiz", "millik"), so a word that merely starts like one ("bir
+# yardakçı", "bir libretto", "fitil") is not a measure.
+_CASE = r"(?:y?[ıiuüae]|n?[ıiuü]n|[dt][ae]\w*|y?l[ae]|l[ıiuü]k\w*|l[ae]r\w*)"
+UNIT_ENDING = rf"(?:s?[ıiuü](?:n{_CASE}|y?l[ae])?|{_CASE})?"
+IMPERIAL_UNITS = [
+    (re.compile(r"fit" + UNIT_ENDING), "metres (1 fit = 30 cm)"),
+    (re.compile(r"inç" + UNIT_ENDING), "cm (1 inç = 2,5 cm)"),
+    (re.compile(r"mil" + UNIT_ENDING), "km (1 mil = 1,6 km)"),
+    (re.compile(r"libre" + UNIT_ENDING), "kilos (1 libre = 450 g)"),
+    (re.compile(r"galon" + UNIT_ENDING), "litres (1 galon = 3,8 l)"),
+    (re.compile(r"yarda" + UNIT_ENDING), "metres (1 yarda = 90 cm)"),
+]
+FAHRENHEIT_RE = re.compile(r"fahrenh(?:eit|ayt)\w*")
+
+
+def imperial_units(text: str) -> list[tuple[str, str]]:
+    """Each measure in `text` left in an imperial unit, with the metric unit
+    it becomes: [("30 fit", "metres (1 fit = 30 cm)")]. Netflix Turkish
+    style guide I.13: measures are written in SI units."""
+    plain = TAG_RE.sub("", text)
+    out = []
+    words = list(WORD_RE.finditer(plain))
+
+    def is_number(i: int) -> bool:
+        return bool(NUMBER_RE.fullmatch(lower(words[i].group())))
+
+    for i in range(1, len(words)):
+        a, b = words[i - 1], words[i]
+        if not is_number(i - 1) or not plain[a.end() : b.start()].isspace():
+            continue
+        unit = next((metric for rx, metric in IMPERIAL_UNITS if rx.fullmatch(lower(b.group()))), None)
+        if unit is None:
+            continue
+        # The amount is quoted whole: "Otuz bin fit", not "bin fit".
+        j = i - 1
+        while j > 0 and is_number(j - 1) and plain[words[j - 1].end() : words[j].start()].isspace():
+            j -= 1
+        start = words[j].start()
+        # A number in digits keeps its separators: "120.000 fit", not "000 fit".
+        if words[j].group().isdigit():
+            start = re.search(r"[\d.,]*$", plain[: words[j].end()]).start()
+        out.append((plain[start : b.end()], unit))
+    for m in words:
+        if FAHRENHEIT_RE.fullmatch(lower(m.group())):
+            out.append((m.group(), "Celsius ((°F − 32) × 5/9; a gap × 5/9)"))
+    return out
 
 
 # --- apostrophe suffixes on names -----------------------------------------

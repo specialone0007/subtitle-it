@@ -107,8 +107,21 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # until the last, and the English says plainly what the source leaves
     # to the scene. That added about 200 characters. The names rule then
     # took in an animal or a thing before a name ("Fox Ollie" -> "Tilki
-    # Ollie"), which a viewer chose on one 2026 film: about 50 more.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_005
+    # Ollie"), which a viewer chose on one 2026 film: about 50 more. The
+    # units rule (Netflix Turkish guide I.13) is new ground no rule covered:
+    # one 2026 film left 18 measures in feet, miles, pounds or Fahrenheit,
+    # and kept a warm day's Fahrenheit as "derece". About 460 more.
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_470
+
+
+def test_measures_are_written_in_metric():
+    # Netflix Turkish style guide I.13. A Turkish viewer has no feel for
+    # feet or Fahrenheit, and reads a Fahrenheit "derece" as Celsius.
+    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    assert "write measures in metric unless the unit matters to the story" in pack
+    assert "feet in metres (altitude too)" in pack and "Fahrenheit in Celsius" in pack
+    assert "a difference is only × 5/9" in pack
+    assert "`imperial unit`" in (AGENTS / "reviewer.md").read_text(encoding="utf-8")
 
 
 def test_the_rules_a_viewer_fixed_stay_as_reworded():
