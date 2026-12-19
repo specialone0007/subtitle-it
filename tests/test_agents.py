@@ -130,17 +130,20 @@ def test_the_rules_a_viewer_fixed_stay_as_reworded():
     assert "A Latin or other foreign phrase" in slang and "gets the Turkish people say" in slang
 
 
-def test_an_animal_or_a_thing_before_a_name_is_translated():
+def test_a_title_or_an_animal_or_a_thing_before_a_name_is_translated():
     # One 2026 film: a viewer chose the Turkish word for the animal before a
-    # character's name over the English one. Names, surnames and titles
-    # still stay as in the original.
+    # character's name over the English one. A title goes into Turkish too,
+    # as the pack's own titles line says ("Bay Hartley"), so the bible
+    # agents and the translators agree. Names and surnames stay as written.
     pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
     names = next(ln for ln in pack.split("\n") if ln.startswith("- Keep names"))
     assert "not an animal or a thing before a name" in names and '"Fox Ollie" → "Tilki Ollie"' in names
+    assert '- Titles: "Bayan Vale", "Bay Hartley"' in pack
     for name in ("bible-writer.md", "second-reader.md", "bible-judge.md"):
         text = (AGENTS / name).read_text(encoding="utf-8")
-        assert "names and titles as in the original, but an animal or a thing before a name" in text
-        assert '"Fox Ollie" is "Tilki Ollie"' in text
+        assert "names as in the original, but a title, or an animal or a thing before a name, in Turkish" in text
+        assert '"Captain Mara" is "Kaptan Mara", "Fox Ollie" is "Tilki Ollie"' in text
+        assert "titles as in the original" not in text
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
