@@ -29,7 +29,7 @@ Before → after:
 - A sentence that runs over 2, 3 or more cues is translated as one sentence first, then spread back over those same cues so each part appears exactly once: no part written twice, no cue left with nothing of its own, and a name in the cue where it is said. The viewer sees one cue at a time, so a verb may wait one cue, never two: over 3 or more cues, make short sentences, each with its own verb. The check warns about such a group as `split sentence`.
 - Slang and idioms are translated by their meaning, never word for word: the bible's "Slang and idioms" section gives what each one means in this film ("lemon" = a car that keeps breaking down, "a rain check" = another time).
 - When the source language and the English disagree on a fact, the source language wins. English is a cross-check for meaning and for who speaks: where it says plainly what the source leaves to the scene (a soft word for dying, who "he" or "it" is, a habit or now), say it plainly too.
-- Keep names as written in the source. Do not translate place names that have no common Turkish form.
+- Keep names, and places with no common Turkish form, as written in the source; not an animal or a thing before a name: "Fox Ollie" → "Tilki Ollie".
 
 ## How Turkish people say it
 

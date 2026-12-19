@@ -105,8 +105,10 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # the lines show it". Two rules a viewer's fixes on one 2026 film
     # showed wrong were reworded in place: a verb may wait one cue, not
     # until the last, and the English says plainly what the source leaves
-    # to the scene. That added about 200 characters.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 14_960
+    # to the scene. That added about 200 characters. The names rule then
+    # took in an animal or a thing before a name ("Fox Ollie" -> "Tilki
+    # Ollie"), which a viewer chose on one 2026 film: about 50 more.
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_005
 
 
 def test_the_rules_a_viewer_fixed_stay_as_reworded():
