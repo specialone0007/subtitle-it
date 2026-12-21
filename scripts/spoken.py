@@ -46,7 +46,8 @@ The new file is W/sources/<name>_spoken.srt, to be used in place of T from
 there on. W/spoken.json lists every phrase added, and every one left out
 with the reason; the printed result lists the left-out ones a viewer may
 miss and counts the rest. The second model writes a to z only, so a phrase
-in another script is never added. Nothing leaves the machine.
+with a number in it, or a word in another script, is never added. Nothing
+leaves the machine.
 """
 
 from __future__ import annotations
@@ -87,8 +88,10 @@ HEARD_SHARE = 0.65
 HEARD_SHARE_NAME = 0.5
 # Sound kept on either side of a phrase when the second model listens.
 LISTEN_PAD_MS = 600
-# A name the transcript misspells is written as the timing file spells it.
+# A name the transcript misspells is this much like the timing file's name.
 SAME_NAME = 0.75
+# What a name can carry at its end: "Mara's", "Mara'll".
+NAME_TAIL_RE = re.compile(r"'(?:s|d|ll|re|ve|m)$")
 # A line of its own needs this long on screen, and so does the line after.
 OWN_MIN_MS = 800
 OWN_LEAD_MS = 80
@@ -120,10 +123,10 @@ NOT_HEARD = "not heard by the second model"
 NO_ROOM = "no room in the line"
 TOO_FAST = "too fast to read"
 SUNG = "in a song"
-UNREAD = "in letters the second model does not know"
+UNREAD = "a number, or letters the second model does not know"
 STRANGE = "names the timing file never writes"
 # The reasons whose phrases `add` prints: lines a viewer may miss.
-WORTH_A_LOOK = (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG)
+WORTH_A_LOOK = (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG, UNREAD)
 
 
 @dataclass
@@ -146,7 +149,10 @@ class Phrase:
     follows_comma: bool = False
     named: bool = False  # it holds a name the timing file writes
     small_next: bool = True  # Whisper writes the word after it small
+    # Words that may be a name misspelled: place in `text` to the word respelled.
+    respell: dict[int, str] = field(default_factory=dict)
     share: float | None = None
+    wrote: str = ""  # the letters the second model wrote for that share
     how: str | None = None
     reason: str | None = None
     line: list[str] = field(default_factory=list)
@@ -191,16 +197,31 @@ def names_in(cues: list[srt.Cue], openers: bool = False) -> dict[str, str]:
     return {k: v for k, v in caps.items() if k not in small and len(k) > 1}
 
 
-def spelled(word: str, names: dict[str, str]) -> str:
-    """The word with a name in it spelled as the timing file spells it."""
-    m = transcribe.WORD_RE.search(word)
-    if not m or not m.group(0)[:1].isupper() or len(m.group(0)) < 4:
-        return word
-    key = m.group(0).casefold()
-    if key in names:
-        return word
+def bare(token: str) -> str:
+    """The folded word without what a name can carry at its end."""
+    return NAME_TAIL_RE.sub("", token)
+
+
+def respelled(word: str, names: dict[str, str]) -> str | None:
+    """The word as it reads when it is a name of the timing file's that
+    Whisper misspelled, or None when no name is like it. Another word or
+    another name can be as near ("Frankly", "Frank"), so this is a guess
+    that needs proof: the rest of a full name (find), or the second model
+    (confirm)."""
+    m = transcribe.WORD_RE.search(word.replace("’", "'"))
+    if not m or not m.group(0)[:1].isupper():
+        return None
+    key = bare(m.group(0).casefold())
+    if len(key) < 4 or key in names or m.group(0).casefold() in names:
+        return None
     near = difflib.get_close_matches(key, names, n=1, cutoff=SAME_NAME)
-    return word[: m.start()] + names[near[0]] + word[m.end() :] if near else word
+    return word[: m.start()] + names[near[0]] + word[m.start() + len(key) :] if near else None
+
+
+def readable(token: str) -> bool:
+    """Whether the second model has a letter for all of the word. It has
+    none for a digit or another script, and would pass over them."""
+    return all(align.letters(ch).strip("'") for ch in token if ch.isalnum())
 
 
 def ends_sentence(text: str) -> bool:
@@ -248,8 +269,8 @@ def strange_names(text: str, spelling: dict[str, str]) -> int:
     for word in text.split():
         m = transcribe.WORD_RE.search(word)
         if m and m.group(0)[:1].isupper() and not opens and not re.fullmatch(r"I(?:'\w+)?", m.group(0)):
-            key = re.sub(r"'s$", "", m.group(0).casefold())
-            count += key not in spelling and key not in TITLES
+            key = bare(m.group(0).casefold())
+            count += key not in spelling and key not in TITLES and respelled(word, spelling) is None
         opens = ends_sentence(word)
     return count
 
@@ -300,7 +321,7 @@ def whole_phrase(heard: list[Heard], a: int, b: int) -> tuple[int, int] | None:
 def says_nothing(tokens: list[str], text: str, names: dict[str, str], language: str) -> bool:
     if srt.is_bare_sound([text]):
         return True
-    if any(re.sub(r"'s$", "", t) in names for t in tokens):
+    if any(bare(t) in names for t in tokens):
         return False
     if language != "en":
         return len(set(tokens)) < 2
@@ -323,16 +344,34 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             matched.update(range(i1, i2))
     starts = [c.start for c in shown]
     lyrics = [(c.start, c.end) for c in cues if srt.is_sung(c)]
+    ordinary = {bare(h.token) for h in heard if h.text[:1].islower()}
+    pairs = set(zip(texts, texts[1:]))
+
+    def full_name(said_as: list[Heard], k: int, new: str) -> bool:
+        """Whether word k spelled `new` makes a full name the timing file
+        writes, with the name right before or after it."""
+        key = bare(transcribe.tokens(new)[0])
+        if k and bare(said_as[k - 1].token) in spelling and not _marked(said_as[k - 1].text):
+            if (said_as[k - 1].token, key) in pairs:
+                return True
+        after = said_as[k + 1] if k + 1 < len(said_as) and not _marked(said_as[k].text) else None
+        return bool(after) and bare(after.token) in spelling and (key, bare(after.token)) in pairs
 
     def judge(a: int, b: int, at: int, whole: bool) -> Phrase:
         part = heard[a:b]
         tokens = [h.token for h in part]
-        text = " ".join(spelled(h.text, spelling) for h in part if h.text)
+        said_as = [h for h in part if h.text]
+        respell = {
+            k: new for k, h in enumerate(said_as) if bare(h.token) not in ordinary and (new := respelled(h.text, spelling))
+        }
+        sure = {k: new for k, new in respell.items() if full_name(said_as, k, new)}
+        respell = {k: new for k, new in respell.items() if k not in sure}
+        text = " ".join(sure.get(k, h.text) for k, h in enumerate(said_as))
         # Whisper writes some stretches with no punctuation. A name on its
         # own still is a phrase there when the timing file pauses at its place.
         called = not whole and at in pauses and is_name(tokens, people)
         if called:
-            text = " ".join(names.get(t, t.capitalize()) for t in tokens)
+            text, respell = " ".join(names.get(t, t.capitalize()) for t in tokens), {}
             whole = True
         p = Phrase(
             part[0].start,
@@ -343,8 +382,9 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             heard[a - 1].end if a else None,
             heard[b].start if b < len(heard) else None,
             called or (a > 0 and heard[a - 1].text.endswith(",")),
-            any(re.sub(r"'s$", "", t) in names for t in tokens),
+            any(bare(t) in names for t in tokens),
             b >= len(heard) or not heard[b].text[:1].isupper(),
+            respell,
         )
         lo = bisect.bisect_left(starts, p.start - NEAR_MS)
         hi = bisect.bisect_right(starts, p.end + NEAR_MS)
@@ -364,7 +404,7 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             p.reason = SUNG
         elif twice or f" {said} " in f" {near} " or sum(t in spare for t in p.tokens) * 2 > len(p.tokens):
             p.reason = AGAIN
-        elif not any(align.letters(t) for t in p.tokens):
+        elif not all(readable(t) for t in p.tokens):
             p.reason = UNREAD
         return p
 
@@ -391,17 +431,20 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
 # --- the second model ---
 
 
-def share_heard(said: str, wrote: str) -> float:
-    """How much of `said` the letters in `wrote` hold, in one place: 1 less
-    the fewest letters to change, add or drop, as a share of `said`."""
-    if not said:
-        return 0.0
+def _letters_off(said: str, wrote: str) -> int:
+    """The fewest letters to change, add or drop to find `said` in one
+    place in `wrote`."""
     row = [0] * (len(wrote) + 1)
     for i, ch in enumerate(said, 1):
         prev, row[0] = row[0], i
         for j, other in enumerate(wrote, 1):
             prev, row[j] = row[j], min(prev + (ch != other), row[j] + 1, row[j - 1] + 1)
-    return max(0.0, 1 - min(row) / len(said))
+    return min(row)
+
+
+def share_heard(said: str, wrote: str) -> float:
+    """How much of `said` the letters in `wrote` hold, in one place."""
+    return max(0.0, 1 - _letters_off(said, wrote) / len(said)) if said else 0.0
 
 
 def written(em, labels: dict[str, int]) -> str:
@@ -431,6 +474,10 @@ def listen(samples, spans: list[tuple[int, int]], name: str) -> list[str]:
     return [written(em[a:b], labels) for a, b in places]
 
 
+def _spoken_letters(text: str) -> str:
+    return align.letters(text).replace("'", "")
+
+
 def needed(p: Phrase) -> float:
     return HEARD_SHARE_NAME if p.named else HEARD_SHARE
 
@@ -438,15 +485,25 @@ def needed(p: Phrase) -> float:
 def confirm(phrases: list[Phrase], hear, language: str) -> None:
     """Give each phrase no model but Whisper hears a `reason`. `hear` is
     `listen` on the film's sound. The models `align.py` has for the
-    language are asked in turn, each about the phrases still in doubt."""
+    language are asked in turn, each about the phrases still in doubt. A
+    word in doubt becomes the timing file's name only when the model wrote
+    that name down more nearly than the word Whisper heard."""
     for name in align.models_for(language):
         ask = [p for p in phrases if p.share is None or p.share < needed(p)]
         if not ask:
-            return
+            break
         for p, letters in zip(ask, hear([(p.start, p.end) for p in ask], name)):
-            said = "".join(align.letters(t) for t in p.tokens).replace("'", "")
-            p.share = max(p.share or 0.0, round(share_heard(said, letters), 2))
+            share = round(share_heard(_spoken_letters("".join(p.tokens)), letters), 2)
+            if p.share is None or share > p.share:
+                p.share, p.wrote = share, letters
     for p in phrases:
+        words = p.text.split(" ")
+        for k, new in p.respell.items():
+            # The whole phrase is weighed: "Frank" alone is in "frankly" too.
+            fixed = [*words[:k], new, *words[k + 1 :]]
+            if _letters_off(_spoken_letters("".join(fixed)), p.wrote) < _letters_off(_spoken_letters("".join(words)), p.wrote):
+                words = fixed
+        p.text = " ".join(words)
         if p.share < needed(p):
             p.reason = NOT_HEARD
 
@@ -479,7 +536,7 @@ def _small(text: str, names: dict[str, str]) -> str:
         or word.casefold() in TITLES
         or word == "I"
         or word.startswith("I'")
-        or re.sub(r"'s$", "", word.casefold()) in names
+        or bare(word.casefold()) in names
         or word.isupper()
     ):
         return text
@@ -488,8 +545,10 @@ def _small(text: str, names: dict[str, str]) -> str:
 
 def _speaker_changes(gap: str) -> bool:
     """Whether another speaker's turn may open in this stretch between two
-    words: a dash row, a label, or a sound written for the deaf."""
-    return bool(re.search(r"\n\s*[-–—]", srt.strip_tags(gap)) or re.search(r"[^\W\d_]", srt.strip_tags(gap)))
+    words: a dash that opens a row or follows a sentence's end, a label, or
+    a sound written for the deaf."""
+    gap = srt.strip_tags(gap)
+    return bool(re.search(r"\n\s*[-–—]|[.?!…][\"'”’»)]*\s+[-–—](?!-)|[^\W\d_]", gap))
 
 
 def _called_after(raw: str, spots: list[tuple[int, int]], k: int, phrase: str, names: dict[str, str], small_next: bool) -> str:
@@ -499,12 +558,15 @@ def _called_after(raw: str, spots: list[tuple[int, int]], k: int, phrase: str, n
     end = spots[k - 1][1]
     head, last = raw[:end], k == len(spots)
     gap, tail = (raw[end:], "") if last else (raw[end : spots[k][0]], raw[spots[k][0] :])
-    bare = _small(re.sub(r"[.,;:?!…]+$", "", phrase), names)
-    own = phrase[len(re.sub(r"[.,;:?!…]+$", "", phrase)) :]
-    if not last and own == "," and re.fullmatch(r"[.,;:?!…]*\s+", gap) and not _speaker_changes(gap):
-        # The sentence goes on after the phrase: "Wait, Mara, we know."
-        space = gap.lstrip(".,;:?!…")
-        return f"{head}, {bare},{space}{_small(tail, names) if small_next else tail}"
+    # A dash at the phrase's end is speech cut off, and no mark of the line's.
+    words = re.sub(r"[.,;:?!…\-–—]+$", "", phrase)
+    own = re.sub(r"[\-–—]", "", phrase[len(words) :])
+    words = _small(words, names)
+    if not last and own == "," and re.fullmatch(r"[.,]?\s+", gap):
+        # The sentence goes on after the phrase: "Wait, Mara, we know." A
+        # question or a trailing off keeps the mark the file has.
+        space = gap.lstrip(".,")
+        return f"{head}, {words},{space}{_small(tail, names) if small_next else tail}"
     mark = re.search(r"[.,;:?!…]+", gap.split("\n")[0])
     if mark:
         if own[-1:] in ("?", "!") and mark.group(0) in (".", "…", "..."):
@@ -515,7 +577,7 @@ def _called_after(raw: str, spots: list[tuple[int, int]], k: int, phrase: str, n
         gap = ends + gap
         if ends_sentence(own) and tail[:1].isalpha():
             tail = tail[0].upper() + tail[1:]
-    return f"{head}, {bare}{gap}{tail}"
+    return f"{head}, {words}{gap}{tail}"
 
 
 def joined(

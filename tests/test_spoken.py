@@ -122,8 +122,46 @@ def test_a_name_with_no_punctuation_counts_where_the_file_pauses():
 def test_a_name_is_spelled_as_the_file_spells_it():
     cues = [_cue(1, 10_000, 12_000, "Splendid."), _cue(2, 30_000, 32_000, "<i>Lumbrano Vestica.</i>")]
     words = [*_say(10_100, "Splendid."), *_say(13_000, "Lumbran Vestica."), *_say(30_100, "Lumbrano Vestica.")]
-    _, out = _run(cues, words)
-    assert _lines(out)[1] == "Lumbrano Vestica."
+    found = spoken.find(cues, words, "en")
+    # The file writes the full name, so an unclear sound settles nothing.
+    spoken.confirm(found, lambda spans, name: ["lumbravestica"] * len(spans), "en")
+    assert spoken.place(cues, found)[1].lines == ["Lumbrano Vestica."]
+    # A mark between the two makes it no full name.
+    found = spoken.find(
+        cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbran, Vestica."), *_say(30_100, "Lumbrano Vestica.")], "en"
+    )
+    assert found[0].text == "Lumbran, Vestica."
+    # The last name is mended by the first in the same way.
+    found = spoken.find(
+        cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbrano Vestika."), *_say(30_100, "Lumbrano Vestica.")], "en"
+    )
+    assert found[0].text == "Lumbrano Vestica."
+
+
+def _confirmed(phrase, wrote, extra=()):
+    """The phrase as it goes in, in a file that calls Mara, Harris and Frank."""
+    cues = [*CALLS, _cue(5, 120_000, 122_000, "Sit, Harris."), _cue(6, 123_000, 125_000, "Sit, Frank.")]
+    said = [*extra, *CALLS_SAID, *_say(120_000, "Sit, Harris."), *_say(123_000, "Sit, Frank."), *_say(140_000, phrase)]
+    found = spoken.find(cues, said, "en")
+    spoken.confirm(found, lambda spans, name: [wrote] * len(spans), "en")
+    return next(p.text for p in found if p.start == 140_000)
+
+
+def test_a_word_is_no_name_unless_the_second_model_hears_the_name():
+    # A name keeps what it carries, with either apostrophe.
+    assert _confirmed("Mara's gone.", "marasgone") == "Mara's gone."
+    assert _confirmed("Mara’s gone.", "marasgone") == "Mara’s gone."
+    assert _confirmed("It was Tobin's idea.", "itwastobinsidea") == "It was Tobin's idea."
+    assert _confirmed("Tobin'll be late.", "tobinllbelate") == "Tobin'll be late."
+    # A misspelled one is mended, and keeps it too.
+    assert _confirmed("Marra's gone.", "marasgone") == "Mara's gone."
+    assert _confirmed("Marra’s gone.", "marasgone") == "Mara’s gone."
+    # An ordinary word, or another name, that is only like one stays.
+    assert _confirmed("Harries me daily.", "harriesmedaily") == "Harries me daily."
+    assert _confirmed("Frankly, no idea.", "franklynoidea") == "Frankly, no idea."
+    assert _confirmed("Ask Maria there.", "askmariathere") == "Ask Maria there."
+    # Nor does one the film says in a sentence, whatever the model writes.
+    assert _confirmed("Franky, no idea.", "franknoidea", _say(90_000, "so franky it is.")) == "Franky, no idea."
 
 
 def test_noise_written_as_names_stays_out():
@@ -171,6 +209,10 @@ def test_a_name_stays_with_the_speaker_who_says_it():
     assert _joined(["- Relax now.", "- Shut up."], 4, "Mara!") == "- Relax now. / - Shut up, Mara!"
     # It opens the second speaker's: it goes after the dash, capital kept.
     assert _joined(["- Relax now.", "- Come over here."], 2, "Honestly,", False) == "- Relax now. / - Honestly, come over here."
+    # The same with both turns on one row.
+    assert _joined(["- Relax now. - Shut up."], 2, "Mara,") == "- Relax now, Mara. - Shut up."
+    assert _joined(["- Relax now. - Come over here."], 2, "Honestly,", False) == "- Relax now. - Honestly, come over here."
+    assert _joined(["- Relax now. - Shut up."], 2, "Come over here.", False) is None
     # A whole sentence between the turns may be either's.
     assert _joined(["- Relax now.", "- Shut up."], 2, "Come over here.", False) is None
     assert _joined(["TOBIN: Relax now.", "GUARD: Shut up."], 2, "Come over here.", False) is None
@@ -180,6 +222,9 @@ def test_the_mark_after_a_name():
     assert _joined(["Wait. We know."], 1, "Mara,") == "Wait, Mara, we know."
     assert _joined(["Wait. It's late."], 1, "Mara") == "Wait, Mara. It's late."
     assert _joined(["Come on, sit down."], 2, "Mara,") == "Come on, Mara, sit down."
+    assert _joined(["Come on. Let's go."], 2, "Mara--") == "Come on, Mara. Let's go."
+    assert _joined(["Are you coming? I am."], 3, "Mara,") == "Are you coming, Mara? I am."
+    assert _joined(["Get out! I am."], 2, "Mara,") == "Get out, Mara! I am."
     assert _joined(["Wait -- we know."], 1, "Mara") == "Wait, Mara -- we know."
     assert _joined(["Still here. Good."], 2, "are you?") == "Still here, are you? Good."
     assert _joined(["Why the long face? Good."], 4, "Mara.") == "Why the long face, Mara? Good."
@@ -215,6 +260,16 @@ def test_a_phrase_in_another_script_is_left_out_with_its_reason(tmp_path, monkey
     monkeypatch.setattr(align, "dialogue_audio", lambda video, dest: pytest.fail("no phrase to listen for"))
     out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "ru")
     assert not out["changed"] and out["left_out"] == {spoken.UNREAD: 1}
+
+
+def test_a_phrase_the_second_model_can_only_read_in_part_is_left_out():
+    found, _ = _run([_cue(1, 10_000, 14_000, "Who left the gate open?")], _say(10_100, "Room 312. Who left the gate open?"))
+    assert [p.reason for p in found] == [spoken.UNREAD]
+    found = spoken.find(
+        [_cue(1, 10_000, 14_000, "кто открыл ворота?")], _say(10_100, "OK, послушай меня, кто открыл ворота?"), "ru"
+    )
+    assert [p.reason for p in found] == [spoken.UNREAD]
+    assert spoken.readable("café") and spoken.readable("don't") and not spoken.readable("4th")
 
 
 def test_every_phrase_left_out_is_in_the_file(tmp_path):
@@ -301,6 +356,8 @@ def test_check_lists_speech_with_no_line():
     words = [*_say(1_000, "Mara! Good evening."), *_say(4_000, "I'm in no state for guests."), *_say(9_000, "Oh. Well.")]
     assert retime.no_line([(4_000, 6_000)], words, "en", {}) == [{"at": "00:00:01,000", "text": "Mara! Good evening."}]
     # A name counts on its own; another single word, and a filler, do not.
-    words = [*_say(1_000, "Marra!"), *_say(4_000, "Help!"), *_say(7_000, "Thank you.")]
+    words = [*_say(1_000, "Mara!"), *_say(4_000, "Help!"), *_say(7_000, "Thank you.")]
     assert retime.no_line([], words, "en", {"mara": "Mara"}) == [{"at": "00:00:01,000", "text": "Mara!"}]
+    # The words are listed as heard, what a name carries included.
+    assert retime.no_line([], _say(1_000, "Mara's boat."), "en", {"mara": "Mara"})[0]["text"] == "Mara's boat."
     assert retime.no_line([], words, "en", {}) == []

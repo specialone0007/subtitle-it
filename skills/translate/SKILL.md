@@ -414,8 +414,8 @@ subtitle file. In this order:
    a second speech model listen for each one, and puts the ones it hears
    back: about a minute on a GPU, far longer on a CPU, and the first time
    it downloads up to two speech models of about 1.2 GB each. That model
-   writes a to z only, so in a language with another script it adds
-   nothing and counts each phrase under that reason. When `changed` is true, its `file` is T
+   writes a to z only, so a phrase with a number in it, or a word in
+   another script, is left out and listed under that reason. When `changed` is true, its `file` is T
    from here on, for `read`, `plan` and every later `build`, in place of
    the timing file and also of the source or English file when that was
    the same file. Do not build here: items 6 and 8 do. Say in one line

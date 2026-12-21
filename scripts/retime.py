@@ -1054,7 +1054,8 @@ def run_plan(
 def no_line(spans: list[tuple[int, int]], words: list[transcribe.Word], language: str, names: dict[str, str]) -> list[dict]:
     """The phrases said while none of `spans` is on screen, with no pause
     over transcribe.COVER_PAUSE_MS: one of `names` (spoken.names_in), or
-    two words or more that are not only sounds and fillers."""
+    two words or more that are not only sounds and fillers. The words are
+    given as Whisper heard them."""
     near = transcribe.COVER_NEAR_MS
     merged: list[list[int]] = []
     for a, b in sorted(spans):
@@ -1075,9 +1076,9 @@ def no_line(spans: list[tuple[int, int]], words: list[transcribe.Word], language
         runs[-1].append(h)
     out = []
     for run in runs:
-        text = " ".join(spoken.spelled(h.text, names) for h in run if h.text)
+        text = " ".join(h.text for h in run if h.text)
         tokens = transcribe.tokens(text)
-        named = any(t.removesuffix("'s") in names for t in tokens)
+        named = any(spoken.bare(t) in names for t in tokens)
         if named or (len(run) > 1 and not spoken.says_nothing(tokens, text, names, language)):
             out.append({"at": srt.fmt_ms(run[0].start), "text": text})
     return out

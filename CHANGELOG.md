@@ -18,14 +18,17 @@ line on screen.
   file from there on, and `spoken.json`. Bare sounds, fillers, repeats,
   songs, and phrases that make a line too long or too fast stay out, and
   so does a sentence between two speakers' turns, which may be either's.
-  The second model writes a to z only: a phrase in another script is
-  never added.
+  The second model writes a to z only: a phrase with a number in it, or
+  a word in another script, is never added. A name Whisper misspelled is
+  written as the file spells it only when the second model hears that
+  name better than the word Whisper wrote, or when the name beside it
+  makes it a full name the file writes.
 - Line timing used to widen these gaps: a line shown early, over a
   dropped name, moved to its own first word and left the name bare.
   `transcribe.py cover` could not see it, since it runs before the lines
   move and only weighs one file against another.
 - On one test film with a shortened track, 31 phrases went back in. On
-  six other films, 9 in all. The second model knew 90% of 250 phrases
+  six other films, 12 in all. The second model knew 90% of 250 phrases
   said in that film and took none of 250 said elsewhere for them.
 - `retime.py check` lists the phrases heard while no line is on screen
   (`said_with_no_line`), and the report puts them under "Check after
