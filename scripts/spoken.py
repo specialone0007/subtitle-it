@@ -47,8 +47,8 @@ there on. W/spoken.json lists every phrase added, and every one left out
 with the reason; the printed result lists the left-out ones a viewer may
 miss and counts the rest. The second model writes a to z only, so a phrase
 with a number in it, or a word in another script, is never added. Nor is
-one with two or more words in it that look like names and are nowhere in
-the file. Nothing leaves the machine.
+one with two or more words in it that look like names and are in no spoken
+line of the file. Nothing leaves the machine.
 """
 
 from __future__ import annotations
@@ -123,7 +123,7 @@ NO_ROOM = "no room in the line"
 TOO_FAST = "too fast to read"
 SUNG = "in a song"
 UNREAD = "a number, or letters the second model does not know"
-STRANGE = "names the timing file never writes, or noise"
+STRANGE = "names no spoken line of the timing file has, or noise"
 # The reasons whose phrases `add` prints: lines a viewer may miss.
 WORTH_A_LOOK = (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG, UNREAD, STRANGE)
 
@@ -173,10 +173,9 @@ def track_words(cues: list[srt.Cue]) -> list[tuple[str, int]]:
     return [(t, i) for i, c in enumerate(cues) for t in transcribe.cue_words(c)]
 
 
-def names_in(cues: list[srt.Cue], openers: bool = False) -> dict[str, str]:
+def names_in(cues: list[srt.Cue]) -> dict[str, str]:
     """The names the timing file writes: words with a capital that do not
-    open a sentence, and are never written small. Folded word to spelling.
-    With `openers`, the words that only ever open one too."""
+    open a sentence, and are never written small. Folded word to spelling."""
     caps: dict[str, str] = {}
     small: set[str] = set()
     for c in cues:
@@ -186,7 +185,7 @@ def names_in(cues: list[srt.Cue], openers: bool = False) -> dict[str, str]:
             if m:
                 plain = re.sub(r"'s$", "", m.group(0))
                 if plain[:1].isupper() and not plain.isupper() and not plain.startswith("I'"):
-                    if openers or not opens:
+                    if not opens:
                         caps.setdefault(plain.casefold(), plain)
                 elif plain[:1].islower():
                     small.add(plain.casefold())
@@ -242,18 +241,18 @@ def called_names(cues: list[srt.Cue], names: dict[str, str]) -> set[str]:
     return out
 
 
-def strange_names(text: str, spelling: dict[str, str]) -> int:
+def strange_names(text: str, said_in_file: set[str]) -> int:
     """How many words inside the phrase's sentences have a capital and are
-    in no line of the timing file. More than one is mostly Whisper writing
-    down noise or another language, which the second model can spell the
-    same way. A new full name, or two nouns in German, look alike here, so
-    such a phrase is left out and listed."""
+    in no spoken line of the timing file, songs and labels apart. More than
+    one is mostly Whisper writing down noise or another language, which the
+    second model can spell the same way. A new full name, or two nouns in
+    German, look alike here, so such a phrase is left out and listed."""
     count, opens = 0, True
     for word in text.split():
         m = transcribe.WORD_RE.search(word)
         if m and m.group(0)[:1].isupper() and not opens and not re.fullmatch(r"I(?:'\w+)?", m.group(0)):
             key = bare(m.group(0).casefold())
-            count += key not in spelling and key not in TITLES
+            count += key not in said_in_file and key not in TITLES
         opens = ends_sentence(word)
     return count
 
@@ -316,9 +315,10 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
     with a `reason` on the ones that are not a phrase to add."""
     heard = heard_words(words)
     track = track_words(cues)
-    names, spelling, pauses = names_in(cues), names_in(cues, openers=True), pauses_in(cues)
+    names, pauses = names_in(cues), pauses_in(cues)
     people = called_names(cues, names)
     texts = [t for t, _ in track]
+    said_in_file = {bare(t) for t in texts}
     shown = [cues[i] for _, i in track]
     ops = difflib.SequenceMatcher(None, texts, [h.token for h in heard], autojunk=False).get_opcodes()
     matched: set[int] = set()
@@ -367,12 +367,12 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             p.reason = FILLER
         elif not whole:
             p.reason = NOT_A_PHRASE
-        elif strange_names(text, spelling) > 1:
+        elif any(s - 1000 <= p.start <= e + 1000 for s, e in lyrics):
+            p.reason = SUNG
+        elif strange_names(text, said_in_file) > 1:
             p.reason = STRANGE
         elif len(p.tokens) > MAX_WORDS:
             p.reason = TOO_LONG
-        elif any(s - 1000 <= p.start <= e + 1000 for s, e in lyrics):
-            p.reason = SUNG
         elif twice or f" {said} " in f" {near} " or sum(t in spare for t in p.tokens) * 2 > len(p.tokens):
             p.reason = AGAIN
         elif not all(readable(t) for t in p.tokens):

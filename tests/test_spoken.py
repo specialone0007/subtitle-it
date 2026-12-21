@@ -162,6 +162,19 @@ def test_noise_written_as_names_stays_out():
     assert found[0].reason == spoken.STRANGE
 
 
+def test_a_word_the_file_writes_anywhere_is_no_new_name():
+    said = [*_say(90_100, "They left."), *_say(95_000, "Thank you, Mom and Dad.")]
+    for others, reason in (
+        (["Come in, Mom.", "Sit down, Dad.", "My mom saw my dad."], None),
+        (["COME IN, MOM.", "SIT DOWN, DAD."], None),
+        (["♪ Oh, Mom, oh, Dad ♪"], spoken.STRANGE),
+        (["Come in."], spoken.STRANGE),
+    ):
+        cues = [_cue(n, n * 10_000, n * 10_000 + 2_000, line) for n, line in enumerate(others, 1)]
+        cues.append(_cue(9, 90_000, 92_000, "They left."))
+        assert [p.reason for p in spoken.find(cues, said, "en")] == [reason]
+
+
 def test_a_phrase_with_a_new_full_name_is_left_out_and_listed(tmp_path):
     timing = tmp_path / "harbour.srt"
     srt.write(timing, [_cue(1, 10_000, 12_000, "Come in.")])
@@ -193,6 +206,10 @@ def test_labels_dashes_and_song_lines_are_kept():
     assert _lines(out) == ["- Mara, relax. / - Shut up."]
     found, _ = _run([_cue(1, 10_000, 14_000, "♪ Every lamp along the pier ♪")], _say(10_100, "Every lamp along the pier."))
     assert found[0].reason == spoken.SUNG
+    # A whole verse too, however long and whatever names it holds.
+    verse = "Every lamp along the pier is burning late for Peter Holm and all his crew tonight."
+    found, _ = _run([_cue(1, 10_000, 18_000, f"♪ {verse} ♪")], _say(10_100, verse))
+    assert [p.reason for p in found] == [spoken.SUNG]
 
 
 def _joined(lines, k, phrase, comma=True):

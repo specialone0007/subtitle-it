@@ -20,8 +20,8 @@ line on screen.
   so does a sentence between two speakers' turns, which may be either's.
   The second model writes a to z only: a phrase with a number in it, or
   a word in another script, is never added. Nor is one with two or more
-  names the file never writes, since noise and other languages come out
-  that way; the report lists it. The words go in as Whisper wrote them, a
+  names no spoken line of the file has, since noise and other languages
+  come out that way; the report lists it. The words go in as Whisper wrote them, a
   misspelled name too.
 - Line timing used to widen these gaps: a line shown early, over a
   dropped name, moved to its own first word and left the name bare.
