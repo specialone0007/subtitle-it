@@ -162,6 +162,16 @@ def test_noise_written_as_names_stays_out():
     assert found[0].reason == spoken.STRANGE
 
 
+def test_a_phrase_with_a_new_full_name_is_left_out_and_listed(tmp_path):
+    timing = tmp_path / "harbour.srt"
+    srt.write(timing, [_cue(1, 10_000, 12_000, "Come in.")])
+    words = [*_say(10_100, "Come in."), *_say(14_000, "It was Peter Holm.")]
+    (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
+    out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "en")
+    assert not out["changed"]
+    assert [(r["text"], r["reason"]) for r in out["left_out_phrases"]] == [("It was Peter Holm.", spoken.STRANGE)]
+
+
 def test_a_line_that_would_be_too_long_or_too_fast_is_left_alone():
     long = "This is a line that fills the first row up / and a second row that has no space left now".split(" / ")
     cues = [_cue(1, 10_000, 16_000, *long)]

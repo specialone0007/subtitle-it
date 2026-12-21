@@ -46,8 +46,9 @@ The new file is W/sources/<name>_spoken.srt, to be used in place of T from
 there on. W/spoken.json lists every phrase added, and every one left out
 with the reason; the printed result lists the left-out ones a viewer may
 miss and counts the rest. The second model writes a to z only, so a phrase
-with a number in it, or a word in another script, is never added. Nothing
-leaves the machine.
+with a number in it, or a word in another script, is never added. Nor is
+one with two or more words in it that look like names and are nowhere in
+the file. Nothing leaves the machine.
 """
 
 from __future__ import annotations
@@ -122,9 +123,9 @@ NO_ROOM = "no room in the line"
 TOO_FAST = "too fast to read"
 SUNG = "in a song"
 UNREAD = "a number, or letters the second model does not know"
-STRANGE = "names the timing file never writes"
+STRANGE = "names the timing file never writes, or noise"
 # The reasons whose phrases `add` prints: lines a viewer may miss.
-WORTH_A_LOOK = (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG, UNREAD)
+WORTH_A_LOOK = (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG, UNREAD, STRANGE)
 
 
 @dataclass
@@ -243,8 +244,10 @@ def called_names(cues: list[srt.Cue], names: dict[str, str]) -> set[str]:
 
 def strange_names(text: str, spelling: dict[str, str]) -> int:
     """How many words inside the phrase's sentences have a capital and are
-    in no line of the timing file. More than one is Whisper writing down
-    noise or another language."""
+    in no line of the timing file. More than one is mostly Whisper writing
+    down noise or another language, which the second model can spell the
+    same way. A new full name, or two nouns in German, look alike here, so
+    such a phrase is left out and listed."""
     count, opens = 0, True
     for word in text.split():
         m = transcribe.WORD_RE.search(word)

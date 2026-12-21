@@ -205,7 +205,9 @@ shortened track it put back 31 phrases; on six other films, 12 in all.
 Bare sounds, fillers and repeats stay out, and so does a phrase that
 would make its line too long or too fast to read. The second listener
 knows the letters a to z only, so a phrase with a number in it, or a
-word in another script, is never added.
+word in another script, is never added. Noise and other languages come
+out as names the file never writes, so a phrase with two or more of those
+stays out and is listed in the report.
 
 #### Step 2: Line timing
 
