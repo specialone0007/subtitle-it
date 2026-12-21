@@ -358,7 +358,7 @@ subtitle file. In this order:
    amount off the film's speech, even a built-in track (one 2026
    film: 0.65 s late on every line). Skip this item when the timing file
    came from the audio or its language is not the one the film is spoken
-   in, and say why in the report. It has three parts, in this order.
+   in, and say why in the report. It has four parts, in this order.
 
    The whole file. When line timing runs and the notice that
    `transcribe.py words` is done has not come, run
@@ -400,6 +400,22 @@ subtitle file. In this order:
      step 3–5 judge. Line timing does not go on: a file this far from the
      film cannot be read line by line. Say so in the report.
    Never shift on the other tracks' word alone.
+
+   Words the file leaves out. When line timing runs and the check's
+   `line_timing` is true, run
+   `spoken.py add --video V --work WORK --timing T --words 'WORK/words.json' --language <the timing file's language>`
+   (T is the shifted file after a shift). A subtitle file often drops a
+   name or a short phrase from quick speech; line timing then starts the
+   line at its own words, and the dropped ones are said with nothing on
+   screen. `add` finds the phrases the film says and the file lacks, has
+   a second speech model listen for each one, and puts the ones it hears
+   back: about a minute on a GPU. When `changed` is true, its `file` is T
+   from here on, for `read`, `plan` and every later `build`, in place of
+   the timing file and also of the source or English file when that was
+   the same file. Do not build here: items 6 and 8 do. Say in one line
+   how many phrases it added. Keep `added`, `added_phrases` and
+   `left_out_phrases` for the report. When it fails, say so in one line,
+   keep the reason for the report and go on with T as it was.
 
    Each line. When line timing runs and the check's `line_timing` is true
    (in sync, shifted, or drifting within reach), first start
@@ -868,7 +884,8 @@ from the audio, say so and name the model and device; when
 `stretches_left_out`), the check
 of the timing file against the speech (its `offset_ms`, `matches`,
 `spread_ms` and verdict, and whether the files were shifted and by how
-much; or why it did not run), line timing (that it ran, or why not; when
+much; or why it did not run), the words put back (`spoken.py add`: `added`, each of `added_phrases` with its time and
+`text`, and each of `left_out_phrases` with its time, `text` and `reason`; or why it did not run), line timing (that it ran, or why not; when
 it went on through an offset that drifts, each part's `offset_ms` from the
 check's `windows` and its `part_agreeing`; the
 warning of step 2 when `timing_chained` called for it; from `retime.py plan`
@@ -930,7 +947,8 @@ the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
 check it lands well), each line in `retime.py check`'s `off` (its
 time and how many ms early or late it still starts; its `n` is already
-the delivered number, so `assemble.py where` is not needed), and, when the timing confidence is not certain, 3
+the delivered number, so `assemble.py where` is not needed), each phrase in its `said_with_no_line` (its time and `text`: Whisper heard it while no
+line was on screen, and it may be misheard), and, when the timing confidence is not certain, 3
 timestamps spread over the film to spot-check in a player. When the text
 came from the audio, add one line saying names and quiet or overlapping
 lines may be misheard, and list the cues flagged "may be misheard".

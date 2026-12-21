@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.26.0 (2026-12-22)
+
+Some subtitle files shorten quick speech: they drop a name or a short
+phrase before a sentence ("Mara, wait" becomes "Wait"). The Turkish
+followed the file, so you heard words that no line showed. Now the run
+compares the film's speech with the file, puts back the names and phrases
+that two speech models both hear, and translates them with the rest. The
+report lists each one, and any speech that still has no line.
+
+- New `spoken.py add`, in step 2 before `align.py read`: it lays
+  `words.json` beside the timing file's words, takes each whole phrase
+  only the film has, has the models of `align.py` write down the same
+  seconds on their own, and joins a confirmed phrase to its line or gives
+  it a line of its own. It writes `sources/<name>_spoken.srt`, the timing
+  file from there on, and `spoken.json`. Bare sounds, fillers, repeats,
+  songs, and phrases that make a line too long or too fast stay out.
+- Line timing used to widen these gaps: a line shown early, over a
+  dropped name, moved to its own first word and left the name bare.
+  `transcribe.py cover` could not see it, since it runs before the lines
+  move and only weighs one file against another.
+- On one test film with a shortened track, 31 phrases went back in. On
+  six other films, 9 in all. The second model knew 90% of 250 phrases
+  said in that film and took none of 250 said elsewhere for them.
+- `retime.py check` lists the phrases heard while no line is on screen
+  (`said_with_no_line`), and the report puts them under "Check after
+  watching".
+
 ## 0.25.0 (2026-12-21)
 
 Many subtitle files hide a change of speaker: they name the two speakers

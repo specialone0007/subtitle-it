@@ -77,6 +77,7 @@ copies.
 | `subsites.py` | Search OpenSubtitles, SubSource and SubDL as one list; download from any of them |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
 | `transcribe.py` | Check the timing file against the speech; weigh the timing files by the speech they hold; save the film's words; write subtitles from audio as the last resort |
+| `spoken.py` | Put back the names and short phrases the film says and the timing file leaves out |
 | `align.py` | Find where in the soundtrack each line's own words are said |
 | `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
@@ -184,6 +185,25 @@ different speed, so a small stretch fixes it; one that jumps is a
 different cut, and nothing moves. When every part of the film still
 stays close to its speech, line timing below gives each line its own
 time anyway.
+
+#### Step 2: Words the file leaves out
+
+A subtitle file often shortens quick speech: "Mara, wait" becomes "Wait",
+shown while the name is said. Line timing would then start the line at
+"wait" and leave the name with nothing on screen, and a line the file
+lacks is never translated. So `spoken.py add` runs first, and every later
+step gets the fuller file.
+
+**Two listeners.** Whisper's words are laid beside the file's words, and
+a run only the film has counts when it is a whole phrase. Whisper also
+mishears, so a second speech model writes down the same seconds without
+being told what to expect. On one test film that model knew 90% of 250
+phrases said there, and took none of 250 said elsewhere for them.
+
+**Little is added when little is missing.** On one test film with a
+shortened track it put back 31 phrases; on six other films, 9 in all.
+Bare sounds, fillers and repeats stay out, and so does a phrase that
+would make its line too long or too fast to read.
 
 #### Step 2: Line timing
 
