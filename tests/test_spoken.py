@@ -126,16 +126,50 @@ def test_a_name_is_spelled_as_the_file_spells_it():
     # The file writes the full name, so an unclear sound settles nothing.
     spoken.confirm(found, lambda spans, name: ["lumbravestica"] * len(spans), "en")
     assert spoken.place(cues, found)[1].lines == ["Lumbrano Vestica."]
+    # When the second model hears the other name, that one was said.
+    found = spoken.find(cues, words, "en")
+    spoken.confirm(found, lambda spans, name: ["lumbranvestica"] * len(spans), "en")
+    assert found[0].text == "Lumbran Vestica."
     # A mark between the two makes it no full name.
     found = spoken.find(
         cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbran, Vestica."), *_say(30_100, "Lumbrano Vestica.")], "en"
     )
-    assert found[0].text == "Lumbran, Vestica."
+    assert found[0].respell == {0: "Lumbrano,"} and not found[0].full
     # The last name is mended by the first in the same way.
+    cues[1].lines = ["Meet Lumbrano Vestica."]
     found = spoken.find(
-        cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbrano Vestika."), *_say(30_100, "Lumbrano Vestica.")], "en"
+        cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbrano Vestika."), *_say(30_100, "Meet Lumbrano Vestica.")], "en"
     )
+    spoken.confirm(found, lambda spans, name: ["lumbranovestia"] * len(spans), "en")
     assert found[0].text == "Lumbrano Vestica."
+
+
+def test_a_title_or_a_first_word_makes_no_full_name():
+    cues = [*CALLS, _cue(5, 120_000, 122_000, "Not you, Mr. Harris."), _cue(6, 123_000, 125_000, "Ask Mara.")]
+    said = [*CALLS_SAID, *_say(120_000, "Not you, Mr. Harris."), *_say(123_000, "Ask Mara.")]
+    for phrase, wrote in (("Mr. Harrison, who did it?", "misterharisonwhodidit"), ("Ask Maria there.", "askmariather")):
+        found = spoken.find(cues, [*said, *_say(140_000, phrase)], "en")
+        assert not any(p.full for p in found)
+        spoken.confirm(found, lambda spans, name, wrote=wrote: [wrote] * len(spans), "en")
+        assert found[-1].text == phrase
+
+
+def test_a_name_the_file_never_writes_keeps_its_capital():
+    _, out = _run([_cue(1, 10_000, 14_000, "Come on, please.")], _say(10_100, "Come on, Aunt Maria, please."))
+    assert _lines(out) == ["Come on, Aunt Maria, please."]
+    _, out = _run([_cue(1, 10_000, 14_000, "Is it far?")], _say(10_100, "Is it far, Father Brennan?"))
+    assert _lines(out) == ["Is it far, Father Brennan?"]
+    _, out = _run([_cue(1, 10_000, 14_000, "Komm her, bitte.")], _say(10_100, "Komm her, Kinder Berlins, bitte."), "de")
+    assert _lines(out) == ["Komm her, Kinder Berlins, bitte."]
+    # The same when it opened a sentence in the speech and does not in the line.
+    _, out = _run([_cue(1, 10_000, 14_000, "Come on, please.")], _say(10_100, "Come on. Aunt Maria, please."))
+    assert _lines(out) == ["Come on, Aunt Maria, please."]
+    # A word written small elsewhere had only its sentence's capital.
+    _, out = _run(
+        [_cue(1, 10_000, 14_000, "Come on, sit down."), _cue(2, 15_000, 17_000, "He was honestly late.")],
+        [*_say(10_100, "Come on. Honestly, please, sit down."), *_say(15_100, "He was honestly late.")],
+    )
+    assert _lines(out)[0] == "Come on, honestly, please, sit down."
 
 
 def _confirmed(phrase, wrote, extra=()):
@@ -213,6 +247,11 @@ def test_a_name_stays_with_the_speaker_who_says_it():
     assert _joined(["- Relax now. - Shut up."], 2, "Mara,") == "- Relax now, Mara. - Shut up."
     assert _joined(["- Relax now. - Come over here."], 2, "Honestly,", False) == "- Relax now. - Honestly, come over here."
     assert _joined(["- Relax now. - Shut up."], 2, "Come over here.", False) is None
+    # A first turn that is cut off, or ends with no mark.
+    assert _joined(["- I was just-- - Shut up."], 3, "Come over here.", False) is None
+    assert _joined(["I was just-- - Shut up."], 3, "Come over here.", False) is None
+    assert _joined(["- I was just - Shut up."], 3, "Come over here.", False) is None
+    assert _joined(["- I was just-- - Shut up."], 3, "Mara,") == "- I was just, Mara-- - Shut up."
     # A whole sentence between the turns may be either's.
     assert _joined(["- Relax now.", "- Shut up."], 2, "Come over here.", False) is None
     assert _joined(["TOBIN: Relax now.", "GUARD: Shut up."], 2, "Come over here.", False) is None

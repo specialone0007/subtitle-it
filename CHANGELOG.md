@@ -21,8 +21,8 @@ line on screen.
   The second model writes a to z only: a phrase with a number in it, or
   a word in another script, is never added. A name Whisper misspelled is
   written as the file spells it only when the second model hears that
-  name better than the word Whisper wrote, or when the name beside it
-  makes it a full name the file writes.
+  name better than the word Whisper wrote, or when it completes a full
+  name the file writes and the model did not hear Whisper's word either.
 - Line timing used to widen these gaps: a line shown early, over a
   dropped name, moved to its own first word and left the name bare.
   `transcribe.py cover` could not see it, since it runs before the lines
