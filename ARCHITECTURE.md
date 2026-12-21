@@ -205,6 +205,12 @@ One model alone is sometimes wrong and sure of itself. So a film in
 English is read by two models that were trained apart, and a line counts
 as *heard* only when they agree, or when Whisper backs one of them.
 
+**A second, closer listen.** Where people talk over each other, the first
+listen often lands on someone else's words. So a scene that runs late is
+moved back first, and both models then listen again close to each line,
+apart and as one. The lines the first listen left unsure go to a vote
+(`retime.vote`).
+
 **Two witnesses for every other line.** `retime.py plan` asks where
 Whisper heard the line's own words, and which start the subtitle files
 in other languages share. A subtitler may show a line early on purpose,
@@ -212,8 +218,8 @@ on a picture cut. So a shared start is never overruled, unless the line
 and its words do not meet at all.
 
 **Late is the worst kind.** The viewer hears a late line before they can
-read it. So a heard line may start a little early, and late only while
-the line before it is still being said. `retime.py check` measures the
+read it. So a heard line may start a little early, and late only when
+the line before it would be gone before it can be read. `retime.py check` measures the
 delivered file, and the report counts late and early lines apart.
 
 **What a move never does.** It never changes the order of the lines, and

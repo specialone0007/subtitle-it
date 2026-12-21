@@ -403,13 +403,13 @@ subtitle file. In this order:
 
    Each line. When line timing runs and the check's `line_timing` is true
    (in sync, shifted, or drifting within reach), first start
-   `align.py read --video V --work WORK --timing T --language <the timing file's language>`
+   `align.py read --video V --work WORK --timing T --words 'WORK/words.json' --language <the timing file's language>`
    in the background (the Bash tool's `run_in_background`: it can run
    longer than a Bash call may) and, in the same message, run
    `usage.py wait --work 'WORK' --done-file '<the --result file you gave it>'`
    ("Time and usage"). It finds
    where in the soundtrack each line's own
-   words are said and writes `WORK/aligned.json`: about 5 minutes on a
+   words are said and writes `WORK/aligned.json`: about 6 minutes on a
    GPU, and the first time it downloads two speech models. Say in one
    line that it runs. When it fails, say so in one line, keep the reason
    for the report and run `plan` without `--aligned`: it then reads the
@@ -422,8 +422,10 @@ subtitle file. In this order:
    `--track <language>=<path>` that `build` got. `plan` lines each track up
    itself, so a track that sits off the timing file is still read. A
    `--forced-track` is not passed. A line the soundtrack placed for
-   sure (two speech models put its words at the same moment, or one does
-   and the transcript heard it there too; `sound.lines` counts them)
+   sure (two speech models put its words at the same moment, one does
+   and the transcript heard it there too, or in an English film the
+   second, closer listen settled it; `sound.lines` counts them, and
+   `sound.voted` the last kind)
    starts just before its first sound when the line before it leaves
    room and right after that line when it does not, the line before it
    ends sooner to make room, and it stays until its last sound.

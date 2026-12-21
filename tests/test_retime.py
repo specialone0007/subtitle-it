@@ -458,14 +458,66 @@ def test_a_reading_far_from_the_line_needs_whisper_even_when_two_models_agree():
     assert 10 not in retime.hear(cues, _sound(said), {n: r for n, r in speech.items() if n != 10})[0]
 
 
-def test_the_line_before_ends_sooner_to_make_room_but_never_while_it_is_said():
+def _voted(shown_off, first, second, whisper=False):
+    """Where the plan puts line 10, shown `shown_off` ms from its speech.
+    `first` gives the (ms from its speech, score) of each model's first
+    reading and `second` the same by the reader's name. Its words are in
+    the transcript only with `whisper`."""
+    said = _film(gap=12_000)
+    at = said[9].start
+    cues = _moved(said, 10, shown_off)
+    sound = _sound(said)
+    sound[10] = [(at + ms, at + ms + 1700, score) for ms, score in first]
+    again = {10: {name: (at + ms, at + ms + 1700, score) for name, (ms, score) in second.items()}}
+    speech = [w for w in _speech(said) if whisper or not at - 1 <= round(w.start * 1000) < at + 6_000]
+    plan = retime.plan(cues, speech, [], sound, again)
+    got = _changed(plan).get(10)
+    return (got[0] if got else cues[9].start) - at, plan["sound"]["voted"]
+
+
+ALL = {"english": (0, 0.3), "many": (20, 0.1), "together": (0, 0.2)}
+
+
+def test_a_line_every_listen_finds_moves_however_far_it_is():
+    for off in (2_500, -2_500):
+        assert _voted(off, [(0, 0.3), (20, 0.1)], ALL) == (-retime.LEAD_MS, 1)
+    # The first listen alone is not enough that far out.
+    assert _voted(2_500, [(0, 0.3), (20, 0.1)], {}) == (2_500, 0)
+
+
+def test_a_line_found_only_by_the_second_listen_moves_when_it_is_near():
+    first = [(-3_000, 0.3), (2_900, 0.1)]
+    assert _voted(400, first, ALL) == (-retime.LEAD_MS, 1)
+    # One model alone, or one far from the line, is left where it was.
+    assert _voted(400, first, {"english": (0, 0.4), "many": (900, 0.1), "together": (-900, 0.1)}) == (400, 0)
+    assert _voted(1_700, first, ALL) == (1_700, 0)
+
+
+def test_moving_a_line_later_takes_more_votes():
+    first = [(-3_000, 0.3), (2_900, 0.1)]
+    assert _voted(400, first, ALL)[1] == 1 and _voted(-400, first, ALL) == (-400, 0)
+
+
+def test_a_clear_transcript_outvotes_the_listens():
+    wrong = {name: (ms - 1_500, score) for name, (ms, score) in ALL.items()}
+    assert _voted(0, [(-1_500, 0.1), (-1_480, 0.1)], wrong, whisper=True) == (0, 0)
+    assert _voted(0, [(-1_500, 0.1), (-1_480, 0.1)], wrong) == (-1_500 - retime.LEAD_MS, 1)
+
+
+def test_the_line_before_ends_sooner_to_make_room_while_it_can_still_be_read():
     a, b = _cue(1, 10_000, 12_000, "One."), _cue(2, 12_000, 14_000, "Two.")
-    # Line 2 is said from 11.5 s. Line 1, not heard, gives up 300 ms.
-    assert retime.place([a, b], {2: (11_500, 12_500)}) == {1: (10_000, 11_700), 2: (11_740, 14_000)}
+    # Line 2 is said from 11.5 s. Line 1, not heard, gives up 600 ms.
+    assert retime.place([a, b], {2: (11_500, 12_500)}) == {1: (10_000, 11_400), 2: (11_440, 14_000)}
+    # A short line before gives up a third of its time at most.
+    short = _cue(1, 10_500, 12_000, "One.")
+    assert retime.place([short, b], {2: (11_500, 12_500)})[1] == (10_500, 11_500)
     # Line 1 heard, and over by 11.2 s: line 2 gets its place in full.
     assert retime.place([a, b], {1: (10_000, 11_200), 2: (11_500, 12_500)}) == {1: (10_000, 11_380), 2: (11_420, 14_000)}
-    # Line 1 still said until 11.8 s: line 2 comes right after it.
-    assert retime.place([a, b], {1: (10_000, 11_800), 2: (11_500, 12_500)}) == {1: (10_000, 11_800), 2: (11_840, 14_000)}
+    # Line 1 still said until 11.8 s, and short: line 2 is not made late for it.
+    assert retime.place([a, b], {1: (10_000, 11_800), 2: (11_500, 12_500)}) == {1: (10_000, 11_380), 2: (11_420, 14_000)}
+    # A longer line 1 keeps the 1.6 s its 40 characters take to read.
+    a = _cue(1, 10_000, 12_000, "Nobody told us the harbour had shut down")
+    assert retime.place([a, b], {1: (10_000, 11_800), 2: (11_500, 12_500)}) == {1: (10_000, 11_600), 2: (11_640, 14_000)}
 
 
 def test_a_heard_line_stays_until_its_last_sound_and_never_into_the_next_line():
@@ -479,7 +531,7 @@ def test_a_heard_line_stays_until_its_last_sound_and_never_into_the_next_line():
 
 def test_a_move_later_leaves_the_line_long_enough_to_read():
     a = _cue(1, 10_000, 11_000, "One.")
-    assert retime.place([a], {1: (10_900, 11_000)}) == {1: (10_300, 11_200)}
+    assert retime.place([a], {1: (10_900, 11_000)}) == {1: (10_820, 11_520)}
 
 
 def test_a_short_moved_line_never_runs_into_the_line_right_after_it():
@@ -491,7 +543,7 @@ def test_a_short_moved_line_never_runs_into_the_line_right_after_it():
     # With room after it, the same line is shown long enough to read.
     c = _cue(2, 11_000, 12_000, "Two.")
     assert retime.place([a, c], {1: (9_950, 10_300)})[1] == (9_870, 9_870 + retime.HEARD_MIN_SHOWN_MS)
-    assert retime.place([a, c], {1: (10_350, 10_400)})[1] == (10_000, 10_000 + retime.HEARD_MIN_SHOWN_MS)
+    assert retime.place([a, c], {1: (10_350, 10_400)})[1] == (10_260, 10_260 + retime.HEARD_MIN_SHOWN_MS)
 
 
 def test_lines_not_heard_still_go_the_older_way_around_the_heard_ones():
@@ -629,6 +681,14 @@ def test_a_scene_the_track_drifts_in_moves_back_onto_its_speech():
     assert plan["moved"][DRIFT] >= 1 and plan["drift"] == runs
 
 
+def test_a_scene_is_found_when_its_lines_say_gonna_and_whisper_writes_going_to():
+    cues, said = _drifting_scene()
+    written = [_cue(c.n, c.start, c.end, f"Line {c.n} gonna room {c.n}.") for c in cues]
+    spoken = [_cue(c.n, c.start, c.end, f"Line {c.n} going to room {c.n}.") for c in cues]
+    lags, runs = retime.drift(written, retime.flatten(_speech(spoken, said)))
+    assert len(runs) == 1 and set(lags) == set(range(11, 20))
+
+
 def test_a_short_line_just_before_a_late_scene_moves_back_with_it():
     # A two-word line too short to be found sits 4 s before a scene the
     # track shows 16 s late. It is shown inside the time the scene moves
@@ -700,6 +760,32 @@ def test_one_late_line_on_its_own_is_no_drift():
     cues = _moved(said, 10, 6000)
     lags, runs = retime.drift(cues, retime.flatten(_speech(said)))
     assert lags == {} and runs == []
+
+
+def test_a_phrase_said_earlier_in_the_scene_makes_no_drift(monkeypatch):
+    # Lines 16 and 21 are shown 2.5 s after they are said, and the three
+    # short lines between are too short to be found. Line 20's words are
+    # not heard at its time, but the same phrase was said 14 s before. That
+    # match stands far above both neighbours, so it is dropped, and two
+    # late lines alone make no drift.
+    said = _film()
+    at = {c.n: c.start for c in said}
+    cues = []
+    for c in said:
+        if c.n in (16, 21):
+            c = _cue(c.n, c.start + 2500, c.end + 2500, c.plain)
+        elif c.n in (17, 18, 19):
+            c = _cue(c.n, c.start, c.end, "Move now!")
+        elif c.n == 20:
+            c = _cue(20, c.start, c.end, "Shut up right now.")
+        cues.append(c)
+    spoken = [c for c in said if c.n not in (17, 18, 19, 20)] + [_cue(99, at[20] - 14_000, 0, "Shut up right now.")]
+    words = sorted(_speech(spoken), key=lambda w: w.start)
+    lags, runs = retime.drift(cues, retime.flatten(words))
+    assert lags == {} and runs == []
+    monkeypatch.setattr(retime, "DRIFT_SPIKE_MS", 10**9)
+    lags, _ = retime.drift(cues, retime.flatten(words))
+    assert lags[20] == 14_000
 
 
 def test_a_word_stretched_over_a_silence_gives_no_lag():
