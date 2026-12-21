@@ -203,7 +203,8 @@ phrases said there, and took none of 250 said elsewhere for them.
 **Little is added when little is missing.** On one test film with a
 shortened track it put back 31 phrases; on six other films, 9 in all.
 Bare sounds, fillers and repeats stay out, and so does a phrase that
-would make its line too long or too fast to read.
+would make its line too long or too fast to read. The second listener
+knows the letters a to z only, so in another script nothing is added.
 
 #### Step 2: Line timing
 

@@ -1051,10 +1051,10 @@ def run_plan(
     }
 
 
-def no_line(spans: list[tuple[int, int]], words: list[transcribe.Word], language: str) -> list[dict]:
-    """The phrases said while none of `spans` is on screen: two words or
-    more, with no pause over transcribe.COVER_PAUSE_MS, that are not only
-    sounds and fillers."""
+def no_line(spans: list[tuple[int, int]], words: list[transcribe.Word], language: str, names: dict[str, str]) -> list[dict]:
+    """The phrases said while none of `spans` is on screen, with no pause
+    over transcribe.COVER_PAUSE_MS: one of `names` (spoken.names_in), or
+    two words or more that are not only sounds and fillers."""
     near = transcribe.COVER_NEAR_MS
     merged: list[list[int]] = []
     for a, b in sorted(spans):
@@ -1075,8 +1075,10 @@ def no_line(spans: list[tuple[int, int]], words: list[transcribe.Word], language
         runs[-1].append(h)
     out = []
     for run in runs:
-        text = " ".join(h.text for h in run if h.text)
-        if len(run) > 1 and not spoken.says_nothing([h.token for h in run], text, {}, language):
+        text = " ".join(spoken.spelled(h.text, names) for h in run if h.text)
+        tokens = transcribe.tokens(text)
+        named = any(t.removesuffix("'s") in names for t in tokens)
+        if named or (len(run) > 1 and not spoken.says_nothing(tokens, text, names, language)):
             out.append({"at": srt.fmt_ms(run[0].start), "text": text})
     return out
 
@@ -1125,7 +1127,7 @@ def run_check(work: Path, words_path: Path) -> dict:
     # under another) is no phrase that got lost.
     language = json.loads(words_path.read_text(encoding="utf-8")).get("language") or ""
     spans = [*shown.values(), *((c.start, c.end) for c in timing if c.n not in shown)]
-    out["said_with_no_line"] = no_line(spans, transcribe.read_words(words_path), language)
+    out["said_with_no_line"] = no_line(spans, transcribe.read_words(words_path), language, spoken.names_in(timing))
     return {"measured": measured, **out}
 
 

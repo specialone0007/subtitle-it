@@ -4,6 +4,7 @@ import json
 import math
 
 import numpy as np
+import pytest
 
 import align
 import retime
@@ -155,6 +156,101 @@ def test_labels_dashes_and_song_lines_are_kept():
     assert found[0].reason == spoken.SUNG
 
 
+def _joined(lines, k, phrase, comma=True):
+    out = spoken.joined(_cue(1, 0, 5_000, *lines), k, phrase, comma, {"mara": "Mara", "guard": "Guard"})
+    return out and " / ".join(out)
+
+
+def test_a_name_stays_with_the_speaker_who_says_it():
+    # Two turns in one line: the name closes the first speaker's.
+    _, out = _run([_cue(1, 10_000, 14_000, "- Relax.", "- Shut up.")], _say(10_100, "Relax, Mara. Shut up."))
+    assert _lines(out) == ["- Relax, Mara. / - Shut up."]
+    assert _joined(["TOBIN: Relax now.", "GUARD: Shut up."], 2, "Mara.") == "TOBIN: Relax now, Mara. / GUARD: Shut up."
+    assert _joined(["<i>Relax now.</i>", "Shut up."], 2, "Mara.") == "<i>Relax now, Mara.</i> / Shut up."
+    assert _joined(['He said, "Relax now."', "Then he left."], 4, "Mara.") == 'He said, "Relax now, Mara." Then he left.'
+    assert _joined(["- Relax now.", "- Shut up."], 4, "Mara!") == "- Relax now. / - Shut up, Mara!"
+    # It opens the second speaker's: it goes after the dash, capital kept.
+    assert _joined(["- Relax now.", "- Come over here."], 2, "Honestly,", False) == "- Relax now. / - Honestly, come over here."
+    # A whole sentence between the turns may be either's.
+    assert _joined(["- Relax now.", "- Shut up."], 2, "Come over here.", False) is None
+    assert _joined(["TOBIN: Relax now.", "GUARD: Shut up."], 2, "Come over here.", False) is None
+
+
+def test_the_mark_after_a_name():
+    assert _joined(["Wait. We know."], 1, "Mara,") == "Wait, Mara, we know."
+    assert _joined(["Wait. It's late."], 1, "Mara") == "Wait, Mara. It's late."
+    assert _joined(["Come on, sit down."], 2, "Mara,") == "Come on, Mara, sit down."
+    assert _joined(["Wait -- we know."], 1, "Mara") == "Wait, Mara -- we know."
+    assert _joined(["Still here. Good."], 2, "are you?") == "Still here, are you? Good."
+    assert _joined(["Why the long face? Good."], 4, "Mara.") == "Why the long face, Mara? Good."
+    assert _joined(["Still here."], 2, "are you?") == "Still here, are you?"
+    assert _joined(["Come here"], 2, "Mara.") == "Come here, Mara."
+    assert _joined(["Relax now. (DOOR SLAMS)"], 2, "Good evening.", False) == "Relax now. Good evening. (DOOR SLAMS)"
+
+
+def test_the_line_before_keeps_time_to_be_read():
+    # The first line is shown a second after its words, so the sentence
+    # dropped after them has no time to itself.
+    cues = [_cue(1, 10_900, 12_500, "The lamp went out."), _cue(2, 12_600, 17_000, "I'm in no state for guests.")]
+    words = [
+        *_say(9_600, "The lamp went out."),
+        *_say(11_200, "Mara! Good evening."),
+        *_say(13_000, "I'm in no state for guests."),
+    ]
+    _, out = _run(cues, words)
+    assert all(a.end < b.start for a, b in zip(out, out[1:])) and out[0].end - out[0].start >= spoken.OWN_MIN_MS
+    # Nor does a line that takes a name in start too early for it.
+    cues = [_cue(1, 10_900, 12_500, "Out."), _cue(2, 12_600, 17_000, "who left the gate open?")]
+    words = [*_say(9_600, "Out."), *_say(11_000, "Mara, who left the gate open?")]
+    _, out = _run(cues, words)
+    assert _lines(out)[1] == "Mara, who left the gate open?"
+    assert out[0].end - out[0].start >= spoken.OWN_MIN_MS and out[0].end < out[1].start < 12_600
+
+
+def test_a_phrase_in_another_script_is_left_out_with_its_reason(tmp_path, monkeypatch):
+    timing = tmp_path / "harbour.srt"
+    srt.write(timing, [_cue(1, 10_000, 14_000, "кто открыл ворота?")])
+    words = _say(10_100, "Послушай меня, кто открыл ворота?")
+    (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
+    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest: pytest.fail("no phrase to listen for"))
+    out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "ru")
+    assert not out["changed"] and out["left_out"] == {spoken.UNREAD: 1}
+
+
+def test_every_phrase_left_out_is_in_the_file(tmp_path):
+    timing = tmp_path / "harbour.srt"
+    srt.write(timing, [_cue(1, 10_000, 14_000, "The tide is late."), _cue(2, 15_000, 18_000, "Wait for me!")])
+    words = [*_say(10_100, "Oh, I mean, the tide is late."), *_say(15_100, "Wait for me! Wait for me!")]
+    (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
+    out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "en")
+    assert out["left_out"] == {spoken.FILLER: 1, spoken.AGAIN: 1} and out["left_out_phrases"] == []
+    saved = json.loads((tmp_path / spoken.SPOKEN_FILE).read_text(encoding="utf-8"))
+    assert [(r["text"], r["reason"]) for r in saved["left_out_phrases"]] == [
+        ("Oh, I mean,", spoken.FILLER),
+        ("Wait for me!", spoken.AGAIN),
+    ]
+
+
+def test_listen_gives_each_span_its_own_letters(monkeypatch):
+    labels = {"-": 0, "a": 1, "m": 2, "*": 3}
+    frame = align.FRAME_SAMPLES
+
+    def emissions(samples, name, device):
+        # A frame is an "a" or an "m" by the level of its sound.
+        level = samples[: len(samples) // frame * frame].reshape(-1, frame).mean(axis=1).round().astype(int)
+        em = np.full((len(level), 4), math.log(0.01), dtype=np.float32)
+        em[np.arange(len(level)), level] = 0
+        return em, labels
+
+    monkeypatch.setattr(align, "emissions", emissions)
+    monkeypatch.setattr(transcribe, "on_gpu_or_cpu", lambda run: (run("cpu"), "cpu"))
+    samples = np.zeros(10 * align.SAMPLE_RATE, dtype=np.float32)
+    samples[2 * align.SAMPLE_RATE : 3 * align.SAMPLE_RATE] = 1
+    samples[9 * align.SAMPLE_RATE :] = 2
+    # The second span runs to the end of the film, and its pad past it.
+    assert spoken.listen(samples, [(2_000, 3_000), (9_000, 10_000)], "any") == ["a", "m"]
+
+
 def test_the_second_model_decides():
     assert spoken.share_heard("mara", "xxmaraxx") == 1
     assert spoken.share_heard("mara", "xxmarxxx") == 0.75
@@ -203,4 +299,8 @@ def test_add_writes_the_fuller_file(tmp_path, monkeypatch):
 
 def test_check_lists_speech_with_no_line():
     words = [*_say(1_000, "Mara! Good evening."), *_say(4_000, "I'm in no state for guests."), *_say(9_000, "Oh. Well.")]
-    assert retime.no_line([(4_000, 6_000)], words, "en") == [{"at": "00:00:01,000", "text": "Mara! Good evening."}]
+    assert retime.no_line([(4_000, 6_000)], words, "en", {}) == [{"at": "00:00:01,000", "text": "Mara! Good evening."}]
+    # A name counts on its own; another single word, and a filler, do not.
+    words = [*_say(1_000, "Marra!"), *_say(4_000, "Help!"), *_say(7_000, "Thank you.")]
+    assert retime.no_line([], words, "en", {"mara": "Mara"}) == [{"at": "00:00:01,000", "text": "Mara!"}]
+    assert retime.no_line([], words, "en", {}) == []

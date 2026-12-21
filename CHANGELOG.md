@@ -7,7 +7,8 @@ phrase before a sentence ("Mara, wait" becomes "Wait"). The Turkish
 followed the file, so you heard words that no line showed. Now the run
 compares the film's speech with the file, puts back the names and phrases
 that two speech models both hear, and translates them with the rest. The
-report lists each one, and any speech that still has no line.
+report lists each one, and any name or phrase that is still said with no
+line on screen.
 
 - New `spoken.py add`, in step 2 before `align.py read`: it lays
   `words.json` beside the timing file's words, takes each whole phrase
@@ -15,7 +16,10 @@ report lists each one, and any speech that still has no line.
   seconds on their own, and joins a confirmed phrase to its line or gives
   it a line of its own. It writes `sources/<name>_spoken.srt`, the timing
   file from there on, and `spoken.json`. Bare sounds, fillers, repeats,
-  songs, and phrases that make a line too long or too fast stay out.
+  songs, and phrases that make a line too long or too fast stay out, and
+  so does a sentence between two speakers' turns, which may be either's.
+  The second model writes a to z only: a phrase in another script is
+  never added.
 - Line timing used to widen these gaps: a line shown early, over a
   dropped name, moved to its own first word and left the name bare.
   `transcribe.py cover` could not see it, since it runs before the lines
@@ -25,7 +29,8 @@ report lists each one, and any speech that still has no line.
   said in that film and took none of 250 said elsewhere for them.
 - `retime.py check` lists the phrases heard while no line is on screen
   (`said_with_no_line`), and the report puts them under "Check after
-  watching".
+  watching". A name counts on its own; another single word, and a filler
+  such as "Thank you", are passed over.
 
 ## 0.25.0 (2026-12-21)
 

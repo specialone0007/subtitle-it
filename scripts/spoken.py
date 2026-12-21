@@ -38,12 +38,15 @@ what to expect, and a phrase counts only when it hears the same (confirm).
 A confirmed phrase joins the line it belongs to, at its start, its end or
 inside it, or gets a line of its own when it is a sentence with time on
 screen to itself (place). It is left out when the line would run over two
-rows or too fast to read. No word of the timing file is ever changed or
+rows or too fast to read, or when it falls between two speakers' turns and
+nothing shows whose it is. No word of the timing file is ever changed or
 taken out, apart from a capital that is no longer first in its sentence.
 
 The new file is W/sources/<name>_spoken.srt, to be used in place of T from
 there on. W/spoken.json lists every phrase added, and every one left out
-with the reason. Nothing leaves the machine.
+with the reason; the printed result lists the left-out ones a viewer may
+miss and counts the rest. The second model writes a to z only, so a phrase
+in another script is never added. Nothing leaves the machine.
 """
 
 from __future__ import annotations
@@ -110,14 +113,17 @@ FILLERS = set(
 )
 
 NOT_A_PHRASE = "part of a sentence"
-FILLER = "a sound or a filler"
+FILLER = "a sound, a filler or a single word"
 AGAIN = "said again in a line near it"
 TOO_LONG = "a longer stretch of speech"
 NOT_HEARD = "not heard by the second model"
 NO_ROOM = "no room in the line"
 TOO_FAST = "too fast to read"
 SUNG = "in a song"
+UNREAD = "in letters the second model does not know"
 STRANGE = "names the timing file never writes"
+# The reasons whose phrases `add` prints: lines a viewer may miss.
+WORTH_A_LOOK = (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG)
 
 
 @dataclass
@@ -358,6 +364,8 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             p.reason = SUNG
         elif twice or f" {said} " in f" {near} " or sum(t in spare for t in p.tokens) * 2 > len(p.tokens):
             p.reason = AGAIN
+        elif not any(align.letters(t) for t in p.tokens):
+            p.reason = UNREAD
         return p
 
     out = []
@@ -478,48 +486,76 @@ def _small(text: str, names: dict[str, str]) -> str:
     return text[0].lower() + text[1:]
 
 
+def _speaker_changes(gap: str) -> bool:
+    """Whether another speaker's turn may open in this stretch between two
+    words: a dash row, a label, or a sound written for the deaf."""
+    return bool(re.search(r"\n\s*[-–—]", srt.strip_tags(gap)) or re.search(r"[^\W\d_]", srt.strip_tags(gap)))
+
+
+def _called_after(raw: str, spots: list[tuple[int, int]], k: int, phrase: str, names: dict[str, str], small_next: bool) -> str:
+    """The text with the phrase set off by a comma right after word `k - 1`,
+    whose closing mark, quote, tag and row stay behind it: "I can't tell
+    you." + "Mara." is "I can't tell you, Mara."."""
+    end = spots[k - 1][1]
+    head, last = raw[:end], k == len(spots)
+    gap, tail = (raw[end:], "") if last else (raw[end : spots[k][0]], raw[spots[k][0] :])
+    bare = _small(re.sub(r"[.,;:?!…]+$", "", phrase), names)
+    own = phrase[len(re.sub(r"[.,;:?!…]+$", "", phrase)) :]
+    if not last and own == "," and re.fullmatch(r"[.,;:?!…]*\s+", gap) and not _speaker_changes(gap):
+        # The sentence goes on after the phrase: "Wait, Mara, we know."
+        space = gap.lstrip(".,;:?!…")
+        return f"{head}, {bare},{space}{_small(tail, names) if small_next else tail}"
+    mark = re.search(r"[.,;:?!…]+", gap.split("\n")[0])
+    if mark:
+        if own[-1:] in ("?", "!") and mark.group(0) in (".", "…", "..."):
+            gap = gap[: mark.start()] + own + gap[mark.end() :]
+    elif last or not re.search(r"[-–—]", gap):
+        # The file writes no mark here, so the phrase brings its own.
+        ends = own if ends_sentence(own) else "" if last else ","
+        gap = ends + gap
+        if ends_sentence(own) and tail[:1].isalpha():
+            tail = tail[0].upper() + tail[1:]
+    return f"{head}, {bare}{gap}{tail}"
+
+
 def joined(
     c: srt.Cue, k: int, phrase: str, follows_comma: bool, names: dict[str, str], small_next: bool = True
 ) -> list[str] | None:
     """The cue's lines with the phrase put before its word number `k` (after
     its last word when k is the number of words), or None when that takes
-    more than two rows."""
+    more than two rows, or when the phrase is a sentence between two
+    speakers' turns and nothing shows whose it is."""
     spots = word_spots(c)
     if not spots or "\n" in phrase:
         return None
     raw = "\n".join(c.lines)
-    if k < len(spots):
+    if follows_comma and k:
+        text = _called_after(raw, spots, k, phrase, names, small_next)
+    elif k < len(spots):
         at = spots[k][0]
+        turn = bool(k) and _speaker_changes(raw[spots[k - 1][1] : at])
+        if turn and ends_sentence(phrase):
+            return None
         while at and raw[at - 1] in "\"'“‘¿¡":
             at -= 1
         head, tail = raw[:at], raw[at:]
         if not END_MARK_RE.search(phrase):
-            ended = SENTENCE_END_RE.search(head.rstrip()) if follows_comma else None
-            phrase += ended.group(0) if ended else ","
+            phrase += ","
         if ends_sentence(phrase):
             tail = tail[0].upper() + tail[1:] if tail[:1].isalpha() else tail
         elif small_next:
             tail = _small(tail, names)
-        if follows_comma and k:
-            # "I can't tell you." + "Mara." is "I can't tell you, Mara."
-            said = head.rstrip()
-            if said.endswith(("?", "!")) and phrase.endswith("."):
-                phrase = phrase[:-1] + said[-1]
-            head = re.sub(r"[.,;:?!…]+$", "", said) + "," + (head[len(said) :] or " ")
-        if k and not ends_sentence(head.rstrip()):
+        if k and not turn and not ends_sentence(srt.strip_tags(head).rstrip()):
             phrase = _small(phrase, names)
         text = f"{head}{phrase} {tail}"
     else:
         at = spots[-1][1]
-        closing = re.match(r"[^\w\n<]*", raw[at:]).group(0)
-        head, tail = raw[:at], raw[at + len(closing) :]
-        if follows_comma:
-            end = closing.strip() if SENTENCE_END_RE.search(closing.strip()) else ""
-            text = f"{head}, {_small(phrase, names).rstrip('.,')}{end if not SENTENCE_END_RE.search(phrase.rstrip('.,')) else ''}"
-        else:
-            text = f"{head}{closing.rstrip() or '.'} {phrase}"
-        text += tail
-    if any(srt.is_dash_line(ln) for ln in c.lines) or srt.TAG_RE.search(raw):
+        closing = re.match(r"(?:[.,;:?!…\-–—\"'”’»)\]]|\s(?=[-–—]))*", raw[at:]).group(0)
+        text = f"{raw[:at]}{closing.rstrip() or '.'} {phrase}{raw[at + len(closing) :]}"
+    # A row that opens a turn stays a row: with a dash, or with a label.
+    rows = {raw.count("\n", 0, a) for a, _ in spots}
+    opens = any(_speaker_changes(raw[x[1] : y[0]]) for x, y in zip(spots, spots[1:]) if "\n" in raw[x[1] : y[0]])
+    if any(srt.is_dash_line(ln) for ln in c.lines) or srt.TAG_RE.search(raw) or (len(rows) > 1 and opens):
         lines = text.split("\n")
         return lines if all(len(srt.strip_tags(ln)) <= WIDTH for ln in lines) else None
     lines = srt.wrap(text.replace("\n", " "), WIDTH)
@@ -565,6 +601,8 @@ def place(cues: list[srt.Cue], phrases: list[Phrase]) -> list[srt.Cue]:
                 return False
             if before is not None:
                 b = now[before]
+                if start - ROOM_MS - b.start < min(OWN_MIN_MS, b.end - b.start):
+                    return False
                 b.end = max(b.start + 1, min(b.end, start - ROOM_MS))
             if after is not None:
                 now[after].start = max(now[after].start, end + ROOM_MS)
@@ -620,8 +658,12 @@ def place(cues: list[srt.Cue], phrases: list[Phrase]) -> list[srt.Cue]:
         else:
             p.reason = p.reason or NO_ROOM
     for i, c in enumerate(now[:-1]):
-        # A line that now starts earlier ends the one before it sooner.
+        # A line that now starts earlier ends the one before it sooner, but
+        # not so soon that nobody can read it.
         nxt = now[i + 1]
+        if nxt.start < cues[i + 1].start:
+            keep = c.start + min(OWN_MIN_MS, c.end - c.start) + ROOM_MS
+            nxt.start = min(max(nxt.start, keep), cues[i + 1].start)
         if (nxt.start < cues[i + 1].start or c.end > cues[i].end) and c.end > nxt.start - ROOM_MS and c.start < nxt.start:
             c.end = max(c.start + 1, nxt.start - ROOM_MS)
     out = sorted([*now, *own], key=lambda c: c.start) if own else now
@@ -629,6 +671,7 @@ def place(cues: list[srt.Cue], phrases: list[Phrase]) -> list[srt.Cue]:
 
 
 def report(phrases: list[Phrase]) -> dict:
+    """Every phrase added, and every one left out with its reason."""
     added = [p for p in phrases if p.how]
     rest = [p for p in phrases if not p.how]
     reasons: dict[str, int] = {}
@@ -641,13 +684,11 @@ def report(phrases: list[Phrase]) -> dict:
             out["heard"] = p.share
         return {**out, **({"how": p.how, "line": p.line} if p.how else {"reason": p.reason})}
 
-    # Fillers, repeats and parts of sentences are counted, not listed.
-    listed = [p for p in rest if p.reason in (NOT_HEARD, NO_ROOM, TOO_FAST, TOO_LONG)]
     return {
         "added": len(added),
         "left_out": dict(sorted(reasons.items(), key=lambda x: -x[1])),
         "added_phrases": [row(p) for p in added],
-        "left_out_phrases": [row(p) for p in listed],
+        "left_out_phrases": [row(p) for p in rest],
     }
 
 
@@ -672,7 +713,8 @@ def add(video: Path, work: Path, timing_path: Path, words_path: Path, language: 
         srt.write(dest, out)
     found = {"file": str(dest), "changed": bool(found["added"]), **found}
     (work / SPOKEN_FILE).write_text(json.dumps(found, ensure_ascii=False, indent=1), encoding="utf-8")
-    return found
+    # The result leaves the sounds, the repeats and the like to the file.
+    return {**found, "left_out_phrases": [r for r in found["left_out_phrases"] if r["reason"] in WORTH_A_LOOK]}
 
 
 def main(argv: list[str] | None = None) -> None:

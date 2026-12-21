@@ -126,7 +126,7 @@ it writes its own file. For these, end your turn and go on when the
 agent's notice comes.
 
 A script that a step starts in the background (`transcribe.py words`,
-`align.py read`, `speakers.py run`) is waited for with the same call,
+`spoken.py add`, `align.py read`, `speakers.py run`) is waited for with the same call,
 where its step says so:
 `usage.py wait --work 'WORK' --done-file '<the --result file you gave the script>'`,
 again an ordinary Bash call with `timeout` 600000. That file counts the
@@ -402,19 +402,26 @@ subtitle file. In this order:
    Never shift on the other tracks' word alone.
 
    Words the file leaves out. When line timing runs and the check's
-   `line_timing` is true, run
+   `line_timing` is true, start
    `spoken.py add --video V --work WORK --timing T --words 'WORK/words.json' --language <the timing file's language>`
-   (T is the shifted file after a shift). A subtitle file often drops a
+   in the background (the Bash tool's `run_in_background`) and, in the
+   same message, run
+   `usage.py wait --work 'WORK' --done-file '<the --result file you gave it>'`
+   ("Time and usage"). T is the shifted file after a shift. A subtitle file often drops a
    name or a short phrase from quick speech; line timing then starts the
    line at its own words, and the dropped ones are said with nothing on
    screen. `add` finds the phrases the film says and the file lacks, has
    a second speech model listen for each one, and puts the ones it hears
-   back: about a minute on a GPU. When `changed` is true, its `file` is T
+   back: about a minute on a GPU, far longer on a CPU, and the first time
+   it downloads up to two speech models of about 1.2 GB each. That model
+   writes a to z only, so in a language with another script it adds
+   nothing and counts each phrase under that reason. When `changed` is true, its `file` is T
    from here on, for `read`, `plan` and every later `build`, in place of
    the timing file and also of the source or English file when that was
    the same file. Do not build here: items 6 and 8 do. Say in one line
    how many phrases it added. Keep `added`, `added_phrases` and
-   `left_out_phrases` for the report. When it fails, say so in one line,
+   `left_out_phrases` for the report; `WORK/spoken.json` holds every
+   phrase left out, the sounds and repeats too. When it fails, say so in one line,
    keep the reason for the report and go on with T as it was.
 
    Each line. When line timing runs and the check's `line_timing` is true
@@ -426,7 +433,8 @@ subtitle file. In this order:
    ("Time and usage"). It finds
    where in the soundtrack each line's own
    words are said and writes `WORK/aligned.json`: about 5 minutes on a
-   GPU, and the first time it downloads two speech models. Say in one
+   GPU, and longer the first time, when it downloads the speech models
+   `spoken.py add` did not need. Say in one
    line that it runs. When it fails, say so in one line, keep the reason
    for the report and run `plan` without `--aligned`: it then reads the
    transcript and the tracks alone. Then run

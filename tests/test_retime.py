@@ -390,6 +390,28 @@ def test_check_measures_the_delivered_file_by_its_own_numbers(tmp_path: Path):
     assert got["cut_short_for_overlap"] == 1
 
 
+def test_check_lists_what_is_said_with_no_line_on_screen(tmp_path: Path):
+    said = _film()
+    w = tmp_path / "w"
+    w.mkdir()
+    srt.write(w / "timing.srt", said)
+    last = said[-1].end + 5_000
+    speech = [*_speech(said), *_speech([_cue(99, last, last + 2_000, "somebody left the gate open")])]
+    words = _write_words(tmp_path / "words.json", speech)
+    # Line 5 was left out of the delivered file on purpose, line 6 is shown
+    # after its words: only the phrase no line ever had, and line 6, count.
+    out = [_cue(n, c.start, c.end, "satır") for n, c in enumerate((c for c in said if c.n != 5), 1)]
+    late = next(c for c in out if c.start == said[5].start)
+    late.start, late.end = said[5].end + 400, said[5].end + 900
+    srt.write(w / "delivered.tr.srt", [_cue(c.n, c.start, c.end, *c.lines) for c in out])
+    numbers = [c.n for c in said if c.n != 5]
+    cue_map = {str(n): {"cue": old} for n, old in enumerate(numbers, 1)}
+    (w / "delivered_map.json").write_text(json.dumps({"cues": cue_map, "sound_only": []}), encoding="utf-8")
+    got = retime.run_check(w, words)["said_with_no_line"]
+    assert [r["text"] for r in got][-1] == "somebody left the gate open"
+    assert [r["at"] for r in got][:-1] == [srt.fmt_ms(said[5].start)]
+
+
 # --- lines heard in the soundtrack (align.py) ---
 
 
