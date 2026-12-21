@@ -148,6 +148,267 @@ def turns(lines: list[str]) -> list[list[str]]:
     return out
 
 
+# --- speaker turns a file hides ---------------------------------------------
+#
+# Two people speak in one cue, and the file does not show it with a "- " on
+# each turn: names instead of dashes, a dash on the second turn only, an en
+# or em dash, a mark that sets the text's direction before the dash, or a
+# name in the middle of a line. `hidden_turns` writes the dashes in before
+# the hearing-impaired cleaning, so the cleaning's own dash handling sees
+# them; `english_turns` takes them from the English cue after it. What it
+# writes is what every later step reads, the check included.
+
+TAGS_LEAD = r"^(?P<tags>(?:\s*(?:<[^>]+>|\{\\[^}]*\}))*)\s*"
+# Marks that set the text's direction, invisible on screen. An Arabic track
+# puts one before its dialogue dash, so the line does not start with "-".
+_LEAD_MARKS_RE = re.compile(TAGS_LEAD + "[\u200e\u200f\u202a-\u202e\u2066-\u2069]+")
+# Two hyphens, an en dash or an em dash opening a line.
+_LONG_DASH_RE = re.compile(TAGS_LEAD + r"(?P<dash>--|[–—])(?P<space>\s*)")
+# A line that ends a sentence: a mark, then maybe a closing quote or a tag.
+_SENTENCE_END_RE = re.compile(r"[.?!…][\"'”’»)]*\s*(?:<[^>]+>\s*)*$")
+# A name in capitals with its colon after a sentence's end, in the middle
+# of a line: "Wait.MARA: Go." The mark must follow a lower-case letter or a
+# digit (checked in `_midline_names`), so "MRS. HALE:" and a card in
+# capitals stay whole.
+_MID_NAME_RE = re.compile(
+    r"(?P<marks>\.\.\.|…|[.?!]+)[ \t]*(?:-[ \t]*)?"
+    r"(?P<name>[A-ZÀ-ÝĞİŞ][A-ZÀ-ÝĞİŞ'.\-]*(?: [A-ZÀ-ÝĞİŞ][A-ZÀ-ÝĞİŞ'.\-]*){0,2})[ \t]*:(?=\s|$|<)"
+)
+_TAG_NAME_RE = re.compile(r"<(/?)([a-zA-Z]+)[^>]*>")
+# Two sentences glued with no space, as two speakers often are in a file
+# made from a hearing-impaired one: "Thank you.Fine." A word of two letters
+# or more, one mark, a capital and a small letter.
+_GLUE_RE = re.compile(r"(?<![.\w])(?P<word>[^\W\d_]{2,})[.?!](?=[A-ZÀ-ÝĞİŞ][a-zà-ÿğış])")
+GLUE_ABBREVIATIONS = {
+    "capt",
+    "co",
+    "col",
+    "dr",
+    "dra",
+    "etc",
+    "ft",
+    "gen",
+    "inc",
+    "jr",
+    "lt",
+    "ltd",
+    "mr",
+    "mrs",
+    "ms",
+    "mt",
+    "no",
+    "prof",
+    "sgt",
+    "sr",
+    "sra",
+    "srta",
+    "st",
+    "vs",
+    "www",
+}
+# What each repair says when the check fails a cue on it.
+TURN_REASONS = {
+    "label": "the source names two speakers",
+    "midline": "the source names a second speaker inside a line",
+    "second_only": "the source dashes only the second speaker",
+    "en_dash": "the source marks the turns with an en or em dash",
+    "english": "the English cue shows two speakers",
+}
+
+
+def _add_dash(line: str) -> str:
+    lead = re.match(TAGS_LEAD, line)
+    return lead.group("tags") + "- " + line[lead.end() :]
+
+
+def is_card(lines: list[str]) -> bool:
+    """Text on screen rather than speech: the cue has letters with a case,
+    and all of them are capitals ("TEST RESULTS" / "BLOOD: NEGATIVE"). A
+    script with no letter case (Hebrew, Arabic, Japanese) is never one."""
+    cased = [ch for ch in strip_tags(" ".join(lines)) if ch.isupper() or ch.islower()]
+    return bool(cased) and not any(ch.islower() for ch in cased)
+
+
+def _long_dashes(lines: list[str]) -> tuple[list[str], bool]:
+    """Direction marks off the front of each line, then the dashes the file
+    writes another way. An en or em dash is a dialogue dash; one whose
+    first letter after it, past any space, is a small letter counts only in
+    a cue with another dash line ("Jeśli zła prędkość" / "– zginiemy." is
+    one sentence). "--" followed by a
+    small letter carries the sentence on ("--but then"), unless another
+    line has a dash too; it becomes "...". A lone en or em dash on the first
+    line stays as it is, as a lone "-" counts no turn. Returns the lines and
+    whether an en or em dash became a dialogue dash."""
+    out = [_LEAD_MARKS_RE.sub(r"\g<tags>", ln) for ln in lines]
+    kinds: list[str | None] = []
+    for ln in out:
+        m = _LONG_DASH_RE.match(ln)
+        if not m:
+            kinds.append("hyphen" if is_dash_line(ln) else None)
+            continue
+        letter = FIRST_LETTER_RE.search(strip_tags(ln[m.end() :]))
+        small = bool(letter) and letter.group().islower()
+        if m["dash"] == "--":
+            kinds.append("carry" if small else "hyphen")
+        else:
+            kinds.append("weak" if small else "long")
+    many = sum(k is not None for k in kinds) >= 2
+    fired = False
+    for i, (ln, k) in enumerate(zip(out, kinds)):
+        m = _LONG_DASH_RE.match(ln)
+        if k == "carry" and not many:
+            out[i] = m["tags"] + "..." + ln[m.end() :]
+        elif (k == "long" and (many or i > 0)) or (k == "weak" and many):
+            out[i] = m["tags"] + "- " + ln[m.end() :]
+            fired = True
+    return out, fired
+
+
+def _split_line(line: str, at: int, to: int) -> tuple[str, str]:
+    """The line cut in two: up to `at`, and from `to`. A tag open at the
+    cut is closed on the first part and opened again on the second."""
+    a, b = line[:at].rstrip(), line[to:].lstrip()
+    open_tags: list[str] = []
+    for m in _TAG_NAME_RE.finditer(a):
+        name = m.group(2).lower()
+        if not m.group(1):
+            open_tags.append(name)
+        elif name in open_tags:
+            open_tags.remove(name)
+    return a + "".join(f"</{t}>" for t in reversed(open_tags)), "".join(f"<{t}>" for t in open_tags) + b
+
+
+def _before_is_title(line: str, at: int) -> bool:
+    """The word that ends at `at` is a title or an abbreviation ("Mrs",
+    "Dr"), so the full stop after it ends no sentence."""
+    word = re.search(r"([^\W\d_]+)$", line[:at])
+    return bool(word) and word.group(1).casefold() in GLUE_ABBREVIATIONS
+
+
+def _midline_names(lines: list[str]) -> tuple[list[str], bool]:
+    """A speaker's name in capitals inside a line, after the end of a
+    sentence, starts a line of its own: "Fine.MARA: Go." becomes "Fine." /
+    "MARA: Go." (`_label_turns` then dashes both)."""
+    out, fired = [], False
+    for ln in lines:
+        while True:
+            m = next(
+                (
+                    m
+                    for m in _MID_NAME_RE.finditer(ln)
+                    if m.start() > 0
+                    and (ln[m.start() - 1].islower() or ln[m.start() - 1].isdigit())
+                    and not _before_is_title(ln, m.start())
+                    and len(m["name"].replace(" ", "")) >= 2
+                    and _is_name(m["name"].strip())
+                ),
+                None,
+            )
+            if m is None:
+                break
+            first, ln = _split_line(ln, m.end("marks"), m.start("name"))
+            out.append(first)
+            fired = True
+        out.append(ln)
+    return out, fired
+
+
+def _label_turns(lines: list[str], hi: bool) -> tuple[list[str], bool]:
+    """Names instead of dashes: "MARA: Ready?" / "IVO: Yes." A line that
+    opens with a speaker's name starts a turn unless the turn above is that
+    name's; an unnamed first line with words is a turn too ("Ready?" /
+    "IVO: Yes."). With two turns or more, each turn's first line gets a dash,
+    in front of the name. One that is only a sound opens no turn."""
+    turns: list[tuple[int, str | None]] = []
+    for i, ln in enumerate(lines):
+        label = clean_line(ln, hi).label
+        if label:
+            if not turns or (turns[-1][1] or "").casefold() != label.casefold():
+                turns.append((i, label))
+        elif not turns and clean_line(ln, True).text:
+            turns.append((i, None))
+    if len(turns) < 2:
+        return list(lines), False
+    starts = {i for i, _ in turns}
+    out = [_add_dash(ln) if i in starts and not is_dash_line(ln) else ln for i, ln in enumerate(lines)]
+    return out, out != lines
+
+
+def _second_only(lines: list[str]) -> tuple[list[str], bool]:
+    """A dash on a later turn only ("Not now." / "- When?"), as many Dutch,
+    Nordic and Slavic files write it: the first line gets one too. Not when
+    that dash line goes on in a small letter from a line with no sentence
+    end ("I won't give you" / "- my keys"): one sentence. Not when the first
+    line is only a sound, as in `_label_turns`."""
+    if len(lines) < 2 or is_dash_line(lines[0]) or not clean_line(lines[0], True).text:
+        return list(lines), False
+    k = next((i for i in range(1, len(lines)) if is_dash_line(lines[i])), None)
+    if k is None:
+        return list(lines), False
+    letter = FIRST_LETTER_RE.search(strip_tags(lines[k]))
+    if letter and letter.group().islower() and not _SENTENCE_END_RE.search(strip_tags(lines[k - 1]).rstrip()):
+        return list(lines), False
+    return [_add_dash(lines[0]), *lines[1:]], True
+
+
+def hidden_turns(lines: list[str], hi: bool = True) -> tuple[list[str], list[str]]:
+    """A cue's raw lines with a dash on each speaker's turn the file hides,
+    and the repairs made (keys of TURN_REASONS). In order: direction marks
+    and other dashes (`_long_dashes`), a name inside a line
+    (`_midline_names`), names instead of dashes (`_label_turns`, keyed on
+    `clean_line`'s label, so `hi` is the file's flag) and a dash on a later
+    turn only (`_second_only`). In a cue all in capitals, a card or a file
+    written in capitals, no name is read as a speaker's. Run it before
+    `strip_hi`: its names are the labels it removes."""
+    if not lines:
+        return list(lines), []
+    fired = []
+    out, f = _long_dashes(lines)
+    if f:
+        fired.append("en_dash")
+    if not is_card(lines):
+        out, f = _midline_names(out)
+        if f:
+            fired.append("midline")
+        out, f = _label_turns(out, hi)
+        if f and "midline" not in fired:
+            fired.append("label")
+    out, f = _second_only(out)
+    if f:
+        fired.append("second_only")
+    return out, fired
+
+
+def _words(line: str) -> list[str]:
+    return re.findall(r"\w+", strip_tags(clean_line(line, True).text).casefold())
+
+
+def english_turns(lines: list[str], en: list[str]) -> tuple[list[str], bool]:
+    """The cue's lines with the dashes of its English cue, when the English
+    is the same text line for line (labels, tags, dashes and punctuation
+    aside) and shows two speakers where the lines show fewer. A cue in
+    another language never matches. Run it on cleaned lines."""
+    if not lines or not en or len(lines) != len(en) or dash_lines(lines) >= 2 or dash_lines(en) < 2 or is_card(lines):
+        return list(lines), False
+    if any(_words(a) != _words(b) for a, b in zip(lines, en)):
+        return list(lines), False
+    out = [_add_dash(a) if is_dash_line(b) and not is_dash_line(a) else a for a, b in zip(lines, en)]
+    return out, out != lines
+
+
+def glued(lines: list[str]) -> bool:
+    """Two sentences with no space between them ("Thank you.Fine."), which
+    is often two speakers run together. Only a hint: one speaker missing a
+    space reads the same. Abbreviations ("Mr.Hale", "L.A.") and ellipses
+    are not glue."""
+    for ln in lines:
+        for m in _GLUE_RE.finditer(strip_tags(ln)):
+            word = m["word"]
+            if word[-1].islower() and word.casefold() not in GLUE_ABBREVIATIONS:
+                return True
+    return False
+
+
 def wrap(text: str, width: int = 42, lang: str | None = None) -> list[str]:
     """One line when it fits in `width` characters, else two. The break goes
     after a sentence end, then after a comma, as long as both lines fit;

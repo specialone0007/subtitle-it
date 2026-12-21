@@ -347,6 +347,14 @@ A cue that still fails after the third fix round is delivered as it is,
 and the report lists it. A fast line is always a warning, never a hard
 fail.
 
+Dialogue dashes count speakers; they are not copied from the source.
+`build` puts back a turn the source file hid (two speaker labels, a name
+inside a line, a dash on the second speaker only, an en dash, the same
+English cue with dashes) and marks a cue `speakers: two` where the text
+the agents see still shows none. An agent who hears another number of
+speakers writes a speaker flag with its reason; the latest round's flag
+wins, and the check shows its reason to the reviewer.
+
 <details>
 <summary><b>Every check, by name</b></summary>
 
@@ -357,7 +365,8 @@ fail.
 | Missing, extra or empty cue | The Turkish has a cue the source lacks, lacks one, or leaves one empty |
 | `italic tags` | Italics differ from the source |
 | `song mark` | A kept song has no `♪`, or no italics in a musical, even where its source shows plain text |
-| `dialogue dashes` | The dashes that mark two speakers differ from the source and from an English cross-check cue that shows two speakers and stays within the cue's time, except a marked sound turn left out with its dash |
+| `dialogue dashes` | The dashes that mark two speakers differ from the source, counted after `build` put back a turn the file hid, and from an English cross-check cue that shows two speakers and stays within the cue's time. A marked sound turn left out with its dash passes, and so does a count an agent's speaker flag gives a reason for. Dashes that go against that flag fail |
+| `conflicting speaker flags` | One round's flags call the same cue one speaker and two |
 | Layout | The cue cannot be laid out in two lines of 42 characters |
 | Square brackets | With hearing-impaired tags on `remove` (the default), the Turkish holds `[` or `]` |
 | Speaker label or description | The Turkish holds a label or a parenthesis where the source cue had tags removed, or a note in parentheses all in capitals anywhere. Text on screen has no label |
@@ -376,6 +385,8 @@ fail.
 | `sound-only cue` | The same, for a cue that holds only sounds |
 | `song mark on speech` | The Turkish puts `♪` on a cue that is no kept song and that no track marks as a lyric (`♪` or `#` in any track, italics in its source) |
 | `sound turn` | A sound turn is one speaker's turn that is only a sound. Its dash was removed, but the sound still stands as a sentence of its own ("Kapı açık. Haa.") |
+| `dialogue dashes overruled` | An agent's speaker flag set a dash count the source does not show. The warning gives the reason, so the reviewer can judge it |
+| `speaker flag` | A flags file holds a speaker flag the check cannot read, such as one written over a range of cues |
 
 **Warnings about reading**
 

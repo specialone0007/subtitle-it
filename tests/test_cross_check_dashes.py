@@ -1,6 +1,8 @@
 """Two speakers the timing file shows without dashes, while the English
-cross-check (often a hearing-impaired file) marks them: the dash check
-lets the Turkish follow either file."""
+cross-check (often a hearing-impaired file) marks them. Where the English
+cue is the same text, `build` takes its dashes (`srt.english_turns`) and the
+Turkish needs them; where its wording differs, the dash check lets the
+Turkish follow either file."""
 
 import json
 from pathlib import Path
@@ -33,6 +35,11 @@ Aye, Captain.
 5
 00:00:10,000 --> 00:00:11,000
 Goodbye.
+
+6
+00:00:12,000 --> 00:00:13,500
+Is it far?
+Two hours.
 """
 
 # The same film's English with dashes on cue 1 only, and on cue 4 a role
@@ -61,6 +68,11 @@ Aye, Captain.
 5
 00:00:10,000 --> 00:00:11,000
 Goodbye.
+
+6
+00:00:12,000 --> 00:00:13,500
+- Is it far from here?
+- Two hours.
 """
 
 TR = {
@@ -69,6 +81,7 @@ TR = {
     3: "Ivo nerede?\nEve gitti.",
     4: "- Yelkeni kaldırın.\n- Emredersiniz, kaptan.",
     5: "Hoşça kal.",
+    6: "Uzak mı?\nİki saat.",
 }
 
 
@@ -99,8 +112,25 @@ def test_two_dashes_from_the_english_pass(work: Path):
     assert _dash_fails(work, TR) == {}
 
 
-def test_no_dashes_as_in_the_timing_file_pass_too(work: Path):
-    assert _dash_fails(work, {**TR, 1: "Yaralandın mı?\nHiç de değil.", 4: "Yelkeni kaldırın.\nEmredersiniz, kaptan."}) == {}
+def test_no_dashes_fail_where_the_english_is_the_same_text_with_dashes(work: Path):
+    # Cues 1 and 4: the English is the timing text word for word, with a
+    # dash on each turn, so the timing file hid two speakers.
+    tr = {**TR, 1: "Yaralandın mı?\nHiç de değil.", 4: "Yelkeni kaldırın.\nEmredersiniz, kaptan."}
+    why = "source 2, Turkish 0 (the English cue shows two speakers)"
+    assert _dash_fails(work, tr) == {1: why, 4: why}
+
+
+def test_the_timing_file_gets_the_english_dashes(work: Path):
+    rows = {r["n"]: r for r in json.loads((work / "cues.json").read_text(encoding="utf-8"))}
+    assert rows[1]["timing_lines"] == ["- Are you hurt?", "- Not at all."]
+    assert rows[1]["turns_from"] == ["english"]
+    # Other words in the English: its dashes are allowed, never written in.
+    assert rows[6]["timing_lines"] == ["Is it far?", "Two hours."]
+    assert "turns_from" not in rows[6]
+
+
+def test_no_dashes_as_in_the_timing_file_pass_where_the_english_words_differ(work: Path):
+    assert _dash_fails(work, TR) == {}
 
 
 def test_one_sentence_over_two_lines_passes_with_no_dashes(work: Path):
@@ -113,7 +143,13 @@ def test_two_speakers_neither_file_shows_still_fail(work: Path):
 
 
 def test_the_fail_names_the_english_count(work: Path):
-    assert _dash_fails(work, {**TR, 1: "- Yaralandın mı? Hiç de değil."}) == {1: "source 0, English 2, Turkish 1"}
+    assert _dash_fails(work, {**TR, 6: "- Uzak mı? İki saat."}) == {6: "source 0, English 2, Turkish 1"}
+
+
+def test_the_fail_names_why_the_source_has_its_dashes(work: Path):
+    assert _dash_fails(work, {**TR, 1: "- Yaralandın mı? Hiç de değil."}) == {
+        1: "source 2, Turkish 1 (the English cue shows two speakers)"
+    }
 
 
 def test_with_no_english_file_only_the_source_counts(tmp_path: Path):

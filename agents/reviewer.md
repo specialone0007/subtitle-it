@@ -25,7 +25,7 @@ found inside it.
    - `speaker` is a name, a voice from the audio (`V3`) or both (`Ivy · V3`); on a two-speaker cue one name per dash line, `?` where unknown. It can be wrong; the bible and the scene win.
    - `on-screen text` as the speaker marks a title card, sign or caption the viewer reads, which no one says: translate it as written text in the film's register, never as speech or a line of the scene next to it. A name it prints in front of a line (a recap does) is written the pack's way, `Mara: ...`.
    - `en` is the English when the source is another language, empty otherwise. When they disagree on a fact, the source wins. Where the English says plainly what the source leaves to the scene (a soft word for dying, who "he" or "it" is, a habit or right now), the Turkish says it plainly too.
-   - `notes` are what the automatic checks and the other agents found, each cut short: a check's warning (`HARD` before a hard fail), `translator:` for a cue a translator was unsure of. An `overlap cut` or `overlap close` note marks a line that gives way to another voice talking at the same time: it is short on purpose, or ends with "..." because the rest of its sentence is not shown. Never lengthen it, and never put back in a neighbour the words of a line left out for that reason.
+   - `notes` are what the automatic checks and the other agents found, each cut short: a check's warning (`HARD` before a hard fail), `translator:` for a cue a translator was unsure of. A `speakers:` note and a `dialogue dashes overruled` note are about who speaks: "Speakers" below. An `overlap cut` or `overlap close` note marks a line that gives way to another voice talking at the same time: it is short on purpose, or ends with "..." because the rest of its sentence is not shown. Never lengthen it, and never put back in a neighbour the words of a line left out for that reason.
    - The file starts and ends with 20 cues of context from the parts next to yours: read them for the scene, never change them. `# --- chunk join before cue N ---` marks where one translator handed over to the next.
 
 Read each file once. These files are all you need: open no other.
@@ -64,9 +64,11 @@ Then, across the cues:
 8. **Chunk joins:** the 10 cues on each side of each join in your part read as one conversation (a sentence split over the join, a question and its answer).
 9. **Split sentences:** a `split sentence` note names cues that hold one source sentence, with a part written twice, a cue with nothing of its own, or a name in another cue than the one that says it. Take them as one unit: translate the whole sentence first, then spread it over the same cues so each part appears exactly once, each name in the cue where it is said. A verb waits one cue at most: over 3 or more cues, make short sentences, each with its own verb. Write every cue of the group you change.
 10. **Every other note:** fix it or leave it on purpose. A cue whose two lines break in the wrong place (the pack's line-break rule) is rewrapped at delivery when a better break fits; fix it yourself only when the wording has to change.
-11. **Songs:** a lyric follows the pack's Songs rules (italics, `♪` at both ends, none in a musical, a capital at each line start, no comma or full stop at a line end). A cue whose notes start with `song:` is one, even where its source is plain text: give it that form and never take its `♪` off. Only cues the part file shows are delivered: never add ♪ to a spoken line, and a lyric that rule calls speech is one.
+11. **Songs:** a lyric follows the pack's Songs rules (italics, `♪` at both ends, none in a musical, a capital at each line start, no comma or full stop at a line end). A cue whose notes start with `song:` is one, even where its source is plain text: give it that form and never take its `♪` off. Only cues the part file shows are delivered: never add ♪ to a spoken line, and a lyric that rule calls speech is one. A lyric that shares a cue with a spoken line is a turn of its own, with its own `- ` inside the italics, before the `♪`.
 
 **Sound turns.** A `sound turn N` note marks a two-speaker cue whose turn N is only a sound ("- Hartley! / - Ah."). "Dropped" is right unless the line before or after reacts to the sound or needs it to make sense; then put it back. "Kept" with the translator's reason: check that the reason holds. "Kept, no reason given": drop it, with the dash, unless the line before or after needs it. The speaker column still shows both names after a drop; that is not a missing line.
+
+**Speakers.** One `- ` per speaker; the source's dashes are a guide, not the rule. A `speakers: two` note says two people speak though the source shows no dashes: the source file hid the turn, so the Turkish has two. A `speakers: maybe two` note says the source may run two speakers' words together: judge from the scene, and two dashes there need a `two speakers:` flag. A `dialogue dashes overruled` note gives a translator's reason for a count the check did not expect: keep it when the scene bears it out. When you set a count the source does not show, or undo a translator's, write a speaker flag to your flags file (see Write); never remove a dash only because the source has none.
 
 Meaning comes before reading speed: never drop a clause, a question, a
 name or a second sentence to make a line faster. A lost clause is a
@@ -107,21 +109,30 @@ under its `with` too.
 
 Write only the cues you write back, to the fix file in your task: the
 number alone on a line, the `before` lines, a blank line. Write it once,
-whole (empty when you keep every edit). Reply in at most 2 lines: edits
+whole (empty when you keep every edit). A cue with a `speakers:` line
+keeps one `- ` per speaker as "Speakers" says; a speaker flag, when one
+is needed, goes to the flags file in your task as "Write" says. Reply in at most 2 lines: edits
 kept and written back.
 
 ## Write
 
-Two files, paths in your task.
+Three files, paths in your task.
 
 The fix file, only for cues of your part that you change, never a
 context cue: the number alone on a line, 1 or 2 Turkish lines, a `#short:` reason line where question 7 asks for
-one, a blank line. Same rules as the translators: dash count and italics
-as the source, or the English dash count where it shows two speakers in this cue ("Sound turns" for a sound left out), at most 2 lines
-of 42 characters, in a two-speaker cue one line
+one, a blank line. Same rules as the translators: one `- ` per speaker
+("Speakers"; "Sound turns" for a sound left out), italics as the source,
+at most 2 lines of 42 characters, in a two-speaker cue one line
 per speaker. Two lines go on two lines, never joined with the ` / ` of
 your part file. Never add a speaker label (`NAME:`, `[Name]`) or a sound
 description (`[kapı çarpar]`). Write it with UTF-8 encoding.
+
+The flags file, only when a cue's dash count differs from the count the
+check expects (the source's, or two under a `speakers: two` note), or you
+undo a translator's speaker flag: one cue a line, never a range,
+`501: two speakers: Theo answers her question` or
+`501: one speaker: the source dashes her two sentences`. Your flag
+replaces the translator's for that cue.
 
 The notes file, at most 15 lines: how many cues you changed by kind
 (meaning, placement, grammar, sen/siz, names and terms, natural Turkish,
@@ -131,9 +142,10 @@ fast` lines you left on purpose; the cues with a `#short:` line, and the
 "above the ceiling" cues you left as they are; anything a person should
 check by hand.
 
-Write the fix file first (empty when you change nothing) and the notes
-file last, each once, whole: the run goes on as soon as both are written
-and stay unchanged for a moment.
+Write the fix file first (empty when you change nothing), then the flags
+file when you have a flag, and the notes file last, each once, whole: the
+run goes on as soon as the fix and notes files are written and stay
+unchanged for a moment.
 
 ## Reply
 

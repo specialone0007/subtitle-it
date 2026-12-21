@@ -110,8 +110,11 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # Ollie"), which a viewer chose on one 2026 film: about 50 more. The
     # units rule (Netflix Turkish guide I.13) is new ground no rule covered:
     # one 2026 film left 18 measures in feet, miles, pounds or Fahrenheit,
-    # and kept a warm day's Fahrenheit as "derece". About 460 more.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_470
+    # and kept a warm day's Fahrenheit as "derece". About 460 more. The
+    # dash rule turned from "as many dashes as the source" to "one per
+    # speaker": on one test film the source hid the second speaker of 86
+    # cues, and the Turkish followed it. About 120 more.
+    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_590
 
 
 def test_measures_are_written_in_metric():

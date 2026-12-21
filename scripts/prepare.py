@@ -125,6 +125,7 @@ import shutil
 import statistics
 import sys
 import time
+from collections import Counter
 from functools import partial
 from pathlib import Path
 
@@ -242,6 +243,45 @@ FRAMES_FILE = Path("screen") / "frames.json"
 ON_SCREEN_MARK = "on-screen text"
 # The chunk line under a cue whose one speaker's turn is only a sound.
 SOUND_TURN_MARK = "sound turn"
+# The line under a cue whose speakers its `src:` does not show (cues.json
+# `speakers`): "two", where the check counts two dash lines or more and
+# `src:` shows fewer (the timing file has them, the source file has not),
+# and "maybe two", where `src:` runs two sentences together with no space
+# ("Thank you.Fine."), which is often two speakers. A line of its own, never
+# in the [..] hint, which the agents read as a name.
+SPEAKERS_MARK = "speakers"
+SPEAKERS_TWO = "two"
+SPEAKERS_MAYBE = "maybe two"
+
+
+def speakers_mark(timing_lines: list[str], shown: list[str], prev: list[str] | None) -> str | None:
+    """The `speakers` mark for a cue: `timing_lines` are what the check
+    counts, `shown` what `src:` shows, `prev` the timing cue before."""
+    if srt.dash_lines(shown) >= 2:
+        return None
+    if srt.dialogue_dashes(timing_lines, prev) >= 2:
+        return SPEAKERS_TWO
+    if srt.dash_lines(timing_lines) < 2 and srt.glued(shown):
+        return SPEAKERS_MAYBE
+    return None
+
+
+def hidden_turns(raw: list[str], hi: bool, placed: bool, fired: list[str] | None = None) -> list[str]:
+    """`srt.hidden_turns` for one file's lines of a cue, adding the repairs
+    made to `fired`. Text on screen (`placed`) is no one's turn: as it is."""
+    if placed:
+        return raw
+    out, rules = srt.hidden_turns(raw, hi)
+    if fired is not None:
+        fired.extend(rules)
+    return out
+
+
+def speakers_line(row: dict) -> str | None:
+    """The `speakers: ...` line a listing shows under a cue, or None."""
+    return f"{SPEAKERS_MARK}: {row[SPEAKERS_MARK]}" if row.get(SPEAKERS_MARK) else None
+
+
 # One subtitle on screen at a time (`overlaps.py`): a line shown at the same
 # time as a more important one is left out with one of these reasons, and a
 # row whose end or text the rule changed holds what changed under OVERLAP
@@ -1262,6 +1302,9 @@ def build(
     source_marks_lyrics = src_pairs is not None and (
         bool(italic_source) or any(srt.is_lyric([ln]) for c in source for ln in srt.strip_hi(c.lines)[0])
     )
+    src_spills: set[int] = set()
+    if src_pairs is not None:
+        src_spills = srt.spills(pairing_view(timing, came_with, source), src_pairs)
     en_pairs, en_spills = None, set()
     if en_path and en_path.resolve() != timing_path.resolve():
         repairs["en"] = []
@@ -1287,15 +1330,33 @@ def build(
     rows, unpaired, cleaned, dropped, songs, sounds, sound_turns, credits = [], 0, 0, 0, 0, 0, 0, 0
     asked = False  # the last cue with words ended with a question
     prev_said: list[str] | None = None  # the cue before's text
+    prev_shown: list[str] | None = None  # the cue before's timing text
     shown: dict[int, list[str]] = {}
+    turns_repaired: Counter = Counter()
+    marked: Counter = Counter()
     for c in timing:
         src_raw = c.lines if src_pairs is None else [ln for o in src_pairs[c.n] for ln in o.lines]
         en_raw = None
         if en_path is not None:
             en_raw = c.lines if en_pairs is None else [ln for o in en_pairs[c.n] for ln in o.lines]
-        timing_lines, f1 = clean(c.lines, hi_timing)
-        src_lines, f2 = clean(src_raw, hi_source)
-        en_lines, f3 = clean(en_raw, hi_en) if en_raw is not None else (None, False)
+        # The speaker turns each file hides get their dashes first, in both
+        # --hi modes, so what is cleaned, shown and checked has them. Text
+        # on screen is no one's turn.
+        placed = c.n in screen
+        timing_fixes: list[str] = []
+        src_fixes: list[str] = []
+        timing_raw = hidden_turns(c.lines, hi_timing, placed, timing_fixes)
+        turned_src = timing_raw if src_pairs is None else hidden_turns(src_raw, hi_source, placed, src_fixes)
+        turned_en = None if en_raw is None else timing_raw if en_pairs is None else hidden_turns(en_raw, hi_en, placed)
+        timing_lines, f1 = clean(timing_raw, hi_timing)
+        src_lines, f2 = clean(turned_src, hi_source)
+        en_lines, f3 = clean(turned_en, hi_en) if turned_en is not None else (None, False)
+        if en_lines and not placed and c.n not in en_spills:
+            # Two speakers the English cue shows, where it is the same text.
+            timing_lines, e1 = srt.english_turns(timing_lines, en_lines)
+            src_lines, e2 = srt.english_turns(src_lines, en_lines)
+            timing_fixes += ["english"] if e1 else []
+            src_fixes += ["english"] if e2 else []
         cleaned += f1 or f2 or f3
         if src_pairs is not None and src_lines and not timing_lines and CREDIT_RE.search(" ".join(src_lines)):
             # The source's translator credit, where the timing file has
@@ -1319,8 +1380,7 @@ def build(
         src_sounds = src_pairs is not None and bool(src_raw) and not src_lines and f2
         timing_said = bool(timing_lines) and not (src_sounds and not srt.strip_hi(timing_lines, True)[0])
         # Text on screen is never a song, a sound or a bare sound, whatever
-        # the source file has at its time: it is delivered.
-        placed = c.n in screen
+        # the source file has at its time: it is delivered (`placed`).
         sound_only = remove and (f1 or f2) and not timing_said and not src_lines and not placed
         shown[c.n] = timing_lines
         said = src_lines or timing_lines
@@ -1353,6 +1413,23 @@ def build(
             # its dashes may count a turn said there: the check takes the
             # dash count from the source alone.
             row["en_spills"] = True
+        if c.n in src_spills:
+            # The same for the source file's cue: the check adds its dash
+            # count only where it stays within this cue.
+            row["source_spills"] = True
+        # The turns the files hid, dashed by `srt.hidden_turns` or
+        # `srt.english_turns`, where the dashes outlived the cleaning (a
+        # dashed sound is gone with its dash). The check counts the timing
+        # text, so its fail names the timing file's reason.
+        kept_timing = timing_fixes if srt.dash_lines(timing_lines) >= 2 else []
+        kept_src = src_fixes if src_lines and srt.dash_lines(src_lines) >= 2 else []
+        if kept_timing:
+            row["turns_from"] = sorted(set(kept_timing))
+        turns_repaired.update(sorted(set(kept_timing + kept_src)))
+        mark = speakers_mark(timing_lines, src_lines or timing_lines, prev_shown) if not placed else None
+        if mark:
+            row[SPEAKERS_MARK] = mark
+            marked[mark] += 1
         if f1 or f2 or f3:
             # The check reads this: a label or a description in parentheses
             # in the Turkish is a fail only where the source had tags.
@@ -1413,12 +1490,13 @@ def build(
             row["sound_turn"] = turn
             sound_turns += 1
         prev_said = said
+        prev_shown = timing_lines
         if not sound_only and "left_out" not in row:
             asked = bool(said) and srt.strip_tags(said[-1]).strip().endswith("?")
         if not sound_only:
             if src_pairs is not None and not src_lines and c.n not in screen:
                 unpaired += 1
-            label = cue_label(src_raw, hi_source) or cue_label(en_raw or [], hi_en)
+            label = cue_label(turned_src or [], hi_source) or cue_label(turned_en or [], hi_en)
             if label:
                 speakers[str(c.n)] = {"label": label}
         rows.append(row)
@@ -1475,6 +1553,10 @@ def build(
         "bare_sound_cues_dropped": sounds,
         "subtitle_credit_cues_dropped": credits,
         "sound_turn_cues": sound_turns,
+        # Cues whose hidden speaker turns got their dashes, by repair (a cue
+        # may count under two), and the cues marked for the translator.
+        "speaker_turns_repaired": dict(sorted(turns_repaired.items())),
+        "speakers_marked": dict(sorted(marked.items())),
         "on_screen": screen_summary,
         "repairs": {name: len(found) for name, found in repairs.items()},
         "warnings": warnings,
@@ -1760,6 +1842,9 @@ def chunks(work: Path, target: int) -> list[dict]:
             f.write(" 'also' = the same line in other tracks\n")
             f.write(f"# '{SOUND_TURN_MARK}: N' = turn N is only a sound, still heard in the film:")
             f.write(" the translation leaves it out unless the line before or after needs it\n")
+            f.write(f"# '{SPEAKERS_MARK}: {SPEAKERS_TWO}' = two people speak in this cue though src shows no dashes;")
+            f.write(f" '{SPEAKERS_MARK}: {SPEAKERS_MAYBE}' = src may run two speakers together: judge from the scene;")
+            f.write(" two dashes there need a 'two speakers: <why>' flag\n")
             f.write("# 'cut' and 'close' = another voice talks at the same time; '# left out' = a line said under another,")
             f.write(" for the scene only: never translate it or put its words in a neighbour\n")
             f.write(f"# '{SONG_MARK}: ...' = a lyric sung in the film: the pack's Songs form, even where src marks none\n\n")
@@ -1778,6 +1863,8 @@ def chunks(work: Path, target: int) -> list[dict]:
                 for lang, lines in (r.get("on_screen") or {}).items():
                     if lines != r["source"]:
                         f.write(f"also: {lang}: " + _one_line(lines) + "\n")
+                if speakers_line(r):
+                    f.write(speakers_line(r) + "\n")
                 if r.get("sound_turn"):
                     f.write(f"{SOUND_TURN_MARK}: {r['sound_turn']}\n")
                 if r.get("song"):

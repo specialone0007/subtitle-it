@@ -262,7 +262,13 @@ as the Netflix Turkish style guide does, a cue that is only a bare sound
 the audience hears ("Oh.", "Hmm?", "Ouch!"); a yes or no said as a sound
 right after a question stays. In a two-speaker cue it marks a turn that
 is only a sound (`sound_turn_cues` counts them); the translation leaves
-it out unless the line before or after needs it. It marks the cues that are all song lyrics; step
+it out unless the line before or after needs it. It puts back the dash
+of a speaker's turn that a file hid (two speaker labels, a second name
+inside a line, a dash on the second speaker only, an en dash, the same
+English cue with dashes): `speaker_turns_repaired` counts them by
+reason. Where `src:` still shows no dashes it marks the cue
+`speakers: two` or, for words run together, `speakers: maybe two`
+(`speakers_marked`). Keep both for the report. It marks the cues that are all song lyrics; step
 6–7 decides which songs are translated. `lyrics_unmarked` true means the
 files mark no lyric at all, so `song_cues` is 0 even if the film has
 songs: the bible writer finds them. It also leaves out the timing file's
@@ -737,6 +743,7 @@ Language pack: ${CLAUDE_SKILL_DIR}/pack-tr.md
 Bible: WORK/bible.md
 Your part: <file>   (cues <first>-<last>)
 Write fixes to: <write_to>
+Write flags to: <flags_to>
 Write notes to: <notes_to>
 ```
 
@@ -749,7 +756,8 @@ names a part, start that part's reviewer once more with the same prompt.
 Run `check` again; a new
 hard fail gets one fix round as in step 9, with `--round post`, written to
 `WORK/out/fix_post_<NN>.txt`. Fix files apply in the order they were
-written, so that round's files win over the review's.
+written, so that round's files win over the review's, and so do its
+speaker flags.
 
 ## 11. Listen
 
@@ -787,6 +795,7 @@ Bible: WORK/bible.md
 Listener check
 Your file: WORK/review/listencheck.txt
 Write fixes to: WORK/out/fix_listencheck.txt
+Write flags to: WORK/out/flags_listencheck.txt
 Preferences: CONFIG/preferences.md
 ```
 
@@ -897,7 +906,10 @@ before (`cps_before`), and the count of `cut below the ceiling` warnings;
 then each delivered line still above 25 from `above_25`, with its time
 and speed), cue count
 (work folder and delivered), how many short sentences cut in two are
-shown as one cue (`sentences_joined`), cues split per speaker, hard fails and
+shown as one cue (`sentences_joined`), cues split per speaker, the
+speaker turns `build` put back and marked (`speaker_turns_repaired`,
+`speakers_marked`) and the cues whose dash count an agent's speaker flag
+overruled (the last `check`'s `speaker_flags_overruled`), hard fails and
 warnings left, the review's summary from `review.md` (with the listener's
 edits kept, dropped and written back). The work folder numbers cues by
 the timing file; the delivered file is numbered on its own. Before
