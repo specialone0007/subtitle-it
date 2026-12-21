@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import assemble
+import bible
 import prepare
 import srt
 
@@ -293,6 +294,42 @@ def test_listendrop_takes_the_meaning_checks_flags_with_its_edits(work: Path):
     assert (out / assemble.LISTEN_CHECK_FLAGS).read_text(encoding="utf-8") == "3: two speakers: y\n"
 
 
+def test_listendrop_reads_a_flag_line_the_way_the_check_does(work: Path):
+    # A list mark or a byte order mark does not keep a dropped cue's flag.
+    out = work / "out"
+    (out / "fix_listen_01.txt").write_text("2\n- Bu akşam olmaz.\n- Neden?\n\n", encoding="utf-8")
+    _flags(work, assemble.LISTEN_CHECK_FLAGS, "\ufeff2: one speaker: x\n- 2: one speaker: x\n* 3: two speakers: y\n")
+    assemble.listen_drop(work, [2])
+    assert (out / assemble.LISTEN_CHECK_FLAGS).read_text(encoding="utf-8") == "* 3: two speakers: y\n"
+    flags, _ = assemble.speaker_flags(work)
+    assert set(flags) == {3}
+
+
+def test_the_listener_check_flag_follows_its_round(work: Path):
+    # The meaning check's flag beats the review's, which the listeners
+    # read, and a fix round after the listen step beats both.
+    out = work / "out"
+    _write(work, {**DASHED, 1: NO_DASHES[1]})
+    t = (out / "tr_01.txt").stat().st_mtime - 100
+    os.utime(out / "tr_01.txt", (t, t))
+    _flags(work, "flags_01.txt", "1: one speaker: one voice\n", t)
+    _flags(work, "fix_review_01.txt", "6\nHoşça kal.\n", t + 10)
+    _flags(work, "flags_review_01.txt", "1: two speakers: Ivo answers\n", t + 10)
+    stale = out / assemble.LISTEN_CHECK_FLAGS
+    stale.write_text("1: two speakers: an old run\n", encoding="utf-8")
+    assemble.listen_parts(work, size=50)
+    assert not stale.exists()
+    assert json.loads((out / assemble.LISTEN_BEFORE).read_text(encoding="utf-8"))["fix_files"] == ["fix_review_01.txt"]
+    assert _dash_fails(assemble.run_checks(work)) == {1: "flagged as two speakers, Turkish 0: one `- ` per speaker"}
+    _flags(work, assemble.LISTEN_CHECK_FIX, "6\nHoşça kal.\n", t + 20)
+    _flags(work, assemble.LISTEN_CHECK_FLAGS, "1: one speaker: Mara asks herself\n", t + 20)
+    assert _dash_fails(assemble.run_checks(work)) == {}
+    later = (out / assemble.LISTEN_BEFORE).stat().st_mtime + 10
+    _flags(work, "fix_post_01.txt", "6\nHoşça kal.\n", later)
+    _flags(work, "flags_post_01.txt", "1: two speakers: Ivo answers\n", later)
+    assert _dash_fails(assemble.run_checks(work)) == {1: "flagged as two speakers, Turkish 0: one `- ` per speaker"}
+
+
 def test_the_fix_round_says_what_a_dash_fail_needs(work: Path):
     _checks(work, NO_DASHES)
     r = assemble.fix_round(work, "r1")
@@ -355,6 +392,49 @@ def test_two_speakers_the_source_file_shows_are_allowed(french: Path):
     assert _dash_fails(_checks(french, {**tr, 1: "Tekne hazır mı?\nŞafaktan beri."})) == {
         1: "source 2, Turkish 0 (the source names two speakers)"
     }
+    # The fail names the source file's count where it differs.
+    assert _dash_fails(_checks(french, {**tr, 2: "- Hazır mısın? Her zaman."})) == {2: "source 0, source file 2, Turkish 1"}
+
+
+SPILL_TIMING = """1
+00:00:01,000 --> 00:00:03,000
+Ready?
+
+2
+00:00:03,200 --> 00:00:05,000
+Always.
+"""
+
+SPILL_SOURCE = """1
+00:00:01,000 --> 00:00:05,000
+- Prête ?
+- Toujours.
+"""
+
+
+def test_a_source_cue_that_runs_into_the_next_allows_no_dashes(tmp_path: Path):
+    # The French cue holds both turns of what the timing file splits in
+    # two: its dashes say nothing about either cue alone.
+    (tmp_path / "film.en.srt").write_text(SPILL_TIMING, encoding="utf-8")
+    (tmp_path / "film.fr.srt").write_text(SPILL_SOURCE, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "film.en.srt", tmp_path / "film.fr.srt", None)
+    (w / "out").mkdir(exist_ok=True)
+    spilled = [n for n, row in _rows(w).items() if row.get("source_spills")]
+    assert spilled
+    tr = {1: "Hazır mısın?", 2: "Her zaman."}
+    fails = _dash_fails(_checks(w, {**tr, spilled[0]: "- Hazır mısın?\n- Her zaman."}))
+    assert fails == {spilled[0]: "source 0, Turkish 2"}
+
+
+def test_listencheck_shows_the_speakers_and_takes_flags(french: Path):
+    _checks(french, {1: "- Tekne hazır mı?\n- Şafaktan beri.", 2: "- Hazır mısın?\n- Her zaman."})
+    assemble.listen_parts(french, size=50)
+    (french / "out" / "fix_listen_01.txt").write_text("1\n- Tekne hazır mı ki?\n- Şafaktan beri.\n\n", encoding="utf-8")
+    r = assemble.listen_check(french)
+    assert r["flags_to"] == str(french / "out" / assemble.LISTEN_CHECK_FLAGS)
+    block = Path(r["file"]).read_text(encoding="utf-8").split("#1\n")[1]
+    assert "\nspeakers: two\n" in block
 
 
 # --- what the review of this change found -------------------------------------
@@ -415,6 +495,20 @@ def test_a_refused_range_flag_is_no_note_for_the_reviewer(work: Path):
     [part] = assemble.review_parts(work)["parts"]
     text = Path(part["file"]).read_text(encoding="utf-8")
     assert "one voice" not in text and "unsure who speaks" in text
+
+
+@pytest.mark.parametrize(
+    "row, two",
+    [
+        ({"timing_lines": ["Ready?", "Always."], "source": ["- Prête ?", "- Toujours."], "en": None}, True),
+        ({"timing_lines": ["Ready? Always."], "source": None, "en": ["- Ready?", "- Always."]}, True),
+        ({"timing_lines": ["Ready? Always."], "source": None, "en": ["- Ready?", "- Always."], "en_spills": True}, False),
+        ({"timing_lines": ["Ready?"], "source": ["- Prête ?", "- Toujours."], "en": None, "source_spills": True}, False),
+        ({"timing_lines": ["- Ready?", "- Always."], "source": None, "en": None, "en_spills": True}, True),
+    ],
+)
+def test_the_bible_counts_two_speakers_from_any_text_that_stays_in_its_cue(row: dict, two: bool):
+    assert bible._two_speakers(row) is two
 
 
 def test_the_fix_round_shows_the_speakers_line(french: Path):

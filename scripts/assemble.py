@@ -245,6 +245,11 @@ SPEAKER_START_RE = re.compile(r"^(?:\d[\d,\s\-–]*:\s*)?(?:two|one)\s+speakers?
 FLAG_BULLET_RE = re.compile(r"^(?:[-*•]\s+)")
 
 
+def flag_text(raw: str) -> str:
+    """A flags file line as it is read: no byte order mark, no list mark."""
+    return FLAG_BULLET_RE.sub("", raw.strip().lstrip("\ufeff").strip())
+
+
 def flag_order(out: Path) -> list[Path]:
     """W/out/flags_*.txt in the order their rounds wrote them: the first
     translation's, then each round's where its fix file applies
@@ -275,7 +280,7 @@ def speaker_flags(work: Path) -> tuple[dict[int, dict], list[tuple[int | None, s
     for f in flag_order(out):
         this: dict[int, dict] = {}
         for raw in f.read_text(encoding="utf-8", errors="replace").splitlines():
-            line = FLAG_BULLET_RE.sub("", raw.strip().lstrip("\ufeff").strip())
+            line = flag_text(raw)
             m = FLAG_LINE_RE.match(line)
             flag = SPEAKER_FLAG_RE.match(m.group(3).strip()) if m else None
             if flag is not None and not flag["why"].strip():
@@ -1950,13 +1955,13 @@ def listen_drop(work: Path, cues: list[int]) -> dict:
             gone |= hit
             _write_blocks(f, {n: t for n, t in blocks.items() if n not in hit})
     # The meaning check's speaker flags on those cues judged the dropped
-    # edits: they go with them.
+    # edits: they go with them, read the way `speaker_flags` reads them.
     flags_file = out / LISTEN_CHECK_FLAGS
     if flags_file.exists() and gone:
         kept = [
             ln
             for ln in flags_file.read_text(encoding="utf-8", errors="replace").splitlines()
-            if not ((m := FLAG_LINE_RE.match(ln.strip())) and int(m.group(1)) in gone)
+            if not ((m := FLAG_LINE_RE.match(flag_text(ln))) and int(m.group(1)) in gone)
         ]
         flags_file.write_text("".join(ln + "\n" for ln in kept), encoding="utf-8")
     gate_file = work / LISTEN_DIR / GATE_FILE
