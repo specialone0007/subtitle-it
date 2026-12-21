@@ -1,5 +1,75 @@
 # Changelog
 
+## Unreleased
+
+Fast scenes read better. On one 2024 film, 19 lines in 100 still read
+above 20 characters a second after the review, against 5 on the median
+professional Turkish track. Three changes bring such lines down, and one
+fix makes more short sentences show as one cue.
+
+- A line said over subtitles burned into the picture is shown for as
+  long as they are, 7 seconds at most, so the Turkish, or a TV's
+  subtitle box, covers them. A new `burned.py` finds them in the bottom
+  of the picture, and the run confirms a sheet of its frames first.
+  On one 2024 film the Turkish now covers 96% of the time that English
+  is on screen, up from 92%, with no line made faster to read.
+- A fast line starts up to half a second sooner: into the silence before
+  it, and into the spare time of a slower line before it, which ends
+  sooner but still reads at 17 characters a second and stays a second
+  on screen. A line whose words line timing heard starts at most a
+  quarter second before them: on the test film, the full half second
+  showed 153 lines more than that before their words while the line
+  before was still being said, and this leaves 59. The check measures
+  every line over the time it is shown, and counts these in `led_cues`.
+- Two cues back to back, a quarter of a second apart at most, are shown
+  as one cue when the faster reads above 17 characters a second, one cue
+  reads slower than it, and who speaks is known: one speaker's sentence
+  runs on, both cues carry a speaker's name, or the fast-lines pass
+  names the pair. The check counts them in `joined_cues`; the cue map
+  lists the second cue under `with`, and `where` and the learn skill
+  follow it.
+- A new step, 11b, between listening and delivery: `assemble.py
+  fastparts` gives every scene with a line above 20 characters a second
+  to a new condenser agent. It words those lines shorter; on a line
+  above 20 it may leave content out, repeated swearing first (the
+  strongest swear of a turn stays), with a `#short:` line the report
+  lists; and it names pairs to show as one. `assemble.py fastgate` drops
+  each edit or pair that breaks a check, and counts the lines above 17,
+  20 and 25 before and after.
+- Line timing listens to an English film twice. The second listen looks
+  close to each line, after a late scene has moved back, and the lines
+  the first one left unsure go to a vote of every reading. On one crowded
+  2024 film, of 1,612 lines measured, late lines go from 74 to 51 and
+  early ones from 42 to 29. On three calmer films late lines go from 28
+  to 24 and one line gets worse. It adds a minute or two.
+- A line heard while the one before is still being said no longer waits
+  for it: the line before ends once it can be read. A line shown too
+  early can also move past its own old end when there is room.
+- A late scene is eased in from the last line both models agree on, so a
+  line already on its speech is no longer pulled early with the scene.
+- `prepare.py build` removes `<font>`, `<b>`, `<u>` and `<s>` tags from
+  every file it reads. A file that wrapped every line in a font tag
+  joined no short sentence, and kept its subtitler credit.
+- A short sentence cut over two cues is shown as one cue also when each
+  part has two lines, the gap is up to a quarter of a second, and the
+  whole fits two lines of 42 characters (84 in all, up from 60).
+- A note such as "(in Russian):" goes with its colon, so no line starts
+  with ": ".
+- Line timing lets a heard line take up to 0.6 s from a line before it
+  that was not heard, and a third of its time at most, up from 0.3 s and
+  a fifth. On 27 films, heard lines that start more than 150 ms after
+  their words went from 173 to 127.
+- Line timing finds a scene that runs late also when its lines say
+  "gonna" or "'cause" where the transcript writes "going to" or
+  "because". On one 2024 film, a line left unmatched for it held a scene
+  4 s late in place; its lines now start on their speech. On 26 other
+  films no line changed.
+- Line timing no longer takes a phrase said earlier in a scene as a sign
+  that the scene runs late. On one 2024 film, a repeated phrase matched
+  14.5 s early and squeezed the 10 lines before it into 2 s. A match far
+  later than the matched lines on both sides of it is now dropped. On 27
+  other films no line changed.
+
 ## 0.25.0 (2026-12-21)
 
 Many subtitle files hide a change of speaker: they name the two speakers

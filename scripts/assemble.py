@@ -16,6 +16,8 @@ deliver the result next to the video.
     uv run assemble.py listengate  --work W
     uv run assemble.py listencheck --work W
     uv run assemble.py listendrop  --work W --cues 12,340
+    uv run assemble.py fastparts   --work W [--size 150]
+    uv run assemble.py fastgate    --work W
 
 `check` reads W/out/tr_*.txt, then W/out/fix_*.txt in the order they were
 written (later files win), writes W/draft.tr.srt when every cue
@@ -25,8 +27,12 @@ not, and nothing without a current draft is ever delivered.
 
 The checks go cue for cue with the timing file. The draft is the film's
 lines as they will be delivered: laid out by layout.py (at most two lines
-of 42 characters, a long two-speaker cue split into one cue per speaker),
-without the cues that hold only sounds, and numbered from 1. The delivered
+of 42 characters, a long two-speaker cue split into one cue per speaker, a
+fast cue shown a little longer and from a little sooner, two short cues
+back to back shown as one when that reads slower), without the cues that
+hold only sounds, and numbered from 1. A pair is shown as one only when
+who speaks is known: the fast-lines pass names it in W/out/join_*.txt, one
+speaker's sentence runs on, or both cues carry a speaker's name. The delivered
 file is the draft plus, unless --no-credit, one credit cue before the
 first line (when the silence allows it) and one after the last
 translated line, on the cut to black before the end cards when the
@@ -37,7 +43,8 @@ title shown again, may follow it. With neither --no-credit nor
 default preferences.md beside the backups folder), so a delivery run by
 hand credits the same name as the skill's. A --prefs file that is not
 there stops the delivery.
-W/cue_map.json maps each draft number to the timing file's cue; `deliver`
+W/cue_map.json maps each draft number to the timing file's cue (and a
+pair shown as one to its first cue, the other `with` it); `deliver`
 writes it as W/delivered_map.json, numbered around the credit cues,
 which are listed under "credits", and `where` answers
 from it which delivered cues and times a timing cue became.
@@ -66,6 +73,12 @@ that breaks a check or its cue's budget, `listencheck` lists the kept
 edits for a meaning check, and `listendrop` drops edits on cues the last
 check fails.
 
+`fastparts` cuts the scenes still read faster than CUT_CPS into parts for
+the condensers, who word those lines shorter, may leave content out of a
+line above CUT_CPS (`#short:`), and name pairs to show as one.
+`fastgate` drops each edit or pair that breaks a check, and counts the
+lines above 17, 20 and 25 characters a second before and after.
+
 `fixround` writes, per chunk with a hard fail, W/fixes/<round>_<NN>.txt:
 each failing cue with its checks, its source and its current Turkish, so a
 fix round edits what is there instead of translating the cue again.
@@ -74,6 +87,7 @@ fix round edits what is there instead of translating the cue again.
 from __future__ import annotations
 
 import argparse
+import bisect
 import glob
 import hashlib
 import json
@@ -83,6 +97,7 @@ import subprocess
 import sys
 from collections import Counter
 from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -93,6 +108,7 @@ import layout  # noqa: E402
 import prepare  # noqa: E402
 import questions  # noqa: E402
 import result  # noqa: E402
+import retime  # noqa: E402
 import sources  # noqa: E402
 import srt  # noqa: E402
 import turkish  # noqa: E402
@@ -370,14 +386,20 @@ def review_before(work: Path) -> dict[int, float] | None:
 def short_cuts(work: Path, texts: dict[int, list[str]]) -> list[dict]:
     """Every cue a fix file says it cut content from (`#short:` lines),
     with the latest reason, the file, and the speed the line read at when
-    the review started (None when it was at or under MAX_CPS, or when no
-    review has started)."""
+    the review started, or for a fast-lines file when that pass started
+    (None when it was at or under MAX_CPS, or when no such step has
+    started)."""
     by: dict[int, tuple[str, str]] = {}
     for f in fix_order(work / "out"):
         for n, why in srt.read_reasons(f).items():
             by[n] = (f.name, why)
     before = review_before(work) or {}
-    return [{"cue": n, "left_out": by[n][1], "file": by[n][0], "cps_before": before.get(n)} for n in sorted(by) if n in texts]
+    fast = fast_speeds(work) or {}
+    return [
+        {"cue": n, "left_out": why, "file": name, "cps_before": (fast if FAST_FIX_RE.match(name) else before).get(n)}
+        for n, (name, why) in sorted(by.items())
+        if n in texts
+    ]
 
 
 def _cps(text: str, ms: int) -> float:
@@ -390,28 +412,40 @@ def lay_out(
     parts: dict[int, list[layout.Part]],
     sound_only: list[int],
     why: dict[int, str] | None = None,
+    together: dict[int, list[int]] | None = None,
 ) -> tuple[list[srt.Cue], dict]:
     """The cues as delivered, numbered from 1 in the order of `kept`, the
     order they are shown in, and the map from each delivered number to the
     timing file's cue. A cue the layout split
-    becomes several delivered cues, each with its part number; a cue left
-    whole keeps its timestamp line exactly as written, unless it stays on
-    screen longer (`layout.available_end`): then its start stays as written
-    and its end is the new one."""
+    becomes several delivered cues, each with its part number. A pair
+    shown as one (`together`, by its first cue) is one delivered cue, which
+    the map leads to its first cue and lists the other `with`. A cue keeps
+    each end of its timestamp line exactly as written unless that end moved
+    (`layout.schedule`)."""
+    together = together or {}
+    later = {n for cues in together.values() for n in cues[1:]}
+    by_n = {c.n: c for c in kept}
     shown: list[srt.Cue] = []
     where: dict[str, dict] = {}
     for c in kept:
+        if c.n in later:
+            continue
+        last = by_n[together[c.n][-1]] if c.n in together else c
         pieces = parts.get(c.n) or [layout.Part(c.start, c.end, texts[c.n])]
         for k, p in enumerate(pieces, 1):
             n = len(shown) + 1
             if len(pieces) > 1:
                 ts = f"{srt.fmt_ms(p.start)} --> {srt.fmt_ms(p.end)}"
-            elif p.end != c.end:
-                ts = f"{c.ts.split('-->')[0].strip()} --> {srt.fmt_ms(p.end)}"
-            else:
+            elif p.start == c.start and p.end == c.end and last is c:
                 ts = c.ts
+            else:
+                a = c.ts.split("-->")[0].strip() if p.start == c.start else srt.fmt_ms(p.start)
+                b = last.ts.split("-->")[1].strip() if p.end == last.end else srt.fmt_ms(p.end)
+                ts = f"{a} --> {b}"
             shown.append(srt.Cue(n=n, start=p.start, end=p.end, ts=ts, lines=p.lines))
             where[str(n)] = {"cue": c.n} if len(pieces) == 1 else {"cue": c.n, "part": k, "of": len(pieces)}
+            if c.n in together:
+                where[str(n)]["with"] = together[c.n][1:]
     # `sound_only` lists every cue left out, whatever the reason; `why`
     # names the reason for the ones that are not sound descriptions.
     cue_map = {"cues": where, "sound_only": sound_only, "why": {str(n): w for n, w in (why or {}).items()}}
@@ -437,7 +471,8 @@ def where(work: Path, cues: list[int]) -> list[dict]:
         cue_map = {"cues": {str(n): {"cue": n} for n in shown}, "sound_only": []}
     back: dict[int, list[int]] = {}
     for d, info in cue_map["cues"].items():
-        back.setdefault(info["cue"], []).append(int(d))
+        for n in [info["cue"], *info.get("with", [])]:
+            back.setdefault(n, []).append(int(d))
     out = []
     for n in cues:
         if n in cue_map["sound_only"]:
@@ -828,6 +863,201 @@ def bible_line_drift(lines: list[dict], texts: dict[int, list[str]], rows: dict[
     return out
 
 
+# Two cues shown as one: the fast-lines pass writes the pairs it joins to
+# W/out/join_<NN>.txt, one "<first> <second> one|two" a line, the speakers
+# the two cues hold between them.
+JOIN_FILE_RE = re.compile(r"^join_[a-z0-9_]+\.txt$")
+NOT_JOINABLE = "not two cues that may be shown as one (back to back, no dash, song, text on screen or overlap)"
+JOIN_LINE_RE = re.compile(r"^\s*(\d+)\s*[+ ,]\s*(\d+)\s+(one|two)\b", re.I)
+
+
+def read_join_file(path: Path) -> dict[int, tuple[int, int]]:
+    """One join file's pairs, by first cue: (second cue, speakers)."""
+    out: dict[int, tuple[int, int]] = {}
+    for ln in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        m = JOIN_LINE_RE.match(ln)
+        if m:
+            out[int(m.group(1))] = (int(m.group(2)), 1 if m.group(3).lower() == "one" else 2)
+    return out
+
+
+def write_join_file(path: Path, joins: dict[int, tuple[int, int]]) -> None:
+    path.write_text("".join(f"{a} {b} {'one' if sp == 1 else 'two'}\n" for a, (b, sp) in sorted(joins.items())), encoding="utf-8")
+
+
+def read_joins(work: Path) -> dict[int, tuple[int, int]]:
+    """The pairs the join files ask to show as one cue, by first cue:
+    (second cue, speakers). A later file wins for the same first cue."""
+    out: dict[int, tuple[int, int]] = {}
+    folder = work / "out"
+    for f in sorted(folder.glob("join_*.txt"), key=lambda f: (f.stat().st_mtime, f.name)):
+        if JOIN_FILE_RE.match(f.name):
+            out.update(read_join_file(f))
+    return out
+
+
+def may_join(a: srt.Cue, b: srt.Cue, rows: dict[int, dict], texts: dict[int, list[str]]) -> bool:
+    """Whether two spoken cues, `b` right after `a`, may be shown as one:
+    back to back (`layout.MERGE_GAP_MS` apart at most), `layout.MAX_SHOWN_MS`
+    together at most, no song, no text on screen, no line the overlap rule
+    set and no dialogue dash in either."""
+    for n in (a.n, b.n):
+        row = rows[n]
+        if row.get("song") or row.get("on_screen") or row.get(prepare.OVERLAP) or "♪" in " ".join(texts[n]):
+            return False
+        if srt.dash_lines(texts[n]):
+            return False
+    return 0 <= b.start - a.end <= layout.MERGE_GAP_MS and b.end - a.start <= layout.MAX_SHOWN_MS
+
+
+def _goes_on(first: dict, second: dict) -> bool:
+    """One speaker's sentence runs from one cue into the next: the first
+    cue's source stops mid-sentence (not on "..."), the second goes on in
+    lower case, and neither holds a dialogue dash."""
+    a, b = _speech_lines(first), _source_lines(second)
+    if not a or not b or not b[0] or srt.dash_lines(a) or srt.dash_lines(b):
+        return False
+    last = a[-1]
+    return bool(last) and not last.endswith(("...", "…")) and not SENTENCE_END_RE.search(last) and b[0][0].islower()
+
+
+def _named(entry: dict) -> str | None:
+    return entry.get("name") or entry.get("label")
+
+
+@dataclass
+class Shown:
+    """One cue as it is shown: the work cues in it (two when a pair is
+    shown as one), its Turkish, its own time (the first cue's start to the
+    last cue's end) and the source text its speed is compared with."""
+
+    cues: list[int]
+    lines: list[str]
+    start: int
+    end: int
+    ref: str
+    speakers: int = 0
+
+
+def shown_cues(
+    said: list[srt.Cue],
+    texts: dict[int, list[str]],
+    rows: dict[int, dict],
+    gap: int,
+    asked: dict[int, tuple[int, int]],
+    names: dict[int, str],
+    refs: dict[int, str],
+) -> tuple[list[Shown], dict]:
+    """The cues as they are shown, in time order, with each pair shown as
+    one where that helps. A pair is two spoken cues that `may_join`, whose
+    Turkish fits one cue (`layout.merged_lines`) and reads slower together
+    than the faster of the two, which reads above MAX_CPS. Who speaks
+    decides the layout, so a pair is joined only when that is known: the
+    fast-lines pass names it (`asked`), one speaker's sentence runs on
+    into the next cue (`_goes_on`), or both cues carry a speaker's name
+    (`names`). Returns the cues and what became of the asked pairs."""
+    singles = [Shown([c.n], texts[c.n], c.start, c.end, refs[c.n]) for c in said]
+    order = sorted(range(len(said)), key=lambda i: (said[i].start, said[i].n))
+    after_in_time = {order[j]: said[order[j + 1]].start for j in range(len(order) - 1)}
+
+    def speed(chars: int, start: int, end: int, k: int) -> float:
+        # The line after cue `k` in time bounds how long it may stay.
+        shown = layout.available_end(start, end, after_in_time.get(k), gap, chars) - start
+        return chars * 1000 / max(shown, 1)
+
+    def joinable(k: int) -> bool:
+        return may_join(said[k], said[k + 1], rows, texts)
+
+    def try_join(k: int, speakers: int) -> tuple[Shown | None, str]:
+        a, b = said[k], said[k + 1]
+        lines = layout.merged_lines(texts[a.n], texts[b.n], speakers)
+        if lines is None:
+            return None, "does not fit one cue"
+        ca, cb, cm = len(_plain(texts[a.n])), len(_plain(texts[b.n])), len(_plain(lines))
+        fast = max(speed(ca, a.start, a.end, k), speed(cb, b.start, b.end, k + 1))
+        if fast <= MAX_CPS or speed(cm, a.start, b.end, k + 1) >= fast:
+            return None, "reads no slower as one cue"
+        ref = f"{singles[k].ref} {singles[k + 1].ref}"
+        return Shown([a.n, b.n], lines, a.start, b.end, ref, speakers), ""
+
+    out: list[Shown] = []
+    applied: list[list[int]] = []
+    refused: list[dict] = []
+    seen_asked = set()
+    k = 0
+    while k < len(said):
+        a = said[k]
+        joined = None
+        if k + 1 < len(said):
+            b = said[k + 1]
+            want = asked.get(a.n)
+            if want is not None and want[0] == b.n:
+                seen_asked.add(a.n)
+                if not joinable(k):
+                    refused.append({"cues": [a.n, b.n], "why": NOT_JOINABLE})
+                else:
+                    joined, why = try_join(k, want[1])
+                    if joined is None:
+                        refused.append({"cues": [a.n, b.n], "why": why})
+            elif b.n not in asked and joinable(k):
+                speakers = 0
+                if _goes_on(rows[a.n], rows[b.n]) and not (names.get(b.n) and names.get(b.n) != names.get(a.n)):
+                    speakers = 1
+                elif names.get(a.n) and names.get(b.n):
+                    speakers = 1 if names[a.n] == names[b.n] else 2
+                if speakers:
+                    joined, _ = try_join(k, speakers)
+        if joined is not None:
+            out.append(joined)
+            applied.append([a.n, said[k + 1].n, joined.speakers])
+            k += 2
+            continue
+        out.append(singles[k])
+        k += 1
+    for n, (second, _) in asked.items():
+        if n not in seen_asked:
+            refused.append({"cues": [n, second], "why": NOT_JOINABLE})
+    return out, {"asked": len(asked), "applied": applied, "refused": refused}
+
+
+def burned_runs(work: Path) -> list[tuple[int, int]]:
+    """The times subtitles burned into the picture show, once someone has
+    confirmed them (`burned.py`); none before that."""
+    path = work / "burned.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [(a, b) for a, b in data.get("runs", [])] if data.get("confirmed") else []
+
+
+def burned_slots(slots: list[layout.Slot], runs: list[tuple[int, int]]) -> dict[int, tuple[int, int]]:
+    """Which slot each burned run belongs to: the one it overlaps most,
+    when over half of the run, or of the slot, falls inside it. A run
+    longer than `layout.MAX_SHOWN_MS` is no line of dialogue (a ticker, a
+    caption held on a still) and belongs to none. A slot
+    with several runs is covered from the first one's start to the last
+    one's end."""
+    out: dict[int, tuple[int, int]] = {}
+    order = sorted(range(len(slots)), key=lambda k: slots[k].start)
+    starts = [slots[k].start for k in order]
+    for a, b in runs:
+        if b - a > layout.MAX_SHOWN_MS:
+            continue
+        lo = max(bisect.bisect_left(starts, a - layout.MAX_SHOWN_MS) - 1, 0)
+        best, most = None, 0
+        for k in order[lo:]:
+            s = slots[k]
+            if s.start >= b:
+                break
+            inside = min(b, s.end) - max(a, s.start)
+            if inside > 0.5 * min(b - a, s.end - s.start) and inside > most:
+                best, most = k, inside
+        if best is not None:
+            had = out.get(best)
+            out[best] = (min(a, had[0]), max(b, had[1])) if had else (a, b)
+    return out
+
+
 def dash_counts(src: int, other: int, en: int, tr: int, row: dict) -> str:
     """The dash fail's detail: the counts that differ, and why the source
     has the dashes it has where `build` repaired them."""
@@ -841,11 +1071,19 @@ def dash_counts(src: int, other: int, en: int, tr: int, row: dict) -> str:
     return text + (f" ({'; '.join(why)})" if why else "")
 
 
-def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: bool = True) -> dict:
+def run_checks(
+    work: Path,
+    texts: dict[int, list[str]] | None = None,
+    write: bool = True,
+    joins: dict[int, tuple[int, int]] | None = None,
+) -> dict:
     """Run every check on the Turkish now (`load_translation`), or on
     `texts` when given. With `write` it writes the draft, the cue map and
     W/checks.json; without, it only returns what it found, so the listener
-    gate can check a text before and after its edits."""
+    gate can check a text before and after its edits. `joins` are the
+    pairs to show as one cue (`read_joins`), the join files' by default.
+    The result's `shown` lists every cue as it is shown, with its time and
+    reading speed; checks.json leaves it out."""
     timing, rows = load_film(work)
     if texts is None:
         texts, problems = load_translation(work)
@@ -899,12 +1137,13 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
 
     gap = layout.usual_gap(kept)
     by_start = sorted(kept, key=lambda c: (c.start, c.n))
-    next_start = {a.n: b.start for a, b in zip(by_start, by_start[1:])}
     prev_lines = {b.n: a.lines for a, b in zip(by_start, by_start[1:])}
     prev_en = {b.n: rows[a.n]["en"] for a, b in zip(by_start, by_start[1:])}
     prev_src = {b.n: rows[a.n]["source"] for a, b in zip(by_start, by_start[1:])}
     parts: dict[int, list[layout.Part]] = {}
-    extended = sound_turns = sound_turns_dropped = overruled = 0
+    plains: dict[int, str] = {}
+    refs: dict[int, str] = {}
+    sound_turns = sound_turns_dropped = overruled = 0
     for c in kept:
         tr = texts.get(c.n)
         if tr is None:
@@ -993,44 +1232,12 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         if remove_hi:
             for check, detail in hi_problems(tr, bool(rows[c.n].get("tags_removed")), bool(rows[c.n].get("on_screen"))):
                 h(c.n, check, detail)
-        tr_plain = srt.strip_tags(" ".join(tr)).strip()
-        ref_plain = srt.strip_tags(" ".join(ref)).strip()
-        # A fast cue stays on screen into the silence after it; its speed,
-        # and the source's, are measured over the time it is shown.
-        end = layout.available_end(c.start, c.end, next_start.get(c.n), gap, len(tr_plain))
-        extended += end > c.end
-        parts[c.n], why = layout.plan(c.start, c.end, tr, gap, end)
-        if why:
-            long = [ln for ln in tr if len(srt.strip_tags(ln)) > MAX_LINE]
-            check = "lines per cue" if len(tr) > layout.MAX_LINES or not long else "line length"
-            h(c.n, check, f"{len(tr)} lines, longest {max(len(srt.strip_tags(ln)) for ln in tr)} chars; {why}")
-        shown_ms = max(end - c.start, 1)
-        # A line `overlaps.py` ended where a more important one starts, or
-        # whose sentence it cut off: both are text to fix, by a fix round.
-        room, close = prepare.overlap_marks(rows[c.n])
-        if room is not None and len(tr_plain) > fits(shown_ms):
-            h(
-                c.n,
-                "overlap cut",
-                f"another line starts {shown_ms} ms after this one, which is shown only that long: at most "
-                f"{fits(shown_ms)} characters, now {len(tr_plain)}; shorten it, ending with ... if its sentence is cut off",
-            )
-        if close and not tr_plain.rstrip(" \"'”’»").endswith(("...", "…")):
+        # Its speed is measured below, once it is known how it is shown.
+        plains[c.n] = srt.strip_tags(" ".join(tr)).strip()
+        refs[c.n] = srt.strip_tags(" ".join(ref)).strip()
+        close = prepare.overlap_marks(rows[c.n])[1]
+        if close and not plains[c.n].rstrip(" \"'”’»").endswith(("...", "…")):
             h(c.n, "overlap close", "the rest of this sentence is not shown, another line takes over: end the line with ...")
-        tr_cps, ref_cps = _cps(tr_plain, shown_ms), _cps(ref_plain, shown_ms)
-        # Netflix Turkish style guide I.17: 17 characters a second at most,
-        # whatever the source does. The viewer reads Turkish.
-        if tr_cps > MAX_CPS:
-            # The source reads at the limit or under it: only the Turkish
-            # is fast, so a shorter wording that keeps the meaning exists
-            # more often than not.
-            only = f"; {TURKISH_ONLY_FAST}" if ref_cps <= MAX_CPS else ""
-            # Above the ceiling no one reads the line in time: the note
-            # says so first, where a cut note still shows it. The speed is
-            # rounded first, so the note and the saved number always agree.
-            shown_cps = round(tr_cps, 1)
-            top = f"{ABOVE_CEILING}: " if shown_cps > CEILING_CPS else ""
-            w(c.n, "reading speed", f"{top}{shown_cps:.1f} chars/s, source {ref_cps:.1f}{only}", cps=shown_cps)
         if not rows[c.n].get("song") and "♪" not in " ".join(tr) and VE_OPENING_RE.match(tr[0]):
             w(c.n, "ve opening", f"{tr[0]}: an English 'And' opening; drop it or say 'Hadi', 'Bir de', '-da/-de'")
         if len(tr) == 1 and INFINITIVE_RE.match(srt.strip_tags(tr[0]).strip()):
@@ -1052,6 +1259,76 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             w(c.n, "imperial unit", f'use {metric}, unless the unit matters: "{found}"')
         for word, right in turkish.name_suffix_slips(" ".join(tr)):
             w(c.n, "name suffix", f'"{word}": the name ends in another sound when said; write "{right}"')
+
+    # How each line is shown: a pair as one cue where that helps
+    # (`shown_cues`), a fast line on screen longer and from a little sooner
+    # (`layout.schedule`), a two-speaker cue that does not fit split in two
+    # (`layout.plan`). Every reading speed is measured over the time shown.
+    said = [c for c in kept if c.n in plains]
+    speakers_file = work / "speakers.json"
+    speaker_hints = json.loads(speakers_file.read_text(encoding="utf-8")) if speakers_file.exists() else {}
+    names = {int(n): name for n, e in speaker_hints.items() if (name := _named(e))}
+    shown_list, join_info = shown_cues(said, texts, rows, gap, read_joins(work) if joins is None else joins, names, refs)
+    # A fast line whose words line timing heard starts only a little
+    # before them (`layout.SPEECH_LEAD_MS`).
+    heard = retime.heard_lines(work, timing)
+    slots = [
+        layout.Slot(
+            u.start,
+            u.end,
+            len(_plain(u.lines)),
+            lead=not any(rows[n].get("on_screen") for n in u.cues),
+            lend=not any(rows[n].get("on_screen") for n in u.cues) and layout.one_part(u.lines),
+            said=heard[u.cues[0]][0] if u.cues[0] in heard else None,
+        )
+        for u in shown_list
+    ]
+    for k, run in burned_slots(slots, burned_runs(work)).items():
+        slots[k].burned = run
+    layout.schedule(slots, gap)
+    burned = sum(s.burned is not None for s in slots)
+    extended = led = 0
+    shown_info: list[dict] = []
+    for u, slot in zip(shown_list, slots):
+        first = u.cues[0]
+        extended += slot.shown_end > u.end
+        led += slot.shown_start < u.start
+        parts[first], why = layout.plan(slot.shown_start, min(u.end, slot.shown_end), u.lines, gap, slot.shown_end)
+        if why:
+            tr = texts[first]
+            long = [ln for ln in tr if len(srt.strip_tags(ln)) > MAX_LINE]
+            check = "lines per cue" if len(tr) > layout.MAX_LINES or not long else "line length"
+            h(first, check, f"{len(tr)} lines, longest {max(len(srt.strip_tags(ln)) for ln in tr)} chars; {why}")
+        shown_ms = max(slot.shown_end - slot.shown_start, 1)
+        # A line `overlaps.py` ended where a more important one starts is
+        # text to fix, by a fix round. It is never joined to another.
+        room = prepare.overlap_marks(rows[first])[0]
+        if room is not None and slot.chars > fits(shown_ms):
+            h(
+                first,
+                "overlap cut",
+                f"another line starts {shown_ms} ms after this one, which is shown only that long: at most "
+                f"{fits(shown_ms)} characters, now {slot.chars}; shorten it, ending with ... if its sentence is cut off",
+            )
+        tr_cps, ref_cps = slot.chars * 1000 / shown_ms, len(u.ref) * 1000 / shown_ms
+        shown_info.append(
+            {"cues": u.cues, "start": slot.shown_start, "end": slot.shown_end, "chars": slot.chars, "cps": round(tr_cps, 1)}
+        )
+        # Netflix Turkish style guide I.17: 17 characters a second at most,
+        # whatever the source does. The viewer reads Turkish.
+        if tr_cps > MAX_CPS:
+            # The source reads at the limit or under it: only the Turkish
+            # is fast, so a shorter wording that keeps the meaning exists
+            # more often than not.
+            only = f"; {TURKISH_ONLY_FAST}" if ref_cps <= MAX_CPS else ""
+            # Above the ceiling no one reads the line in time: the note
+            # says so first, where a cut note still shows it. The speed is
+            # rounded first, so the note and the saved number always agree.
+            shown_cps = round(tr_cps, 1)
+            top = f"{ABOVE_CEILING}: " if shown_cps > CEILING_CPS else ""
+            for n in u.cues:
+                together = f"; shown as one cue with {', '.join(str(m) for m in u.cues if m != n)}" if len(u.cues) > 1 else ""
+                w(n, "reading speed", f"{top}{shown_cps:.1f} chars/s, source {ref_cps:.1f}{only}{together}", cps=shown_cps)
 
     glossary_file = work / "glossary.json"
     if glossary_file.exists():
@@ -1197,10 +1474,22 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     warn += bible.address_warnings(work, texts, rows)
 
     # Content may be cut only from a line the review was shown above the
-    # ceiling; a cut anywhere else is a warning.
+    # ceiling, or the fast-lines pass above CUT_CPS; a cut anywhere else is
+    # a warning.
     cuts = short_cuts(work, texts)
     reviewed = review_before(work) is not None
+    fast = fast_speeds(work) is not None
     for x in cuts:
+        if fast and FAST_FIX_RE.match(x["file"]):
+            if (x["cps_before"] or 0) <= CUT_CPS:
+                was = f"{x['cps_before']:.1f}" if x["cps_before"] else f"{MAX_CPS:.0f} or under"
+                w(
+                    x["cue"],
+                    "cut below the ceiling",
+                    f"{x['file']} left content out (#short: {x['left_out']}), but the line read at {was} chars/s "
+                    f"when the fast-lines pass started: only a line above {CUT_CPS:.0f} may lose content there",
+                )
+            continue
         if reviewed and (x["cps_before"] or 0) <= CEILING_CPS:
             was = f"{x['cps_before']:.1f}" if x["cps_before"] else f"{MAX_CPS:.0f} or under"
             w(
@@ -1212,12 +1501,13 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     speeds = sorted((x["cue"], x["cps"]) for x in warn if x["check"] == "reading speed")
 
     shown: list[srt.Cue] = []
+    together = {u.cues[0]: u.cues for u in shown_list if len(u.cues) > 1}
     if not write:
         if not missing and not any(x["check"] == "file format" for x in hard):
-            shown, _ = lay_out(kept, texts, parts, sorted(sound_only), left_why)
+            shown, _ = lay_out(kept, texts, parts, sorted(sound_only), left_why, together)
         draft = None
     elif not missing and not any(x["check"] == "file format" for x in hard):
-        shown, cue_map = lay_out(kept, texts, parts, sorted(sound_only), left_why)
+        shown, cue_map = lay_out(kept, texts, parts, sorted(sound_only), left_why, together)
         srt.write(work / "draft.tr.srt", shown)
         (work / MAP_FILE).write_text(json.dumps(cue_map, indent=1), encoding="utf-8")
         back, _ = srt.parse(work / "draft.tr.srt")
@@ -1252,6 +1542,10 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         "delivered_cues": len(shown),
         "split_cues": sum(1 for p in parts.values() if len(p) > 1),
         "extended_cues": extended,
+        "led_cues": led,
+        "burned_cues": burned,
+        "joined_cues": len(together),
+        "joins": join_info,
         "translated": len(set(texts) & valid),
         "hard_fail_count": len(hard),
         "warning_count": len(warn),
@@ -1264,7 +1558,7 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     }
     if write:
         (work / "checks.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-    return result
+    return {**result, "shown": shown_info}
 
 
 REVIEW_DIR = "review"
@@ -2004,6 +2298,310 @@ def listen_summary(work: Path) -> list[str]:
     return [*lines, ""]
 
 
+# The fast-lines pass, after the listen step: a condenser rewrites the
+# lines still read too fast in a scene, and may show two cues as one.
+FAST_DIR = "fast"
+FAST_BEFORE = "before.json"
+FAST_GATE = "gate.json"
+FAST_FIX_RE = re.compile(r"^fix_fast_\d+\.txt$")
+FAST_JOIN_RE = re.compile(r"^join_fast_\d+\.txt$")
+# Content may go from a line read faster than this in the fast-lines pass
+# (`#short:`); MAX_CPS stays the target. A line between the two may only
+# be worded shorter.
+CUT_CPS = 20.0
+FAST_PART_CUES = 150
+# Cues of context on each side of a fast line, so a scene reads whole.
+FAST_CONTEXT = 3
+FAST_CUT, FAST_REWORD = "cut", "reword"
+
+
+def fast_speeds(work: Path) -> dict[int, float] | None:
+    """The reading speed of each cue above MAX_CPS when `fastparts` last
+    ran, by cue; None before any fast-lines pass."""
+    path = work / FAST_DIR / FAST_BEFORE
+    if not path.exists():
+        return None
+    return {int(n): v for n, v in json.loads(path.read_text(encoding="utf-8"))["speeds"].items()}
+
+
+def _speed_counts(shown: list[dict]) -> dict:
+    """How many cues, as shown, read above MAX_CPS, above CUT_CPS and
+    above the ceiling."""
+    limits = (("over_17", MAX_CPS), ("over_20", CUT_CPS), ("over_25", CEILING_CPS))
+    return {name: sum(1 for x in shown if x["cps"] > limit) for name, limit in limits}
+
+
+def fast_parts(work: Path, size: int = FAST_PART_CUES) -> dict:
+    """Cut the scenes that still read too fast into parts for the
+    condensers. Starts afresh: deletes W/out/fix_fast_*.txt,
+    W/out/join_fast_*.txt and W/fast/, then saves the Turkish now and each
+    fast cue's reading speed as W/fast/before.json.
+
+    A fast line is a cue shown above CUT_CPS. Each part,
+    W/fast/fast_<NN>.tsv, holds those lines with FAST_CONTEXT cues on each
+    side, in time order: `n`, `time`, `speaker`, `cps` (as shown now),
+    `chars`, `aim` (the characters that read at MAX_CPS over the time it is
+    shown), `most` (at CUT_CPS), `may` (`cut`: above CUT_CPS, content may
+    go; `reword`: above MAX_CPS, only a shorter wording; empty: context,
+    left as it is), `join` (`next` when this cue and the next may be shown
+    as one, `may_join`), `with` (the cue it is shown with already),
+    `source`, `en` and `turkish`. The condenser writes its lines to
+    W/out/fix_fast_<NN>.txt and the pairs to show as one to
+    W/out/join_fast_<NN>.txt, which `fastgate` takes."""
+    if size < 30:
+        raise SystemExit("--size takes 30 cues or more")
+    out = work / "out"
+    for old in [*out.glob("fix_fast_*.txt"), *out.glob("join_fast_*.txt")]:
+        old.unlink(missing_ok=True)
+    folder = work / FAST_DIR
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir()
+    texts, problems = load_translation(work)
+    if problems:
+        raise SystemExit(f"the Turkish files are malformed ({problems[0]}): run check and fix them first")
+    checked = run_checks(work, texts, write=False)
+    shown = checked["shown"]
+    timing, rows = load_film(work)
+    by_n = {c.n: c for c in timing}
+    speeds = {n: x["cps"] for x in shown for n in x["cues"] if x["cps"] > MAX_CPS}
+    (folder / FAST_BEFORE).write_text(
+        json.dumps(
+            {
+                "fix_files": [f.name for f in fix_order(out)],
+                "texts": {str(n): t for n, t in sorted(texts.items())},
+                "speeds": {str(n): v for n, v in sorted(speeds.items())},
+                "counts": _speed_counts(shown),
+            },
+            ensure_ascii=False,
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
+    # The scenes: every shown cue above CUT_CPS with its context, windows
+    # that touch made one.
+    fast_at = [i for i, x in enumerate(shown) if x["cps"] > CUT_CPS]
+    scenes: list[list[int]] = []
+    for i in fast_at:
+        a, b = max(0, i - FAST_CONTEXT), min(len(shown), i + FAST_CONTEXT + 1)
+        if scenes and a <= scenes[-1][1]:
+            scenes[-1][1] = max(scenes[-1][1], b)
+        else:
+            scenes.append([a, b])
+    speakers_file = work / "speakers.json"
+    speakers = json.loads(speakers_file.read_text(encoding="utf-8")) if speakers_file.exists() else {}
+    parts, pack, editable, offered = [], [], set(), []
+
+    def flush() -> None:
+        if not pack:
+            return
+        nn = f"{len(parts) + 1:02d}"
+        path = folder / f"fast_{nn}.tsv"
+        rows_out = [r for scene in pack for r in scene]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("n\ttime\tspeaker\tcps\tchars\taim\tmost\tmay\tjoin\twith\tsource\ten\tturkish\n")
+            for k, scene in enumerate(pack):
+                if k:
+                    f.write("# ---\n")
+                for r in scene:
+                    f.write("\t".join(str(v) for v in r) + "\n")
+        cues = [r[0] for r in rows_out]
+        parts.append(
+            {
+                "part": nn,
+                "first": cues[0],
+                "last": cues[-1],
+                "cues": len(cues),
+                "fast": sum(1 for r in rows_out if r[7] == FAST_CUT),
+                "file": str(path),
+                "write_to": str(out / f"fix_fast_{nn}.txt"),
+                "joins_to": str(out / f"join_fast_{nn}.txt"),
+            }
+        )
+        pack.clear()
+
+    count = 0
+    for a, b in scenes:
+        scene = []
+        units = shown[a:b]
+        for k, x in enumerate(units):
+            ms = max(x["end"] - x["start"], 1)
+            may = FAST_CUT if x["cps"] > CUT_CPS else FAST_REWORD if x["cps"] > MAX_CPS else ""
+            for j, n in enumerate(x["cues"]):
+                row = rows[n]
+                if may:
+                    editable.add(n)
+                nxt = units[k + 1] if k + 1 < len(units) else None
+                join = ""
+                if len(x["cues"]) == 1 and nxt and len(nxt["cues"]) == 1 and (may or nxt["cps"] > MAX_CPS):
+                    m = nxt["cues"][0]
+                    if may_join(by_n[n], by_n[m], rows, texts):
+                        join = "next"
+                        offered.append([n, m])
+                with_ = ",".join(str(m) for m in x["cues"] if m != n)
+                src = prepare._one_line(row.get("source") or row.get("timing_lines"))
+                en = prepare._one_line(row["en"]) if row.get("en") and row["en"] != row.get("source") else ""
+                first = j == 0
+                scene.append(
+                    [
+                        n,
+                        srt.fmt_ms(x["start"])[:8],
+                        _who(row, speakers),
+                        f"{x['cps']:.1f}" if first else "",
+                        x["chars"] if first else "",
+                        int(MAX_CPS * ms / 1000) if first else "",
+                        int(CUT_CPS * ms / 1000) if first else "",
+                        may,
+                        join,
+                        with_,
+                        src,
+                        en,
+                        " / ".join(texts.get(n, [])),
+                    ]
+                )
+        if count and count + len(scene) > size:
+            flush()
+            count = 0
+        pack.append(scene)
+        count += len(scene)
+    flush()
+    saved = json.loads((folder / FAST_BEFORE).read_text(encoding="utf-8"))
+    saved |= {"editable": sorted(editable), "offered": offered}
+    (folder / FAST_BEFORE).write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {
+        "parts": parts,
+        "fast_lines": len(fast_at),
+        "editable_cues": len(editable),
+        "joins_offered": len(offered),
+        **_speed_counts(shown),
+    }
+
+
+def fast_gate(work: Path) -> dict:
+    """Hold the condensers' edits and joins to the checks. An edit is
+    dropped when its cue was not offered (`may` empty), when it is longer
+    than before, or when it leaves content out (`#short:`) on a line that
+    read at CUT_CPS or less. A join is dropped when its pair was not
+    offered or `check` refuses it. Then, as `listengate` does, an edit or
+    join whose cue, sentence group or repeat pair gains a hard fail or a
+    new warning of a kind in GATE_WARNINGS is dropped, and the checks run
+    again on what is left. The files are rewritten with what passes;
+    W/fast/gate.json keeps the result with the counts of lines above 17,
+    20 and 25 characters a second, before and after."""
+    path = work / FAST_DIR / FAST_BEFORE
+    if not path.exists():
+        raise SystemExit("no fast/before.json: run fastparts first")
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    before = {int(n): t for n, t in saved["texts"].items()}
+    speeds = {int(n): v for n, v in saved["speeds"].items()}
+    editable = set(saved.get("editable", []))
+    offered = {tuple(p) for p in saved.get("offered", [])}
+    out = work / "out"
+    frame = _listen_frame(work)
+    edits: dict[int, list[str]] = {}
+    home: dict[int, Path] = {}
+    reasons: dict[int, str] = {}
+    dropped: dict[int, str] = {}
+    problems: list[str] = []
+    files = [f for f in sorted(out.glob("fix_fast_*.txt")) if FAST_FIX_RE.match(f.name)]
+    for f in files:
+        blocks, probs = srt.read_blocks(f)
+        problems += [f"{f.name}: {p}" for p in probs]
+        why = srt.read_reasons(f)
+        for n, lines in blocks.items():
+            if lines == before.get(n):
+                continue
+            edits[n], home[n] = lines, f
+            if n in why:
+                reasons[n] = why[n]
+            if n not in editable:
+                dropped[n] = "not a fast line"
+            elif len(_plain(lines)) > len(_plain(before.get(n, []))):
+                dropped[n] = "longer than before"
+            elif n in why and speeds.get(n, 0) <= CUT_CPS:
+                dropped[n] = f"left content out of a line at {CUT_CPS:.0f} chars/s or less"
+    asked: dict[int, tuple[int, int]] = {}
+    jhome: dict[int, Path] = {}
+    jdropped: dict[int, str] = {}
+    join_files = [f for f in sorted(out.glob("join_fast_*.txt")) if FAST_JOIN_RE.match(f.name)]
+    for f in join_files:
+        for a, pair in read_join_file(f).items():
+            asked[a], jhome[a] = pair, f
+            if (a, pair[0]) not in offered:
+                jdropped[a] = "not a pair the part offered"
+    base = run_checks(work, before, write=False, joins={})
+    res = base
+    passes = 0
+    for _ in range(3):
+        live = {n: t for n, t in edits.items() if n not in dropped}
+        joins = {a: p for a, p in asked.items() if a not in jdropped}
+        res = run_checks(work, {**before, **live}, write=False, joins=joins)
+        passes += 1
+        changed = False
+        for x in res["joins"]["refused"]:
+            a = x["cues"][0]
+            if a in joins and a not in jdropped:
+                jdropped[a] = x["why"]
+                changed = True
+        member = {m: a for a, (b, _) in joins.items() for m in (a, b)}
+        new = [(x, f"hard fail: {x['check']}") for x in _new_issues(base["hard"], res["hard"], None)]
+        new += [(x, x["check"]) for x in _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS)]
+        for x, why in new:
+            for m in _blame(x, live, before, frame):
+                if m not in dropped:
+                    dropped[m] = why
+                    changed = True
+            n = x["cue"]
+            near = {n, *frame["group"].get(n, []), *frame["echo"].get(n, [])} if n is not None else set(member)
+            for m in near & set(member):
+                if member[m] not in jdropped:
+                    jdropped[member[m]] = why
+                    changed = True
+        if not changed:
+            break
+    live = {n: t for n, t in edits.items() if n not in dropped}
+    joins = {a: p for a, p in asked.items() if a not in jdropped}
+    if changed:
+        # The last pass still dropped something: count what is kept.
+        res = run_checks(work, {**before, **live}, write=False, joins=joins)
+        passes += 1
+    for f in files:
+        blocks = {n: t for n, t in live.items() if home[n] == f}
+        f.write_text(
+            "".join(
+                f"{n}\n" + "\n".join(t) + (f"\n#short: {reasons[n]}" if n in reasons else "") + "\n\n"
+                for n, t in sorted(blocks.items())
+            ),
+            encoding="utf-8",
+        )
+    for f in join_files:
+        write_join_file(f, {a: p for a, p in joins.items() if jhome[a] == f})
+    by_reason: dict[str, list[int]] = {}
+    for n, why in sorted(dropped.items()):
+        by_reason.setdefault(why, []).append(n)
+    joins_by_reason: dict[str, list[int]] = {}
+    for a, why in sorted(jdropped.items()):
+        joins_by_reason.setdefault(why, []).append(a)
+    left = _new_issues(base["hard"], res["hard"], None) + _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS)
+    gate = {
+        "edits": len(edits),
+        "kept": len(live),
+        "kept_cues": sorted(live),
+        "cut": sorted(n for n in live if n in reasons),
+        "dropped": by_reason,
+        "joins_asked": len(asked),
+        "joins_kept": [[a, b] for a, (b, _) in sorted(joins.items())],
+        "joins_dropped": joins_by_reason,
+        "passes": passes,
+        "left_unblamed": [{"cue": x["cue"], "check": x["check"]} for x in left],
+        "before": saved.get("counts") or _speed_counts(base["shown"]),
+        "after": _speed_counts(res["shown"]),
+        "file_problems": problems,
+    }
+    (work / FAST_DIR / FAST_GATE).write_text(json.dumps(gate, indent=1), encoding="utf-8")
+    return gate
+
+
 FIX_DIR = "fixes"
 # A dash fail is the one a fix round must not mend by the count alone: the
 # source can hide a turn or show one too many.
@@ -2699,6 +3297,10 @@ def _summary(result: dict) -> dict:
         "delivered_cues": result["delivered_cues"],
         "split_cues": result["split_cues"],
         "extended_cues": result["extended_cues"],
+        "led_cues": result["led_cues"],
+        "burned_cues": result["burned_cues"],
+        "joined_cues": result["joined_cues"],
+        "joins_refused": result["joins"]["refused"],
         "translated": result["translated"],
         "hard_fails": result["hard_fail_count"],
         "warnings": result["warning_count"],
@@ -2744,6 +3346,10 @@ def main(argv: list[str] | None = None) -> None:
     ld = sub.add_parser("listendrop")
     ld.add_argument("--work", type=result.path, required=True)
     ld.add_argument("--cues", required=True, help="comma-separated cue numbers of the timing file")
+    fp = sub.add_parser("fastparts")
+    fp.add_argument("--work", type=result.path, required=True)
+    fp.add_argument("--size", type=int, default=FAST_PART_CUES, help="cues per part, about")
+    sub.add_parser("fastgate").add_argument("--work", type=result.path, required=True)
     fr = sub.add_parser("fixround")
     fr.add_argument("--work", type=result.path, required=True)
     fr.add_argument("--round", required=True, help="the round's label: r1, r2, r3, post")
@@ -2767,6 +3373,10 @@ def main(argv: list[str] | None = None) -> None:
         result.emit(listen_gate(a.work), a.result)
     elif a.cmd == "listencheck":
         result.emit(listen_check(a.work), a.result)
+    elif a.cmd == "fastparts":
+        result.emit(fast_parts(a.work, a.size), a.result)
+    elif a.cmd == "fastgate":
+        result.emit(fast_gate(a.work), a.result)
     elif a.cmd == "fixround":
         result.emit(fix_round(a.work, a.round), a.result)
     else:

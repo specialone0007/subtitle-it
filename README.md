@@ -224,7 +224,7 @@ to report a security problem.
 | What | Goes to | When |
 | --- | --- | --- |
 | Subtitle text | Claude, in your session | Every run |
-| Still frames from the video | Claude, in your session | A video input: 300 frames at most, each 960x540 at most, and as many again when the timing check changes the times |
+| Still frames from the video | Claude, in your session | A video input: 300 frames at most, each 960x540 at most, and as many again when the timing check changes the times; then one sheet of 12 small frames to confirm subtitles burned into the picture |
 | Your OpenSubtitles username and password | OpenSubtitles | When the plugin logs in |
 | The video's hash (a fingerprint of the file, not the film itself), the title or IMDb id, the year, the languages wanted | OpenSubtitles | Each search |
 | A request for the subtitle file, with no key or token | The https address OpenSubtitles links to, which can be another host | Each subtitle download |
@@ -235,7 +235,8 @@ to report a security problem.
 | Download requests, with no key or token | Hugging Face, PyPI, download.pytorch.org, dl.fbaipublicfiles.com | The first time a script or a model is needed. uv may also download a Python build |
 
 The frames come from the film's opening, its last minutes and around
-each unsure on-screen text. The last row has one exception, a Hugging
+each unsure on-screen text; the sheet's from anywhere text was found at
+the bottom of the picture. The last row has one exception, a Hugging
 Face login already set up on your machine, which
 [SECURITY.md](SECURITY.md#the-speech-model-and-your-hugging-face-login)
 explains.

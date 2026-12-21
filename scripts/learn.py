@@ -15,7 +15,8 @@ several runs delivered to the same file, only the last one counts.
 `diff` prints every edited cue (before and after) and the word swaps that
 repeat, such as "Peki" -> "Tamam" in 6 cues. It never writes rules itself.
 Cue numbers are the delivered file's, as the user sees them; `timing_cue`
-is the same cue in the work folder, through W/delivered_map.json.
+is the same cue in the work folder, through W/delivered_map.json, and
+`with` the other work cue of a pair shown as one.
 """
 
 from __future__ import annotations
@@ -98,8 +99,13 @@ def diff(work: Path) -> dict:
         d = by_ts.get(c.ts)
         if d is None or d.text == c.text:
             continue
-        timing_cue = cue_map.get(str(c.n), {}).get("cue", c.n)
-        edits.append({"cue": c.n, "timing_cue": timing_cue, "before": c.text, "after": d.text})
+        entry = cue_map.get(str(c.n), {})
+        timing_cue = entry.get("cue", c.n)
+        edit = {"cue": c.n, "timing_cue": timing_cue, "before": c.text, "after": d.text}
+        # Two timing cues shown as one: the edit belongs to both.
+        if entry.get("with"):
+            edit["with"] = entry["with"]
+        edits.append(edit)
         a, b = WORD_RE.findall(c.text), WORD_RE.findall(d.text)
         for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
             if op == "replace" and i2 - i1 <= 3 and j2 - j1 <= 3:

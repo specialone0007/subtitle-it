@@ -78,7 +78,7 @@ Never read, print or edit `CONFIG/credentials.json`; only
 Each run records how long its steps took and what its subagents used,
 for the report. `usage.py step --work 'WORK' --name <group>` marks the
 start of a step group; the groups are `find`, `hints_bible`, `translate`,
-`check`, `review`, `listen` and `deliver`, and `done` ends the run.
+`check`, `review`, `listen`, `fast` and `deliver`, and `done` ends the run.
 Each step below says when to mark it. Join the mark to that step's first
 script command with `&&`, so it costs no extra call. Never make a call
 only to mark a step. A wait needs no mark: the summary counts any long
@@ -98,7 +98,7 @@ The notice can come many minutes after the agent wrote its last file, so
 never wait for it once the output is written. Whenever a step below has
 you run `usage.py wait` for subagents (the screen readers, the bible
 writer, the second reader, the voice mapper, the overlap judge, the
-translators, the reviewers, the listeners), start them
+translators, the reviewers, the listeners, the condensers), start them
 in the background (the Agent tool's `run_in_background`, where it has
 one) and run in the same message
 `usage.py wait --file '<output file>' [--file ...]` with every file that
@@ -126,7 +126,7 @@ it writes its own file. For these, end your turn and go on when the
 agent's notice comes.
 
 A script that a step starts in the background (`transcribe.py words`,
-`align.py read`, `speakers.py run`) is waited for with the same call,
+`align.py read`, `speakers.py run`, `burned.py scan`) is waited for with the same call,
 where its step says so:
 `usage.py wait --work 'WORK' --done-file '<the --result file you gave the script>'`,
 again an ordinary Bash call with `timeout` 600000. That file counts the
@@ -334,6 +334,12 @@ subtitle file. In this order:
    that fails validation or does not fit) skips it: no setup flow, one
    line in the report. A `download` of null needs nothing.
 2. `prepare.py build` as above, with `--timing-language <the timing file's language>` added.
+   Right after it, start
+   `uv run 'SCRIPTS/burned.py' scan --work 'WORK' --video 'V'` in the
+   background (the Bash tool's `run_in_background`), with its `--result`
+   file as usual. It looks for subtitles burned into the picture, as
+   some videos carry for lines in another language: about 8 minutes for a
+   2-hour film on a graphics card, longer without. Step 8–9 reads its result.
    From here to item 8 the only other `build` is item 6's: a `build`
    without `--keep-screen` or `--screen` deletes the frames and what the
    readers wrote.
@@ -681,6 +687,20 @@ or every translator's notice has come.
 
 ## 8–9. Assemble and check
 
+Subtitles burned into the picture come first, when step 2 started
+`burned.py scan`. Unless its notice has come, run
+`usage.py wait --work 'WORK' --done-file '<the --result file you gave it>'`
+("Time and usage"). When its result has a `sheet`, Read that one picture
+yourself: frames from the middle of the stretches where it found text at
+the bottom of the picture during a line. When most of them show subtitle
+text burned in (a line of dialogue, at the bottom), run
+`burned.py confirm --work 'WORK' --answer yes`; when they show signs,
+titles, credits or no text, `--answer no`. With `yes`, the check shows a
+line said over burned text for as long as that text is on screen, so the
+Turkish, or a TV's subtitle box, covers it; its result counts them in
+`burned_cues`. With no `sheet`, or an `error`, there is nothing to
+confirm: say the `error` in one line of the report.
+
 Run `assemble.py check --work WORK`, joined after the `check` mark with
 the agents of steps 6–7. Its result has counts and the first hard
 fails.
@@ -710,7 +730,17 @@ less; its result counts them in `split_cues`. A cue whose Turkish reads
 above 17 characters a second stays on screen into the silence after it:
 at most half a second longer, the file's usual gap before the next cue
 kept, 7 seconds on screen at most. Its reading speed is measured over
-that time; its result counts these cues in `extended_cues`. A line still
+that time; its result counts these cues in `extended_cues`. A cue still
+above 17 starts up to half a second sooner: into the silence before it,
+and into the spare time of a slower cue before it, which then ends sooner
+but still reads at 17 at most and stays a second on screen; a line whose
+words line timing heard starts at most a quarter second before them. Its
+result counts these in `led_cues`. Two cues back to back, a quarter of a
+second apart at most, are shown as one cue when the faster of the two
+reads above 17, one cue reads slower than it, and who speaks is known: one speaker's sentence
+runs on, both cues carry a speaker's name, or step 11b names the pair. Its
+result counts them in `joined_cues`; `WORK/cue_map.json` leads such a cue
+to its first work cue and lists the other under `with`. A line still
 above 25 characters a second is too fast to read: its warning starts
 "above the ceiling", and the result lists each one in `above_25` and
 counts those above 30 in `above_30`. A cue that cannot be laid
@@ -770,7 +800,7 @@ source beside every line. Each part's listener reads the finished
 Turkish first, as a native viewer would, then the source for the lines
 it stops on, and rewrites the lines that read like a translation. It
 writes each change with its kind and a short reason, one JSON line a
-change. When `parts` is empty, go on to step 12. In ONE message, start one
+change. When `parts` is empty, go on to step 11b. In ONE message, start one
 `subtitle-it:listener` subagent per part in its result's `parts`, each
 with this prompt:
 
@@ -808,6 +838,42 @@ has a hard fail on a cue in `listengate`'s `kept_cues`, run
 `assemble.py listendrop --work WORK --cues <those cues>` and `check`
 again. A hard fail on any other cue is handled as in step 10.
 
+## 11b. Fast lines
+
+A fast scene (people shouting over each other, a quarrel, a rush of
+short lines) can still show lines faster than anyone reads after the
+review. Mark `fast` with this step's first command, passing step 11's
+agents (the listeners, and the meaning check as `listen-check`). Run
+`assemble.py fastparts --work WORK`. It saves the Turkish as it is now
+and takes every line shown above 20 characters a second, with three cues
+of context on each side, in parts of about 150 cues. Each part's
+condenser words those lines shorter, at 17 a second where it can; on a
+line above 20 it may leave content out, repeated swearing first, and
+says what on a `#short:` line; and it may name two cues back to back to
+show as one, with who says them. When `parts` is empty, go on to step
+12. In ONE message, start one `subtitle-it:condenser` subagent per part
+in its result's `parts`, each with this prompt:
+
+```
+Language pack: ${CLAUDE_SKILL_DIR}/pack-tr.md
+Bible: WORK/bible.md
+Preferences: CONFIG/preferences.md
+Your part: <file>   (cues <first>-<last>)
+Write fixes to: <write_to>
+Write joins to: <joins_to>
+```
+
+In the same message, run `usage.py wait` with every part's `write_to`
+and `joins_to`. Then run `assemble.py fastgate --work WORK` and `check`,
+in one Bash call. `fastgate` drops each edit on a line the part did not
+offer, each edit longer than the line it replaces, each cut on a line
+at 20 a second or less, each pair the part did not offer, each pair
+`check` refuses, and each edit or
+pair that breaks a check, its sentence or its repeated line, and
+rewrites the files with what it kept. Keep its `before`, `after`, `cut`
+and `joins_kept` for the report, and the count of its `dropped`. A hard
+fail `check` still finds is handled as in step 10.
+
 ## 12. Deliver
 
 Destination: next to the video as `<video file name without extension>.srt`,
@@ -818,7 +884,8 @@ the name replaced by `tr`, so the input is not written over). Run
 (add `--force` when hard fails are left after the fix rounds; no credit
 flag: `deliver` reads the preferences' "Credit" beside the backups folder
 itself, and the result's `credit_name` shows the name it gave), joined
-after the `deliver` mark with the agents of steps 10–11. When the destination
+after the `deliver` mark with the agents of step 11b and any of steps
+10–11 not passed yet. When the destination
 is this default one next to a video, add `--video '<video>'`; leave it out
 when the user named another destination or the input was an `.srt`.
 The file is saved as UTF-8 with a BOM. A file already at the destination
@@ -890,7 +957,9 @@ every line), any other timing shift and sync verdict, whether each source file i
 many cues lost tags or labels and how many sound-only cues were left
 out, how many bare sounds were left out, how many of the timing file's
 subtitler credits were left out (`subtitle_credit_cues_dropped`), the sound turns as the check's
-`sound_turns` gives them ("sound turns: 6 marked, 5 dropped"), where the goodbye went
+`sound_turns` gives them ("sound turns: 6 marked, 5 dropped"), the
+burned-in subtitles (whether `burned.py` found and confirmed them, and
+the last check's `burned_cues`), where the goodbye went
 (`deliver`'s `goodbye`: `cut to black before the end cards`, `first end
 card`, `after the last line` or `no room`, and `screen.py ends`'s `error`
 when it had one), the songs (song cues found,
@@ -904,9 +973,13 @@ characters a second before the review, from `reviewparts`' `above_25` and
 `above_30`, and as delivered, from the last `check`'s `above_25` and
 `above_30`; under `### Shortened on purpose` each cue in that check's
 `short_cuts` with its time, what was left out (`left_out`) and its speed
-before (`cps_before`), and the count of `cut below the ceiling` warnings;
-then each delivered line still above 25 from `above_25`, with its time
-and speed), cue count
+before (`cps_before`, or for a `fix_fast_` file its speed when step 11b
+started), and the count of `cut below the ceiling` warnings; the
+fast-lines pass of step 11b: the lines above 17, 20 and 25 characters a
+second before and after it (`fastgate`'s `before` and `after`), the
+pairs shown as one (`joined_cues`, and `joins_kept`), the cues shown
+sooner (`led_cues`) and the edits it dropped; then each delivered line
+still above 25 from `above_25`, with its time and speed), cue count
 (work folder and delivered), how many short sentences cut in two are
 shown as one cue (`sentences_joined`), cues split per speaker, the
 speaker turns `build` put back and marked (`speaker_turns_repaired`,
