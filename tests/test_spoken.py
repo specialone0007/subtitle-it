@@ -119,41 +119,6 @@ def test_a_name_with_no_punctuation_counts_where_the_file_pauses():
     assert found[0].reason == spoken.NOT_A_PHRASE
 
 
-def test_a_name_is_spelled_as_the_file_spells_it():
-    cues = [_cue(1, 10_000, 12_000, "Splendid."), _cue(2, 30_000, 32_000, "<i>Lumbrano Vestica.</i>")]
-    words = [*_say(10_100, "Splendid."), *_say(13_000, "Lumbran Vestica."), *_say(30_100, "Lumbrano Vestica.")]
-    found = spoken.find(cues, words, "en")
-    # The file writes the full name, so an unclear sound settles nothing.
-    spoken.confirm(found, lambda spans, name: ["lumbravestica"] * len(spans), "en")
-    assert spoken.place(cues, found)[1].lines == ["Lumbrano Vestica."]
-    # When the second model hears the other name, that one was said.
-    found = spoken.find(cues, words, "en")
-    spoken.confirm(found, lambda spans, name: ["lumbranvestica"] * len(spans), "en")
-    assert found[0].text == "Lumbran Vestica."
-    # A mark between the two makes it no full name.
-    found = spoken.find(
-        cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbran, Vestica."), *_say(30_100, "Lumbrano Vestica.")], "en"
-    )
-    assert found[0].respell == {0: "Lumbrano,"} and not found[0].full
-    # The last name is mended by the first in the same way.
-    cues[1].lines = ["Meet Lumbrano Vestica."]
-    found = spoken.find(
-        cues, [*_say(10_100, "Splendid."), *_say(13_000, "Lumbrano Vestika."), *_say(30_100, "Meet Lumbrano Vestica.")], "en"
-    )
-    spoken.confirm(found, lambda spans, name: ["lumbranovestia"] * len(spans), "en")
-    assert found[0].text == "Lumbrano Vestica."
-
-
-def test_a_title_or_a_first_word_makes_no_full_name():
-    cues = [*CALLS, _cue(5, 120_000, 122_000, "Not you, Mr. Harris."), _cue(6, 123_000, 125_000, "Ask Mara.")]
-    said = [*CALLS_SAID, *_say(120_000, "Not you, Mr. Harris."), *_say(123_000, "Ask Mara.")]
-    for phrase, wrote in (("Mr. Harrison, who did it?", "misterharisonwhodidit"), ("Ask Maria there.", "askmariather")):
-        found = spoken.find(cues, [*said, *_say(140_000, phrase)], "en")
-        assert not any(p.full for p in found)
-        spoken.confirm(found, lambda spans, name, wrote=wrote: [wrote] * len(spans), "en")
-        assert found[-1].text == phrase
-
-
 def test_a_name_the_file_never_writes_keeps_its_capital():
     _, out = _run([_cue(1, 10_000, 14_000, "Come on, please.")], _say(10_100, "Come on, Aunt Maria, please."))
     assert _lines(out) == ["Come on, Aunt Maria, please."]
@@ -172,30 +137,22 @@ def test_a_name_the_file_never_writes_keeps_its_capital():
     assert _lines(out)[0] == "Come on, honestly, please, sit down."
 
 
-def _confirmed(phrase, wrote, extra=()):
-    """The phrase as it goes in, in a file that calls Mara, Harris and Frank."""
-    cues = [*CALLS, _cue(5, 120_000, 122_000, "Sit, Harris."), _cue(6, 123_000, 125_000, "Sit, Frank.")]
-    said = [*extra, *CALLS_SAID, *_say(120_000, "Sit, Harris."), *_say(123_000, "Sit, Frank."), *_say(140_000, phrase)]
-    found = spoken.find(cues, said, "en")
-    spoken.confirm(found, lambda spans, name: [wrote] * len(spans), "en")
-    return next(p.text for p in found if p.start == 140_000)
-
-
-def test_a_word_is_no_name_unless_the_second_model_hears_the_name():
-    # A name keeps what it carries, with either apostrophe.
-    assert _confirmed("Mara's gone.", "marasgone") == "Mara's gone."
-    assert _confirmed("Mara’s gone.", "marasgone") == "Mara’s gone."
-    assert _confirmed("It was Tobin's idea.", "itwastobinsidea") == "It was Tobin's idea."
-    assert _confirmed("Tobin'll be late.", "tobinllbelate") == "Tobin'll be late."
-    # A misspelled one is mended, and keeps it too.
-    assert _confirmed("Marra's gone.", "marasgone") == "Mara's gone."
-    assert _confirmed("Marra’s gone.", "marasgone") == "Mara’s gone."
-    # An ordinary word, or another name, that is only like one stays.
-    assert _confirmed("Harries me daily.", "harriesmedaily") == "Harries me daily."
-    assert _confirmed("Frankly, no idea.", "franklynoidea") == "Frankly, no idea."
-    assert _confirmed("Ask Maria there.", "askmariathere") == "Ask Maria there."
-    # Nor does one the film says in a sentence, whatever the model writes.
-    assert _confirmed("Franky, no idea.", "franknoidea", _say(90_000, "so franky it is.")) == "Franky, no idea."
+def test_a_name_goes_in_as_it_was_heard():
+    # The file calls Mara, Harris and Frank. A name like one of theirs may
+    # be another person's, and the word an ordinary one.
+    cues = [*CALLS, _cue(5, 120_000, 122_000, "Sit, Captain Harris."), _cue(6, 123_000, 125_000, "Sit, Frank.")]
+    said = [*CALLS_SAID, *_say(120_000, "Sit, Captain Harris."), *_say(123_000, "Sit, Frank.")]
+    for phrase in (
+        "Mara's gone.",
+        "Mara’s gone.",
+        "Tobin'll be late.",
+        "Ask Maria there.",
+        "Captain Harrison, who did it?",
+        "Frankly, no idea.",
+    ):
+        found = spoken.find(cues, [*said, *_say(140_000, phrase)], "en")
+        spoken.confirm(found, lambda spans, name: ["marasharrisfrank"] * len(spans), "en")
+        assert found[-1].text == phrase
 
 
 def test_noise_written_as_names_stays_out():
