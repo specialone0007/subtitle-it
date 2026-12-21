@@ -82,7 +82,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -195,6 +195,7 @@ def speech_of(lines: list[str]) -> list[str]:
 
 LISTEN_FIX_RE = re.compile(r"^fix_listen_\d+\.txt$")
 LISTEN_CHECK_FIX = "fix_listencheck.txt"
+LISTEN_CHECK_FLAGS = "flags_listencheck.txt"
 LISTEN_BEFORE = "listen_before.json"
 
 
@@ -208,7 +209,11 @@ def fix_order(out: Path) -> list[Path]:
     W/out/listen_before.json, by name, whatever their file times: the
     listener edited the Turkish those files make. A fix file written after
     `listenparts` and not recorded there still wins by time, after them."""
-    files = list(out.glob("fix_*.txt"))
+    return sorted(out.glob("fix_*.txt"), key=_fix_key(out))
+
+
+def _fix_key(out: Path) -> Callable[[Path], tuple[int, int, str]]:
+    """The sort key of `fix_order`."""
     before = out / LISTEN_BEFORE
     recorded = set(json.loads(before.read_text(encoding="utf-8"))["fix_files"]) if before.exists() else None
     listened_at = before.stat().st_mtime_ns if before.exists() else 0
@@ -224,7 +229,79 @@ def fix_order(out: Path) -> list[Path]:
             return (1, 1, p.name)
         return (2, *base) if at > listened_at else (0, *base)
 
-    return sorted(files, key=key)
+    return key
+
+
+# A translator's flags file of the first translation (W/out/flags_<NN>.txt);
+# every other round's is flags_<round>_<NN>.txt, a reviewer's
+# flags_review_<NN>.txt and the meaning check's flags_listencheck.txt.
+FIRST_FLAGS_RE = re.compile(r"^flags_\d+\.txt$")
+# A flag that overrules the dash check on one cue: "501: two speakers: the
+# next line answers her" or "501: one speaker: one sentence over two lines".
+SPEAKER_FLAG_RE = re.compile(r"^(?P<kind>two|one)\s+speakers?\s*:\s*(?P<why>.*)$", re.IGNORECASE)
+FLAG_KINDS = {"two": "two speakers", "one": "one speaker"}
+SPEAKER_START_RE = re.compile(r"^(?:\d[\d,\s\-–]*:\s*)?(?:two|one)\s+speakers?\b", re.IGNORECASE)
+# A list mark an agent may put before a flag line.
+FLAG_BULLET_RE = re.compile(r"^(?:[-*•]\s+)")
+
+
+def flag_text(raw: str) -> str:
+    """A flags file line as it is read: no byte order mark, no list mark."""
+    return FLAG_BULLET_RE.sub("", raw.strip().lstrip("\ufeff").strip())
+
+
+def flag_order(out: Path) -> list[Path]:
+    """W/out/flags_*.txt in the order their rounds wrote them: the first
+    translation's, then each round's where its fix file applies
+    (`fix_order`), so the flag of the round whose Turkish wins wins too. A
+    flags file with no fix file of its own goes by its own time."""
+    files = list(out.glob("flags_*.txt"))
+    first = sorted(p for p in files if FIRST_FLAGS_RE.match(p.name))
+    key = _fix_key(out)
+
+    def paired(p: Path) -> Path:
+        fix = out / ("fix_" + p.name.removeprefix("flags_"))
+        return fix if fix.exists() else p
+
+    return first + sorted((p for p in files if p not in first), key=lambda p: key(paired(p)))
+
+
+def speaker_flags(work: Path) -> tuple[dict[int, dict], list[tuple[int | None, str]]]:
+    """The speaker flags by cue: {"kind": "two", "one" or "conflict", "why"}.
+    The latest round's flag wins (`flag_order`); two opposite flags in one
+    file are a conflict. A flag names one cue: a range line is refused. Also
+    returns each refused or unreadable flag line, with its cue when it has
+    one."""
+    out = work / "out"
+    flags: dict[int, dict] = {}
+    problems: list[tuple[int | None, str]] = []
+    if not out.exists():
+        return flags, problems
+    for f in flag_order(out):
+        this: dict[int, dict] = {}
+        for raw in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = flag_text(raw)
+            m = FLAG_LINE_RE.match(line)
+            flag = SPEAKER_FLAG_RE.match(m.group(3).strip()) if m else None
+            if flag is not None and not flag["why"].strip():
+                problems.append((int(m.group(1)), f"{f.name}: a speaker flag needs its reason after the colon: {line[:80]}"))
+                continue
+            if flag is None:
+                if SPEAKER_START_RE.match(line):
+                    first = re.match(r"\d+", line)
+                    cue = int(first.group()) if first else None
+                    problems.append((cue, f"{f.name}: not read, write it as `<cue>: two speakers: <why>`: {line[:80]}"))
+                continue
+            a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+            if a != b:
+                problems.append((a, f"{f.name}: a speaker flag names one cue, so this range line is not applied: {line[:80]}"))
+                continue
+            kind = flag["kind"].lower()
+            if a in this and this[a]["kind"] != kind:
+                kind = "conflict"
+            this[a] = {"kind": kind, "why": " ".join(flag["why"].split()), "file": f.name}
+        flags.update(this)
+    return flags, problems
 
 
 def load_translation(work: Path) -> tuple[dict[int, list[str]], list[str]]:
@@ -751,6 +828,19 @@ def bible_line_drift(lines: list[dict], texts: dict[int, list[str]], rows: dict[
     return out
 
 
+def dash_counts(src: int, other: int, en: int, tr: int, row: dict) -> str:
+    """The dash fail's detail: the counts that differ, and why the source
+    has the dashes it has where `build` repaired them."""
+    text = f"source {src}"
+    if other >= 2 and other != src:
+        text += f", source file {other}"
+    if en >= 2 and en != src:
+        text += f", English {en}"
+    text += f", Turkish {tr}"
+    why = [srt.TURN_REASONS[k] for k in row.get("turns_from", []) if k in srt.TURN_REASONS]
+    return text + (f" ({'; '.join(why)})" if why else "")
+
+
 def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: bool = True) -> dict:
     """Run every check on the Turkish now (`load_translation`), or on
     `texts` when given. With `write` it writes the draft, the cue map and
@@ -780,6 +870,9 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
 
     for p in problems:
         h(None, "file format", p)
+    turn_flags, flag_problems = speaker_flags(work)
+    for n, p in flag_problems:
+        w(n, "speaker flag", p)
     sound_only = sound_only_cues(work, rows)
     # In the order they are shown: the draft, its gaps and the sentences
     # that run over several cues follow time, not numbers.
@@ -809,8 +902,9 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
     next_start = {a.n: b.start for a, b in zip(by_start, by_start[1:])}
     prev_lines = {b.n: a.lines for a, b in zip(by_start, by_start[1:])}
     prev_en = {b.n: rows[a.n]["en"] for a, b in zip(by_start, by_start[1:])}
+    prev_src = {b.n: rows[a.n]["source"] for a, b in zip(by_start, by_start[1:])}
     parts: dict[int, list[layout.Part]] = {}
-    extended = sound_turns = sound_turns_dropped = 0
+    extended = sound_turns = sound_turns_dropped = overruled = 0
     for c in kept:
         tr = texts.get(c.n)
         if tr is None:
@@ -847,8 +941,18 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             h(c.n, "song mark", no_song_mark)
         if note_on_speech(rows[c.n], tr, musical):
             w(c.n, "song mark on speech", "no track marks this cue as sung and it is no kept song: leave the ♪ out")
+        # The timing text counts as `build` repaired it: a turn the file hid
+        # (`srt.hidden_turns`, `srt.english_turns`) has its dash.
         src_dashes = 0 if speech and srt.dash_lines(src) < 2 else srt.dialogue_dashes(src, prev_lines.get(c.n))
         allowed = {src_dashes}
+        # A source from another file may show two speakers the timing file
+        # does not: the Turkish may follow it, where its cue stays within
+        # this one.
+        other = rows[c.n].get("source")
+        other_ok = other and other != src and not speech and not rows[c.n].get("source_spills")
+        other_dashes = srt.dialogue_dashes(other, prev_src.get(c.n)) if other_ok else 0
+        if other_dashes >= 2:
+            allowed.add(other_dashes)
         # The English cross-check is a hearing-impaired file more often than
         # the timing file, and marks two speakers where the timing file has
         # no dashes: the Turkish may follow it. Not where the English cue
@@ -866,9 +970,22 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
             sound_turns_dropped += not srt.dash_lines(tr)
             if not srt.dash_lines(tr) and TR_SOUND_RE.search(srt.strip_tags(" ".join(tr))):
                 w(c.n, "sound turn", "the sound turn's dash is gone but a sound still stands as its own sentence")
-        if srt.dash_lines(tr) not in allowed:
-            english = f", English {en_dashes}" if en_dashes >= 2 else ""
-            h(c.n, "dialogue dashes", f"source {src_dashes}{english}, Turkish {srt.dash_lines(tr)}")
+        tr_dashes = srt.dash_lines(tr)
+        flag = turn_flags.get(c.n)
+        if flag and flag["kind"] == "conflict":
+            h(c.n, "conflicting speaker flags", "one round flags this cue as one speaker and as two: keep one flag")
+        elif flag and (tr_dashes >= 2 if flag["kind"] == "two" else tr_dashes == 0):
+            # The translator's flag overrules the count, one way only: the
+            # reviewer sees the reason.
+            if tr_dashes not in allowed:
+                overruled += 1
+                counts = dash_counts(src_dashes, other_dashes, en_dashes, tr_dashes, rows[c.n])
+                w(c.n, "dialogue dashes overruled", f"{counts}; flagged as {FLAG_KINDS[flag['kind']]}: {flag['why']}")
+        elif flag:
+            want = "one `- ` per speaker" if flag["kind"] == "two" else "no dash"
+            h(c.n, "dialogue dashes", f"flagged as {FLAG_KINDS[flag['kind']]}, Turkish {tr_dashes}: {want}")
+        elif tr_dashes not in allowed:
+            h(c.n, "dialogue dashes", dash_counts(src_dashes, other_dashes, en_dashes, tr_dashes, rows[c.n]))
         if any(LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in tr) and not any(
             LINE_JOIN_RE.search(srt.strip_tags(ln)) for ln in [*src, *(rows[c.n]["en"] or [])]
         ):
@@ -1130,6 +1247,8 @@ def run_checks(work: Path, texts: dict[int, list[str]] | None = None, write: boo
         "overlap_lines_left_out": sum(1 for v in left_why.values() if v in prepare.OVERLAP_LEFT_OUT),
         "overlapping": overlapping,
         "sound_turns": {"marked": sound_turns, "dropped": sound_turns_dropped},
+        # Cues whose dash count a translator's or reviewer's flag overruled.
+        "speaker_flags_overruled": overruled,
         "delivered_cues": len(shown),
         "split_cues": sum(1 for p in parts.values() if len(p) > 1),
         "extended_cues": extended,
@@ -1213,6 +1332,9 @@ def _translator_flags(work: Path) -> dict[int, list[str]]:
                 continue
             a = int(m.group(1))
             b = int(m.group(2) or a)
+            if b != a and SPEAKER_FLAG_RE.match(m.group(3).strip()):
+                # A speaker flag over a range is refused (`speaker_flags`).
+                continue
             for n in range(a, min(b, a + 20) + 1):
                 out.setdefault(n, []).append(m.group(3).strip())
     return out
@@ -1297,6 +1419,10 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
     flags = _translator_flags(work)
     for n, fl in flags.items():
         notes.setdefault(n, []).extend(f"translator: {f}" for f in fl)
+    # A cue whose speakers its source text does not show.
+    for r in rows:
+        if prepare.speakers_line(r):
+            notes.setdefault(r["n"], []).insert(0, prepare.speakers_line(r))
     # Every marked sound turn, so the reviewer sees what was dropped as
     # well as what was kept.
     for r in rows:
@@ -1339,7 +1465,7 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
     folder.mkdir(exist_ok=True)
     for old in folder.glob("part_*"):
         old.unlink()
-    for old in (work / "out").glob("fix_review_*.txt"):
+    for old in [*(work / "out").glob("fix_review_*.txt"), *(work / "out").glob("flags_review_*.txt")]:
         old.unlink()
     (folder / REVIEW_BEFORE).write_text(json.dumps({"speeds": {str(n): v for n, v in sorted(speeds.items())}}), encoding="utf-8")
     bounds = [0, *_part_cuts(rows, size), len(rows)]
@@ -1370,6 +1496,7 @@ def review_parts(work: Path, size: int = PART_CUES) -> dict:
                 "file": str(path),
                 "write_to": str(work / "out" / f"fix_review_{nn}.txt"),
                 "notes_to": str(folder / f"part_{nn}.md"),
+                "flags_to": str(work / "out" / f"flags_review_{nn}.txt"),
             }
         )
     fast = sum(1 for v in notes.values() if any(x.startswith("reading speed") and TURKISH_ONLY_FAST in x for x in v))
@@ -1503,7 +1630,7 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     if size < 50:
         raise SystemExit("--size takes 50 cues or more")
     out = work / "out"
-    for old in [*out.glob("fix_listen_*.txt"), out / LISTEN_CHECK_FIX, out / LISTEN_BEFORE]:
+    for old in [*out.glob("fix_listen_*.txt"), out / LISTEN_CHECK_FIX, out / LISTEN_CHECK_FLAGS, out / LISTEN_BEFORE]:
         old.unlink(missing_ok=True)
     texts, problems = load_translation(work)
     if problems:
@@ -1793,6 +1920,8 @@ def listen_check(work: Path) -> dict:
             f.write("src: " + prepare._one_line(row.get("source") or row.get("timing_lines")) + "\n")
             if row.get("en") and row["en"] != row.get("source"):
                 f.write("en: " + prepare._one_line(row["en"]) + "\n")
+            if prepare.speakers_line(row):
+                f.write(prepare.speakers_line(row) + "\n")
             f.write("before: " + " / ".join(before.get(n, [])) + "\n")
             f.write("after: " + " / ".join(edits[n]) + "\n")
             if notes.get(n, {}).get("why"):
@@ -1804,7 +1933,12 @@ def listen_check(work: Path) -> dict:
             if tied:
                 f.write("with: " + ", ".join(map(str, tied)) + "\n")
             f.write("\n")
-    return {"file": str(path), "edits": len(edits), "write_to": str(work / "out" / LISTEN_CHECK_FIX)}
+    return {
+        "file": str(path),
+        "edits": len(edits),
+        "write_to": str(work / "out" / LISTEN_CHECK_FIX),
+        "flags_to": str(work / "out" / LISTEN_CHECK_FLAGS),
+    }
 
 
 def listen_drop(work: Path, cues: list[int]) -> dict:
@@ -1820,6 +1954,16 @@ def listen_drop(work: Path, cues: list[int]) -> dict:
         if hit:
             gone |= hit
             _write_blocks(f, {n: t for n, t in blocks.items() if n not in hit})
+    # The meaning check's speaker flags on those cues judged the dropped
+    # edits: they go with them, read the way `speaker_flags` reads them.
+    flags_file = out / LISTEN_CHECK_FLAGS
+    if flags_file.exists() and gone:
+        kept = [
+            ln
+            for ln in flags_file.read_text(encoding="utf-8", errors="replace").splitlines()
+            if not ((m := FLAG_LINE_RE.match(flag_text(ln))) and int(m.group(1)) in gone)
+        ]
+        flags_file.write_text("".join(ln + "\n" for ln in kept), encoding="utf-8")
     gate_file = work / LISTEN_DIR / GATE_FILE
     if gate_file.exists() and gone:
         gate = json.loads(gate_file.read_text(encoding="utf-8"))
@@ -1861,6 +2005,14 @@ def listen_summary(work: Path) -> list[str]:
 
 
 FIX_DIR = "fixes"
+# A dash fail is the one a fix round must not mend by the count alone: the
+# source can hide a turn or show one too many.
+DASH_CHECKS = ("dialogue dashes", "conflicting speaker flags")
+DASH_FIX = (
+    "one `- ` per speaker. If this cue really holds another number of speakers than the check counts, keep your "
+    "dashes and write `{n}: two speakers: <why>` or `{n}: one speaker: <why>` to your flags file; never drop or add "
+    "a dash only to pass the check"
+)
 ROUND_RE = re.compile(r"^[a-z0-9]+$")
 NO_TURKISH = "<none: write this cue>"
 
@@ -1905,16 +2057,21 @@ def fix_round(work: Path, label: str) -> dict:
             f.write(f"# fix round {label}, chunk {nn}: {len(cues)} cues\n")
             f.write("# fail = what the check found; src/en = the source; now = the Turkish this cue has now.\n")
 
-            f.write("# Start from `now`: change only what the failed check needs, keep the rest word for word.\n\n")
+            f.write("# Start from `now`: change only what each failed check needs, keep the rest word for word.\n")
+            f.write("# A `do:` line under a fail says what that check needs.\n\n")
             for n in cues:
                 row = rows.get(n, {})
                 f.write(f"#{n}\n")
                 for fail in failed[n]:
                     f.write(f"fail: {fail}\n")
+                    if fail.startswith(DASH_CHECKS):
+                        f.write(f"do: {DASH_FIX.format(n=n)}\n")
 
                 f.write("src: " + prepare._one_line(row.get("source") or row.get("timing_lines")) + "\n")
                 if row.get("en") is not None and row.get("en") != row.get("source"):
                     f.write("en: " + prepare._one_line(row["en"]) + "\n")
+                if prepare.speakers_line(row):
+                    f.write(prepare.speakers_line(row) + "\n")
 
                 f.write("now:\n" + "\n".join(texts.get(n) or [NO_TURKISH]) + "\n\n")
         groups.append(
@@ -2538,6 +2695,7 @@ def _summary(result: dict) -> dict:
         # Draft cues on screen together: `deliver` refuses them (`overlaps.py`).
         "overlapping": len(result["overlapping"]),
         "sound_turns": result["sound_turns"],
+        "speaker_flags_overruled": result["speaker_flags_overruled"],
         "delivered_cues": result["delivered_cues"],
         "split_cues": result["split_cues"],
         "extended_cues": result["extended_cues"],

@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.25.0 (2026-12-21)
+
+Many subtitle files hide a change of speaker: they name the two speakers
+instead of dashing them, glue the second speaker's line onto the first,
+dash only the second speaker, or use another kind of dash. The Turkish
+followed the file and showed two people's lines with no dash between
+them; on one test film 86 lines went out that way. Now the build puts the
+dash back on each hidden turn, the translators and reviewers write one
+dash per speaker, and an agent who hears another number of speakers says
+why in a flag.
+
+- `build` repairs each cue's lines before the hearing-impaired cleanup
+  (`srt.hidden_turns`): two speaker labels, a label inside a line after a
+  sentence's end, a dash on a later turn only, en and em dashes, and a
+  direction mark before a dash. A dash line that carries one sentence on
+  in lower case, a sound before a dashed line, a time such as "5:00", a
+  title such as "Mrs. HALE:" and a card all in capitals stay as they are. Where the English cross-check is
+  the same text with dashes, its dashes are written in
+  (`srt.english_turns`). `build.json` counts the repairs by reason
+  (`speaker_turns_repaired`).
+- Over the 1,010 source files on disk, about 1.5 million cues, the repair
+  dashes 9,984 cues with a dash on the second speaker only, 662 with two
+  labels, 263 with en or em dashes and 31 with a name inside a line.
+- The chunks, fix-round files, review parts and listener-check file show
+  `speakers: two` where the check counts two speakers and `src:` shows
+  none, and `speakers: maybe two` where two sentences are glued with no
+  space. The second is a hint only: it does not relax the check.
+- The pack, the translator and the reviewer now say "one `- ` per
+  speaker; the source's dashes are a guide". A speaker flag
+  (`501: two speakers: <why>` or `501: one speaker: <why>`) lets the check
+  take another count, in the flag's direction only, as the warning
+  `dialogue dashes overruled`; `check` counts them in
+  `speaker_flags_overruled`. A range flag is refused with a
+  `speaker flag` warning, two opposite flags in one round fail as
+  `conflicting speaker flags`, and the flag of the round whose fix file
+  applies last wins.
+- The reviewers and the listener check get a flags file
+  (`Write flags to:`), and `listendrop` drops the listener check's flags
+  with its edits. A dash fail in a fix round says what it needs on a `do:`
+  line.
+- A dash fail names why the source has its dashes, as in
+  "source 2, Turkish 0 (the source names two speakers)", and gives the
+  English count only when it differs from the source's.
+- The address-form check leaves a cue alone as two speakers when its
+  source or its English shows two, not only its timing text.
+
 ## 0.24.0 (2026-12-20)
 
 Measures in feet, miles, pounds or Fahrenheit stayed as they were, so a

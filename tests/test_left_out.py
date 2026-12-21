@@ -297,7 +297,8 @@ def test_a_cue_that_mixes_a_left_out_song_with_speech_is_checked_on_its_speech(m
 def test_a_cue_whose_song_is_kept_is_checked_whole(mixed: Path):
     (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 4, "why": "sung on screen"}]}))
     assert prepare.songs(mixed, "story")["mixed_cues_left_out"] == 0
-    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
+    # Cue 3 dashes only its second voice; the song is the first, so the Turkish dashes both.
+    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>- ♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
     tr += "4\n- Nerede?\n<i>- ♪ Limanın orada ♪</i>\n\n5\nHoşça kal.\n"
     assert _check(mixed, tr) == []
     # Running again recomputes: `skip` leaves the songs out after all.
@@ -311,7 +312,7 @@ def test_a_mixed_cue_just_outside_a_kept_range_keeps_its_song(mixed: Path):
     # cue 2 alone. Cues 3 and 4 carry on that song, so their lyrics stay.
     (mixed / "songs.json").write_text(json.dumps({"keep": [{"first": 2, "last": 2, "why": "sung on screen"}]}))
     assert prepare.songs(mixed, "story")["mixed_cues_left_out"] == 0
-    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
+    tr = "1\nGel buraya.\n\n2\n<i>♪ Sudaki fenerler ♪</i>\n\n3\n<i>- ♪ Sudaki fenerler ♪</i>\n- Kim söyledi?\n\n"
     tr += "4\n- Nerede?\n<i>- ♪ Limanın orada ♪</i>\n\n5\nHoşça kal.\n"
     assert _check(mixed, tr) == []
 

@@ -49,6 +49,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
+import srt  # noqa: E402
 import turkish  # noqa: E402
 
 KINDS = {"address", "voice", "name", "term"}
@@ -571,8 +572,13 @@ def _ends_with_question(row: dict | None) -> bool:
 
 
 def _two_speakers(row: dict) -> bool:
-    lines = row.get("en") or row.get("source") or row.get("timing_lines") or []
-    return sum(1 for ln in lines if re.match(r"\s*(?:<i>)?\s*-", ln)) >= 2
+    """A cue two people speak in: two dash lines in the timing text, which
+    `prepare.build` repaired where a file hid a turn, or in a source or
+    English cue that stays within the cue."""
+    files = [row.get("timing_lines")]
+    files += [] if row.get("source_spills") else [row.get("source")]
+    files += [] if row.get("en_spills") else [row.get("en")]
+    return any(srt.dash_lines(lines or []) >= 2 for lines in files)
 
 
 def unsure_turns(rows: dict[int, dict], speakers: dict) -> set[int]:

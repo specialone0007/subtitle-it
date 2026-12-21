@@ -39,7 +39,10 @@ label you see in the hint was one of them. `[Lena · V3]` adds the voice heard i
 with two dash lines gets one name per line, `?` where it is unknown:
 `[? / Theo]`. A `sound turn: 2` line under a cue says its second turn is
 only a sound; the pack says when to leave it out. The speaker hint still
-shows both names. A `song:` line under a cue says it is sung in the film,
+shows both names. A `speakers: two` line says two people speak in the cue
+though `src:` shows no dashes: the source file hid the turn, and the
+check counts two. A `speakers: maybe two` line says `src:` may run two
+speakers' words together: judge from the scene. A `song:` line under a cue says it is sung in the film,
 even where its `src:` is plain text: write it in the pack's Songs form.
 
 `[on-screen text]` marks a line the timing file lacks: a title card, a
@@ -80,12 +83,12 @@ Artık bilmiyorum.
 ```
 
 - Every line passes the pack's "How Turkish people say it" test: said out loud by this character in this scene, it sounds like Turkish, not like a translation. Pick the word people use in the film's world (the bible's "World and register"), drop the English "a", "my" and "you" that Turkish endings already carry, and check what a word means in daily speech, not only in the dictionary. Write it as the bible's `speaks` note and the pair's tone say this person talks to this listener; the attitude of the English line is part of what is said.
-- Keep the same number of `- ` dash lines as the source cue, or as the `en:` line when it shows two speakers in this cue where the source shows none, except a `sound turn` you leave out (the pack says when): the one speaker left has no dash. A `- ` that opens a cue right after one ending with ` -`, and goes on in lower case, only carries the sentence on: it is not a dash, so leave it out.
+- One `- ` per speaker. The source's dashes are a guide, not the rule: a cue marked `speakers: two` has two dashes even where `src:` shows none, an `en:` line that shows two speakers where `src:` shows none counts the same, and a cue marked `speakers: maybe two` is yours to judge from the scene. When your count differs from all of these, add a flag `two speakers: <why>` or `one speaker: <why>` (see Flags): two dashes on a `speakers: maybe two` cue need the `two speakers:` flag. Never remove a dash only because the source has none. A `sound turn` you leave out (the pack says when) leaves one speaker, with no dash. A `- ` that opens a cue right after one ending with ` -`, and goes on in lower case, only carries the sentence on: it is not a dash, so leave it out.
 - Keep `<i>` tags where the source has them, and put a song in italics even where the source has none (the pack's Songs rule says which lines are songs). One exception: italics on a single word of a line that is otherwise plain (`<i>To</i> all the harbour crews`) are mostly a slip in the source file. Leave them out unless that word is really stressed; never move them onto another Turkish word.
 - At most 2 lines and 42 characters per line. Every line should read at a glance: follow the pack's "Readable in one glance". Shorten only by rephrasing or by dropping filler; never drop a clause, a question, a name or a second sentence to save characters or reading speed. A line that keeps the meaning and still reads fast is fine. Break a two-line cue where the sentence breaks, as the pack's "Form of each cue" says: never start the second line with "gibi", "diye", "de" or "mi", never leave one word alone on a line.
 - Family words ("amca" or "dayı", "teyze" or "hala", "abi" or "kardeş") as the bible gives them, and circumflexes where they change the meaning ("hâlâ", "âşık"): the pack's "Family words" and "Turkish writing".
 - A cue with two speakers: each speaker on one line, starting with `- `. When a speaker's turn cannot fit one line, write it anyway; a later step splits that cue into one cue per speaker, if the time allows.
-- Never write a speaker label (`LENA:`, `[Lena]`) or a sound description (`[kapı çarpar]`, `(iç çeker)`). Parentheses that are speech in the source (`(Are you there?)`) are translated with them. Song lines follow the pack's Songs section.
+- Never write a speaker label (`LENA:`, `[Lena]`) or a sound description (`[kapı çarpar]`, `(iç çeker)`). Parentheses that are speech in the source (`(Are you there?)`) are translated with them. Song lines follow the pack's Songs section. A lyric that shares a cue with a spoken line is a turn of its own: it gets its own `- `, inside the italics and before the `♪` (`<i>- ♪ Sudaki fenerler ♪</i>` / `- Kim söyledi?`).
 - A sentence spanning several cues: translate the whole sentence first, then spread it over the same cues so each part appears exactly once. No part twice, no cue empty of its own part, and each name in the cue where it is said.
 - A line the bible lists under "Repeated lines" with a cue of yours: write the bible's Turkish for it, word for word and in its word order, over the cues the entry names for that place. Another translator writes its other place at the same time without seeing yours; the bible's words are what makes the two match. Where the entry says a word changes in your place, change that word only. A verb the entry gives in its dictionary form (-mek, -mak) takes the tense, person and mood your line's source means.
 - Slang and idioms by their meaning, as the bible's "Slang and idioms" section gives it, never word for word.
@@ -104,9 +107,14 @@ check per cue, not to translate again.
   the sen/siz map is worse than the fail it repairs.
 - Your task names a fix file. For each cue it lists `fail:` (what the
   check found), `src:` and `en:` (the source) and `now:` (the Turkish the
-  cue has now). Start from `now`: change only what the failed check
-  needs and keep every other word as it is. Translate from the source
-  only when `now` says `<none: write this cue>`.
+  cue has now). A `do:` line under a fail says what that check needs.
+  Start from `now`: change only what the failed check needs and keep
+  every other word as it is. Translate from the source only when `now`
+  says `<none: write this cue>`.
+- A `dialogue dashes` fail is the one you may answer with a flag instead
+  of a change: when the cue really holds another number of speakers than
+  the check counts, keep your dashes and write the speaker flag (see
+  Flags) to the flags file your task names.
 - Write only the cues your task names, in the output format above, to
   the path your task gives.
 
@@ -116,6 +124,11 @@ If you are unsure about a cue (who speaks, sen/siz, a pun, a term not in
 the glossary), still translate it, then add a line to the flags file
 (path in your task): `501: unsure who speaks; used sen`. A sound turn
 you keep gets a flag too: `501: sound kept: the next line reacts to it`.
+
+A dash count that differs from the source's gets a speaker flag, one cue
+a line, never a range: `501: two speakers: Theo answers her question` or
+`501: one speaker: the source dashes her two sentences`. The check takes
+it and shows your reason to the reviewer.
 
 ## Reply
 
