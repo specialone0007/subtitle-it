@@ -50,7 +50,8 @@ many lines the speech could read, the share within FINE_MS of it, and
 each line still more than OFF_MS off or cut short, by its time. When the
 plan heard lines in the soundtrack, it measures against those: late and
 early lines are counted apart, and a line more than LATE_MS late is
-listed.
+listed. `said_with_no_line` lists the phrases Whisper heard while no line
+was on screen (no_line).
 """
 
 from __future__ import annotations
@@ -1248,6 +1249,41 @@ def run_plan(
     }
 
 
+def no_line(spans: list[tuple[int, int]], words: list[transcribe.Word], language: str, names: dict[str, str]) -> list[dict]:
+    """The phrases said while none of `spans` is on screen, with no pause
+    over transcribe.COVER_PAUSE_MS: one of `names` (spoken.names_in), or
+    two words or more that are not only sounds and fillers. The words are
+    given as Whisper heard them."""
+    import spoken  # here, not above: spoken needs align, which needs this module
+
+    near = transcribe.COVER_NEAR_MS
+    merged: list[list[int]] = []
+    for a, b in sorted(spans):
+        if merged and a - near <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b + near)
+        else:
+            merged.append([a - near, b + near])
+    starts = [a for a, _ in merged]
+    runs: list[list[spoken.Heard]] = [[]]
+    for h in spoken.heard_words(words):
+        mid = (h.start + h.end) // 2
+        i = bisect.bisect_right(starts, mid) - 1
+        if i >= 0 and mid <= merged[i][1]:
+            runs.append([])
+            continue
+        if runs[-1] and h.start - runs[-1][-1].end > transcribe.COVER_PAUSE_MS:
+            runs.append([])
+        runs[-1].append(h)
+    out = []
+    for run in runs:
+        text = " ".join(h.text for h in run if h.text)
+        tokens = transcribe.tokens(text)
+        named = any(spoken.bare(t) in names for t in tokens)
+        if named or (len(run) > 1 and not spoken.says_nothing(tokens, text, names, language)):
+            out.append({"at": srt.fmt_ms(run[0].start), "text": text})
+    return out
+
+
 def run_check(work: Path, words_path: Path) -> dict:
     """Measure W/delivered.tr.srt, or the timing file when nothing is
     delivered yet. The words come from W/timing.srt; a line the layout
@@ -1287,6 +1323,14 @@ def run_check(work: Path, words_path: Path) -> dict:
     for row in out["off"] + out["cut_short"]:
         # The delivered file numbers its cues on its own.
         row["n"] = numbers.get(row["n"], row["n"])
+    import spoken  # as in no_line
+
+    # A line of the timing file that was left out on purpose (a song, a line
+    # under another) is no phrase that got lost. A line that only describes a
+    # sound tells the viewer nothing of what is said over it.
+    language = json.loads(words_path.read_text(encoding="utf-8")).get("language") or ""
+    spans = [shown.get(c.n, (c.start, c.end)) for c in timing if spoken.has_words(c)]
+    out["said_with_no_line"] = no_line(spans, transcribe.read_words(words_path), language, spoken.names_in(timing))
     return {"measured": measured, **out}
 
 

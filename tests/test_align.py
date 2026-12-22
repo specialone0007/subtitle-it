@@ -304,6 +304,10 @@ def test_emissions_reports_progress_for_each_piece_of_the_film(monkeypatch):
     em, labels = align.emissions(np.zeros(samples, dtype=np.float32), align.MANY, "cpu")
     assert em.shape == (frames, len(LABELS)) and labels == LABELS
     assert len(moved) == len(align.pieces(samples)) == 4  # each piece is progress
+    # Or only the pieces asked for, at the film's start, inside it and at its end.
+    cuts = [align.piece(first, 40, 200, samples) for first in (0, 900, frames - 40)]
+    em, _ = align.emissions(np.zeros(samples, dtype=np.float32), align.MANY, "cpu", cuts)
+    assert em.shape == (3 * 40, len(LABELS))
 
 
 def test_a_models_letters_are_read_in_lower_case_with_one_more_column_for_any_sound():

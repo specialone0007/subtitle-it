@@ -70,6 +70,45 @@ fix makes more short sentences show as one cue.
   later than the matched lines on both sides of it is now dropped. On 27
   other films no line changed.
 
+## 0.26.0 (2026-12-22)
+
+Some subtitle files shorten quick speech: they drop a name or a short
+phrase before a sentence ("Mara, wait" becomes "Wait"). The Turkish
+followed the file, so you heard words that no line showed. Now the run
+compares the film's speech with the file, puts back the names and phrases
+that two speech models both hear, and translates them with the rest. The
+report lists each one, and any name or phrase that is still said with no
+line on screen.
+
+- New `spoken.py add`, in step 2 before `align.py read`: it lays
+  `words.json` beside the timing file's words, takes each whole phrase
+  only the film has, has the models of `align.py` write down the same
+  seconds on their own, and joins a confirmed phrase to its line or gives
+  it a line of its own. It writes `sources/<name>_spoken.srt`, the timing
+  file from there on, and `spoken.json`. A phrase counts only where the
+  file has nothing, beside sentences heard as the file writes them; where
+  the file words the speech its own way, nothing is added. Bare sounds,
+  fillers, repeats, songs, and phrases that make a line too long or too
+  fast stay out, and so does a sentence between two speakers' turns, which
+  may be either's.
+  The second model writes a to z only: a phrase with a number in it, or
+  a word in another script, is never added. Nor is one with two or more
+  names no spoken line of the file has, since noise and other languages
+  come out that way; the report lists it. Speech over a song line stays
+  out and is listed too. The words go in as Whisper wrote them, a
+  misspelled name too.
+- Line timing used to widen these gaps: a line shown early, over a
+  dropped name, moved to its own first word and left the name bare.
+  `transcribe.py cover` could not see it, since it runs before the lines
+  move and only weighs one file against another.
+- On one test film with a shortened track, 28 phrases went back in. On
+  six other films, 12 in all. The second model knew 96% of 250 phrases
+  said in that film and took 1 of 250 said elsewhere for one of them.
+- `retime.py check` lists the phrases heard while no line is on screen
+  (`said_with_no_line`), and the report puts them under "Check after
+  watching". A name counts on its own; another single word, and a filler
+  such as "Thank you", are passed over.
+
 ## 0.25.0 (2026-12-21)
 
 Many subtitle files hide a change of speaker: they name the two speakers

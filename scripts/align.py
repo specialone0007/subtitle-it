@@ -279,18 +279,21 @@ def dialogue_audio(video: Path, dest: Path) -> str:
     return said
 
 
+def piece(first: int, keep: int, context: int, samples: int) -> tuple[int, int, int, int]:
+    """The sound a model hears for `keep` frames from frame `first`, with
+    `context` frames on either side, as `pieces` gives it."""
+    left = min(context, first)
+    end = min(samples, (first + keep + context) * FRAME_SAMPLES + WINDOW_SAMPLES)
+    return (first - left) * FRAME_SAMPLES, end, left, keep
+
+
 def pieces(samples: int) -> list[tuple[int, int, int, int]]:
     """How a film of `samples` samples goes through a model: for each
     piece (first sample, end sample, frames to drop, frames to keep). A
     piece is CHUNK frames with CONTEXT frames of sound on either side, and
     the frames kept, laid end to end, are every frame of the film once."""
     total = max(0, (samples - WINDOW_SAMPLES) // FRAME_SAMPLES + 1)
-    out = []
-    for first in range(0, total, CHUNK):
-        left = min(CONTEXT, first)
-        end = min(samples, (first + CHUNK + CONTEXT) * FRAME_SAMPLES + WINDOW_SAMPLES)
-        out.append(((first - left) * FRAME_SAMPLES, end, left, min(CHUNK, total - first)))
-    return out
+    return [piece(first, min(CHUNK, total - first), CONTEXT, samples) for first in range(0, total, CHUNK)]
 
 
 def letter_columns(letters) -> dict[str, int]:
@@ -301,10 +304,11 @@ def letter_columns(letters) -> dict[str, int]:
     return labels
 
 
-def emissions(samples, name: str, device: str):
-    """The letter odds of the whole film from the model `name`, as (frames
-    x letters, log odds) with a last column, "*", that fits any sound, and
-    the model's letters by column."""
+def emissions(samples, name: str, device: str, cuts: list[tuple[int, int, int, int]] | None = None):
+    """The letter odds of the whole film from the model `name`, or of the
+    pieces in `cuts` laid end to end, as (frames x letters, log odds) with a
+    last column, "*", that fits any sound, and the model's letters by
+    column."""
     import numpy as np
     import torch
     import torchaudio.pipelines as pipes
@@ -320,7 +324,7 @@ def emissions(samples, name: str, device: str):
     model = model.to(device).eval()
     audio = torch.from_numpy(samples)
     parts = []
-    for a, b, drop, keep in pieces(len(audio)):
+    for a, b, drop, keep in pieces(len(audio)) if cuts is None else cuts:
         result.progress()
         with torch.inference_mode():
             em, _ = model(audio[a:b].unsqueeze(0).to(device))
