@@ -1222,7 +1222,10 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
         rest, found = rest[: m.start()] + "\x00" + rest[m.end() :], True
     # "(in Russian): Long story" says how the line is said, with a colon as
     # a label has: the colon goes with it, so no ": Long story" is left.
-    rest = re.sub(r"^\s*\x00\s*:\s*", "\x00", rest)
+    # Tags and other notes may stand before it.
+    m = re.match(r"((?:\s*(?:<[^>]+>|\{\\[^}]*\}|\x00))+)\s*:\s*", rest)
+    if m and "\x00" in m.group(1):
+        rest = m.group(1) + rest[m.end() :]
     if not re.search(r"\w", strip_tags(rest)) and re.search(r"[♪♫]", rest):
         rest, found = "", True  # music playing, no words: a sound description too
     if not found:
@@ -1233,7 +1236,7 @@ def clean_line(line: str, hi: bool = True) -> Cleaned:
     text = re.sub(r"(?:\s*\x00)+\s*", " ", text)
     text = re.sub(r"<(\w+)[^>]*>\s*</\1>", "", text)
     # No space left between an opening tag or the dash and the words.
-    text = re.sub(r"^((?:\s*<[^/>][^>]*>)*\s*(?:-\s)?)\s+", r"\1", text).strip()
+    text = re.sub(r"^((?:\s*<[^/>][^>]*>)*\s*(?:-\s(?:<[^/>][^>]*>)*)?)\s+", r"\1", text).strip()
     # "- (Laughs) - What?" keeps one dash, not "- - What?". Only a line
     # that began with a dialogue dash: "(sighs) --and then" keeps its "--".
     if lead.group("dash"):

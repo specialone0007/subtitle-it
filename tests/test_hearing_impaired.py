@@ -100,6 +100,9 @@ SPEECH_OR_TAG = [
     # How a line is said, with a colon as a label has: the colon goes too.
     ("(in Portuguese): Long story.", "Long story.", "(in Portuguese): Long story.", None),
     ("-(in Portuguese): Wait.", "- Wait.", "-(in Portuguese): Wait.", None),
+    ("- <i>(in Portuguese): Wait.</i>", "- <i>Wait.</i>", "- <i>(in Portuguese): Wait.</i>", None),
+    ("<i>(in Portuguese)</i>: Wait.", "Wait.", "<i>(in Portuguese)</i>: Wait.", None),
+    ("(quietly) (in Portuguese): Wait.", "Wait.", "(quietly) (in Portuguese): Wait.", None),
 ]
 
 

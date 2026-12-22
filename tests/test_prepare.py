@@ -229,6 +229,13 @@ def test_a_sentence_under_a_sound_with_a_speaker_dash_stays_apart(lines):
     assert prepare.one_sentence(_c(1, 1000, 1800, *lines), _c(2, 1900, 3500, "was in her coat."), True) is None
 
 
+@pytest.mark.parametrize("lines", [("And the only key", "(a door creaks open)"), ("And the only key (a door creaks open)",)])
+def test_a_sentence_with_a_sound_that_would_read_as_speech_stays_apart(lines):
+    # With words after it too, a description of three words or more counts
+    # as speech, so the joined line would say it.
+    assert prepare.one_sentence(_c(1, 1000, 1800, *lines), _c(2, 1900, 3500, "was in her coat."), True) is None
+
+
 def test_two_cues_that_are_not_one_short_sentence_stay_apart():
     # Not shown right after each other, or overlapping.
     assert _two("And the only key", "was in her coat.", gap=prepare.JOIN_GAP_MS + 1) is None

@@ -1036,6 +1036,10 @@ def one_sentence(a: srt.Cue, b: srt.Cue, hi: bool) -> list[str] | None:
     lines = srt.wrap(f"{first} {second}")
     if len(lines) > 2 or any(len(ln) > 42 for ln in lines):
         return None
+    # A sound in parentheses at the end of `a` reads as speech once words
+    # follow it: then the joined cue would say it.
+    if " ".join(srt.strip_hi(lines, hi)[0]).split() != f"{ta} {tb}".split():
+        return None
     return [f"<i>{ln}</i>" for ln in lines] if italic_a else lines
 
 
