@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.0 (2026-12-22)
 
 Fast scenes read better. On one 2024 film, 19 lines in 100 still read
 above 20 characters a second after the review, against 5 on the median
