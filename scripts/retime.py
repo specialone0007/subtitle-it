@@ -954,8 +954,8 @@ def vote(
 
 def _said_again(flat: list[tuple[int, int, str]], i: int, words: list[str], theirs: list[str]) -> int | None:
     """Where a line of these `words` starts again right after its opening is
-    said from flat[i] on; None when that is no repeat. `theirs` is what the
-    line before says."""
+    said from flat[i] on; None when that is no repeat, or when the line
+    before, which says `theirs`, says the words up to there too."""
 
     def run(at: int, skip: int = 0) -> int:
         """How many of the line's words are said from flat[at] on."""
@@ -965,11 +965,13 @@ def _said_again(flat: list[tuple[int, int, str]], i: int, words: list[str], thei
         n = run(i, skip)
         if n < (REPEAT_MIN_WORDS if skip else 1):
             continue
-        if any(theirs[x : x + n] == words[skip : skip + n] for x in range(len(theirs))):
-            continue
         for j in range(i + 1, i + n + 1):
-            if run(j) >= n:
-                return j
+            if run(j) < n:
+                continue
+            added = words[skip : skip + j - i]
+            if any(theirs[x : x + j - i] == added for x in range(len(theirs))):
+                break
+            return j
     return None
 
 
@@ -997,13 +999,14 @@ def said_twice(
         for i in range(bisect.bisect_left(times, floor - ahead), bisect.bisect_right(times, start - REPEAT_GAIN_MS - ahead)):
             first = max(flat[i][0], flat[i][1] - FIRST_WORD_MAX_MS) + ahead
             j = _said_again(flat, i, words, theirs)
-            if j is None or not floor <= first <= start - REPEAT_GAIN_MS:
+            begin = max(first, c.start)
+            if j is None or first < floor or begin > start - REPEAT_GAIN_MS:
                 continue
             while (later := _said_again(flat, j, words, theirs)) is not None:
                 j = later
             # The last time it is said is the one the models found.
             if abs(flat[j][0] + ahead - start) <= HEARD_FAR_MS:
-                out[c.n] = (max(first, c.start), end)
+                out[c.n] = (begin, end)
                 break
     return out
 

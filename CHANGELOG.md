@@ -13,10 +13,8 @@ for the second one. It now starts the first time the words are said.
   subtitle file's own time.
 - Words that the line before also says are left alone, since they may be
   the last speaker's.
-- On 31 films with 38,398 lines placed on the soundtrack, this moves 34
-  lines on 13 films, by 0.6 seconds at the median and 1.7 at most. In the
-  transcript, 32 of them are such a repeat. The other two keep the file's
-  own time.
+- On 31 films with 38,398 lines placed on the soundtrack, this moves 31
+  lines on 13 films, by 0.6 seconds at the median and 1.7 at most.
 - `sound.said_twice` in the plan counts these lines.
 
 ## 0.27.1 (2026-12-23)

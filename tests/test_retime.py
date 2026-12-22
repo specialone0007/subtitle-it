@@ -624,6 +624,45 @@ def test_words_that_are_no_repeat_leave_a_line_on_its_speech(line, spoken, copy,
     assert _repeated(line, spoken, copy, before=before) == (copy * STEP - retime.LEAD_MS, 0)
 
 
+def _again(line, spoken, copy, before="Come with me.", before_at=0, step=STEP, shown=0):
+    """How far from the first word of `spoken` said_twice starts the line,
+    None when it leaves it alone. The models hear the line at word `copy`
+    and the line before it at word `before_at`."""
+    at = 10_000
+    flat = [(at + k * step, at + k * step + WORD, w) for k, w in enumerate(spoken.split())]
+    cues = [_cue(1, at - 300, at + 900, before), _cue(2, at + shown, at + shown + 2000, line)]
+    heard = {1: (at + before_at * step, at + 900), 2: (at + copy * step, at + 4000)}
+    got = retime.said_twice(cues, flat, heard, 0)
+    return got[2][0] - at if got else None
+
+
+@pytest.mark.parametrize(
+    "line, spoken, copy, before, step",
+    [
+        ("No, no, we cannot stay.", "no no no we cannot stay", 1, "No.", 400),
+        ("Come on, come on, we must go.", "come on come on come on we must go", 2, "Come on.", STEP),
+    ],
+)
+def test_the_last_speakers_word_is_no_first_time_of_a_line_that_repeats_it(line, spoken, copy, before, step):
+    assert _again(line, spoken, copy, before=before, step=step) is None
+    assert _again(line, spoken, copy, step=step) == 0
+
+
+def test_a_first_time_said_before_the_line_before_begins_is_not_used():
+    assert _again("Stay here.", "stay here stay here", 2) == 0
+    assert _again("Stay here.", "stay here stay here", 2, before_at=1) is None
+
+
+def test_a_repeat_that_ends_far_from_where_the_line_was_heard_is_not_used():
+    assert _again("No, we cannot stay.", "no no no we cannot stay", 2, step=400) == 0
+    assert _again("No, we cannot stay.", "no no no no no we cannot stay", 2, step=400) is None
+
+
+def test_a_line_said_twice_moves_only_when_it_gains_enough_from_its_own_time():
+    assert _again("Stay here.", "stay here stay here", 2, shown=200) == 200
+    assert _again("Stay here.", "stay here stay here", 2, shown=240) is None
+
+
 def test_the_line_before_ends_sooner_to_make_room_while_it_can_still_be_read():
     a, b = _cue(1, 10_000, 12_000, "One."), _cue(2, 12_000, 14_000, "Two.")
     # Line 2 is said from 11.5 s. Line 1, not heard, gives up 600 ms.
