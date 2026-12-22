@@ -39,7 +39,7 @@ session uses.
 Anything with one right answer is a script. Anything that needs a feel
 for language is an agent.
 
-![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as nine kinds of agent](docs/assets/cast.svg)
+![The cast: the scripts are plain Python, the local models listen to the audio on your machine, and Claude does the language work as ten kinds of agent](docs/assets/cast.svg)
 
 Three things follow from that split:
 
@@ -55,7 +55,7 @@ Three things follow from that split:
 | Folder | What is there |
 | --- | --- |
 | `skills/` | The two commands, `translate` and `learn`, and the Turkish language rules |
-| `agents/` | The nine agent types: their instructions and allowed tools |
+| `agents/` | The ten agent types: their instructions and allowed tools |
 | `scripts/` | The Python scripts, one job each |
 | `tests/` | The pytest suite |
 | `docs/assets/` | The pictures in the README and on this page |
@@ -82,10 +82,11 @@ copies.
 | `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
 | `screen.py` | Read the picture with ffmpeg: frames for on-screen text, the cut to black |
+| `burned.py` | Find subtitles burned into the picture, so the lines said over them cover them |
 | `prepare.py` | Build the work folder and the chunks |
 | `overlaps.py` | One subtitle on screen at a time: sort the lines shown together, apply the judge's answers |
 | `bible.py` | Questions, blind comparison and judging for the film bible; adds the voices |
-| `assemble.py` | Join, check, cut review and listen parts, deliver |
+| `assemble.py` | Join, check, cut review, listen and fast-line parts, deliver |
 | `layout.py` | Lay out each cue as it is shown: lines, splits, time on screen |
 | `turkish.py` | Turkish rules as code: where a line may break, spelling, name suffixes, imperial units |
 | `questions.py` | Find a question the Turkish no longer asks |
@@ -114,6 +115,7 @@ instructions and your `CLAUDE.md` files.
 | Translator | 6–7, 9, 10 | Translates one chunk; fixes cues that fail a check |
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's edits |
 | Listener | 11 | Reads the Turkish as a native viewer and rewrites lines that sound translated |
+| Condenser | 11b | Makes the lines of a fast scene readable: shorter wording, careful cuts, two cues shown as one |
 
 ## How a run works
 
@@ -241,6 +243,12 @@ One model alone is sometimes wrong and sure of itself. So a film in
 English is read by two models that were trained apart, and a line counts
 as *heard* only when they agree, or when Whisper backs one of them.
 
+**A second, closer listen.** Where people talk over each other, the first
+listen often lands on someone else's words. So a scene that runs late is
+moved back first, and both models then listen again close to each line,
+apart and as one. The lines the first listen left unsure go to a vote
+(`retime.vote`).
+
 **Two witnesses for every other line.** `retime.py plan` asks where
 Whisper heard the line's own words, and which start the subtitle files
 in other languages share. A subtitler may show a line early on purpose,
@@ -248,8 +256,8 @@ on a picture cut. So a shared start is never overruled, unless the line
 and its words do not meet at all.
 
 **Late is the worst kind.** The viewer hears a late line before they can
-read it. So a heard line may start a little early, and late only while
-the line before it is still being said. `retime.py check` measures the
+read it. So a heard line may start a little early, and late only when
+the line before it would be gone before it can be read. `retime.py check` measures the
 delivered file, and the report counts late and early lines apart.
 
 **What a move never does.** It never changes the order of the lines, and
@@ -431,7 +439,7 @@ wins, and the check shows its reason to the reviewer.
 | Reading speed | A cue reads above 17 characters a second, even when the source is as fast |
 | `only the Turkish is fast` | The same, and the source reads at 17 or less |
 | `above the ceiling` | A cue reads above 25 characters a second, which no viewer can follow |
-| `cut below the ceiling` | A reviewer cut content from a line that was not above the ceiling |
+| `cut below the ceiling` | A reviewer cut content from a line that was not above the ceiling, or a condenser from one not above 20 characters a second |
 | `ve opening` | A line opens with "Ve" |
 | `stray italics` | The Turkish keeps italics on a single word beside plain ones |
 | `infinitive command` | A one-line cue is a bare infinitive, such as "Durmak." |
@@ -470,6 +478,34 @@ wins, and the check shows its reason to the reviewer.
 
 ![Two cues before and after the layout script. A cue whose second line starts with "diye" is rewrapped so the break reads well. A cue with two speakers, where the first line is over 42 characters, is split at the speaker change into one cue per speaker](docs/assets/act3-layout.svg)
 
+A fast cue gets more time in three ways, and its reading speed is
+measured over the time it is shown:
+
+- **Longer.** It stays up to half a second into the silence after it.
+- **Sooner.** Still above 17 characters a second, it starts up to half a
+  second sooner: into the silence before it, and into the spare time of
+  a slower cue before it, which ends sooner but still reads at 17 and
+  stays a second on screen. A line whose words line timing heard starts at most a
+  quarter second before them, so it does not replace a line still being
+  said. Text on screen never moves.
+- **Shown as one.** Two cues back to back, a quarter of a second apart at
+  most, become one cue when the faster reads above 17 and one cue reads
+  slower than it. Who speaks decides how it is laid out, one speaker's
+  text on two lines or two speakers on a dash line each, so a pair is
+  joined only when that is known: one speaker's sentence runs on, both
+  cues carry a speaker's name, or a condenser names the pair (step 11b),
+  never the audio's voices alone. `cue_map.json` leads such a cue to its
+  first work cue and lists the other under `with`.
+
+A line said over subtitles burned into the picture, as some videos carry
+for lines in another language, is shown for as long as they are, 7
+seconds at most, so the Turkish or a TV's subtitle box covers them. The
+line before ends sooner for it only as it would for a fast line, still
+readable and a second on screen, and text on screen never moves.
+`burned.py` finds them from the picture, and the run looks at a sheet of
+its frames before any line moves, since a still shot of a bright shape
+can look like text.
+
 **Cue numbers.** The draft is numbered from 1, and `cue_map.json` leads
 each draft cue back to the timing file's cue. `delivered_map.json` does
 the same for the delivered file, whose numbers move up by one when
@@ -480,7 +516,7 @@ numbers.
 
 ![Act 4 of 4: review, listen and deliver](docs/assets/act-4.svg)
 
-The translation is read twice, in two different ways, and then delivered.
+The translation is read twice in full, in two different ways, its fastest lines once more, and then delivered.
 
 ![Three film frames for steps 10 to 12. Review: a reviewer reads every Turkish line next to its source and finds a line where the name is missing. Listen: a listener reads the Turkish first, as a viewer does, and rewrites a line that sounds translated. Deliver: Harbour Lights.srt is written next to Harbour Lights.mkv, and report.md lists what to check after watching](docs/assets/act4-storyboard.svg)
 
@@ -508,10 +544,11 @@ cases:
 - **Meaning comes before reading speed.** A fast line is shortened only
   by rephrasing or dropping filler, never by dropping a clause, a
   question, a name or a second sentence.
-- **The ceiling is the one exception.** A line above the ceiling cannot
-  be read at all, so its reviewer brings it down, by wording first and
-  then by dropping detail the scene does not need. The report lists each
-  cut under "Shortened on purpose".
+- **Lines too fast to read are the exception.** A line above the ceiling
+  cannot be read at all, so its reviewer brings it down, by wording first
+  and then by dropping detail the scene does not need, and in step 11b a
+  condenser may do the same above 20 characters a second. The report
+  lists each cut under "Shortened on purpose".
 
 
 #### Step 11: Listen
@@ -538,6 +575,30 @@ what a reviewer cut.
 line before it and the listener's reason. It keeps the edit, or writes
 the old line back. It never writes a third version, which no check would
 see.
+
+#### Step 11b: Fast lines
+
+Some scenes talk faster than anyone can read: a quarrel, people shouting
+over each other, and the review leaves many of their lines above 20
+characters a second.
+
+`assemble.py fastparts` takes every line shown above 20, with three cues
+of context on each side. A condenser reads each scene and, in this
+order:
+
+1. words a fast line shorter, keeping everything said;
+2. names two cues back to back to show as one, with who says them;
+3. on a line above 20 only, leaves content out: repeated swearing first,
+   keeping the strongest swear of a turn, then repeats, a minor turn of
+   a two-speaker cue, then detail the scene does not need. Each cut gets
+   a `#short:` line, and the report lists it under "Shortened on
+   purpose".
+
+17 a second stays the target, and the ceiling at 25 still holds for the
+review. **The gate**, `assemble.py fastgate`, drops an edit on a line the
+part did not offer, one that grows a line, a cut on a line at 20 or
+less, and any edit or pair that breaks a check, as the listener's gate
+does. It counts the lines above 17, 20 and 25 before and after.
 
 #### Step 12: Deliver
 

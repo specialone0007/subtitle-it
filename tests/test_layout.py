@@ -287,28 +287,29 @@ def _fast_work(tmp_path: Path, next_start: str) -> Path:
     return w
 
 
-def test_check_shows_a_fast_cue_longer_and_measures_it_over_that_time(tmp_path: Path):
+def test_check_shows_a_fast_cue_longer_and_sooner_and_measures_it_over_that_time(tmp_path: Path):
     w = _fast_work(tmp_path, "00:00:10,000")
     r = assemble.run_checks(w)
     assert r["hard_fail_count"] == 0, r["hard"]
-    assert r["extended_cues"] == 1
+    assert r["extended_cues"] == 1 and r["led_cues"] == 1
     draft, _ = srt.parse(w / "draft.tr.srt")
-    # Half a second more, the start as written; the next cue is untouched.
-    assert draft[0].ts == "00:00:01,000 --> 00:00:03,500"
+    # Half a second more, then sooner until its 47 characters read at 17
+    # a second; the next cue is untouched.
+    assert draft[0].ts == "00:00:00,735 --> 00:00:03,500"
     assert draft[1].ts == "00:00:10,000 --> 00:00:12,000"
-    # 47 characters over 2.5 s, the source's 25 over the same time.
-    assert [x["detail"] for x in r["warnings"] if x["check"] == "reading speed"] == [
-        f"18.8 chars/s, source 10.0; {assemble.TURKISH_ONLY_FAST}"
-    ]
+    assert [x for x in r["warnings"] if x["check"] == "reading speed"] == []
 
 
 def test_check_never_runs_a_fast_cue_into_the_next_one(tmp_path: Path):
     w = _fast_work(tmp_path, "00:00:03,100")
     r = assemble.run_checks(w)
-    assert r["extended_cues"] == 0
+    assert r["extended_cues"] == 0 and r["led_cues"] == 1
     draft, _ = srt.parse(w / "draft.tr.srt")
-    assert draft[0].ts == "00:00:01,000 --> 00:00:03,000"
-    assert [x["detail"][:4] for x in r["warnings"] if x["check"] == "reading speed"] == ["23.5"]
+    # Half a second sooner at most: 47 characters over 2.5 s.
+    assert draft[0].ts == "00:00:00,500 --> 00:00:03,000"
+    assert [x["detail"] for x in r["warnings"] if x["check"] == "reading speed"] == [
+        f"18.8 chars/s, source 10.0; {assemble.TURKISH_ONLY_FAST}"
+    ]
 
 
 def _cues(*spans: tuple[int, int]) -> list[srt.Cue]:

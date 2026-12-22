@@ -37,12 +37,12 @@ def test_agents_keep_a_short_tool_list_and_skip_claude_md():
         assert tools <= ALLOWED_TOOLS, f"{path.name}: {tools - ALLOWED_TOOLS}"
 
 
-def test_only_the_translator_reviewer_and_listener_set_their_own_effort():
+def test_only_the_agents_that_work_line_by_line_set_their_own_effort():
     # The translators (and the fix rounds, which use the same agent) run at
-    # medium effort, and so do the part reviewers and the listeners; every
-    # other agent takes the session's effort.
+    # medium effort, and so do the part reviewers, the listeners and the
+    # condensers; every other agent takes the session's effort.
     efforts = {p.stem: fm["effort"] for p in AGENTS.glob("*.md") if "effort" in (fm := frontmatter(p))}
-    assert efforts == {"translator": "medium", "reviewer": "medium", "listener": "medium"}
+    assert efforts == {"translator": "medium", "reviewer": "medium", "listener": "medium", "condenser": "medium"}
 
 
 def test_only_the_judge_runs_commands():
@@ -170,11 +170,12 @@ def test_the_reviewer_puts_natural_turkish_before_reading_speed():
     assert "never by a stiffer shape" in only_tr and "kept on purpose" in only_tr
 
 
-def test_only_the_reviewer_may_cut_a_line_and_only_above_the_ceiling():
+def test_only_the_reviewer_and_the_condenser_may_cut_a_line():
     # A pilot on 81 real lines above the ceiling: 75 came down by wording
     # and filler alone, 6 needed a real cut. So the cutting steps are the
-    # reviewer's, on a line its part file marks, and no other agent reads
-    # them: the pack every agent reads does not hold them.
+    # reviewer's above the ceiling and the condenser's above 20, each on a
+    # line its part file marks, and no other agent reads them: the pack
+    # every agent reads does not hold them.
     reviewer = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     q7 = reviewer.split("7. **Too fast?**")[1].split("\n\n")[0]
     above = next(ln for ln in q7.split("\n") if f'starts "{assemble.ABOVE_CEILING}"' in ln)
@@ -236,3 +237,22 @@ def test_the_overlap_judge_writes_what_apply_reads():
     for reason in prepare.OVERLAP_LEFT_OUT:
         assert f"`{reason}`" in text
     assert f"{overlaps.MIN_MS} ms" in text
+
+
+def test_the_condenser_cuts_only_a_line_marked_cut_swearing_first():
+    # One 2024 film: 19 lines in 100 still read above 20 a second after
+    # the review, against 5 on the median professional Turkish track,
+    # whose fast lines drop filler swearing and keep each line's point.
+    text = (AGENTS / "condenser.md").read_text(encoding="utf-8")
+    steps = text.split("## What to do, in this order")[1].split("## Keep")[0]
+    wording, joins, cut = (steps.index(s) for s in ("**A shorter wording", "**Two cues as one**", "On a `cut` line only"))
+    assert wording < joins < cut
+    order = [steps.index(s) for s in ("Repeated swearing", "Repeats:", "A minor turn", "Detail the viewer")]
+    assert order == sorted(order) and "strongest swear once" in steps
+    assert "`#short: <what was left out>`" in steps and "The point never goes" in steps
+    assert "short on purpose" in text and "left-out line" in text and '"..."' in text
+    assert f"`{assemble.FAST_CUT}`" in text and f"`{assemble.FAST_REWORD}`" in text
+    # The join file is what `fastgate` and `check` read.
+    example = text.split("`412 413 two`")[0][-200:]
+    assert "`one`" in example and "`two`" in example
+    assert assemble.read_join_file.__doc__ and assemble.JOIN_LINE_RE.match("412 413 two")

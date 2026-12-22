@@ -18,7 +18,7 @@
 # ///
 """Where in the soundtrack each line is said.
 
-    uv run align.py read --video V --work W --timing T [--language xx]
+    uv run align.py read --video V --work W --timing T [--words W/words.json] [--language xx]
 
 Whisper writes down what it hears and its word times come with that
 guess: on three films its word starts sat about a quarter of a second
@@ -37,9 +37,19 @@ apart (MODELS); `retime.py plan` trusts a line both put at the same
 moment. Any other language is read by the one model that knows it, and
 `plan` asks Whisper to back each reading.
 
+With --words (`transcribe.py words`), a film read by two models is
+listened to once more. Each scene the timing file runs late in first
+moves back, as `plan` will move it (retime.scene_times), and each line is
+then looked for close to its new time: by each model apart (CLOSE), and
+by the two read as one (TOGETHER). In a crowded scene the wide first look
+often lands on someone else's words. `plan` puts the lines the first
+listen left unsure to a vote of both. The models run once either way, so
+this adds a minute or two.
+
 The result is W/aligned.json: for each spoken line the (start ms, end ms,
-score) each model found, the model to trust first coming first. It is
-kept for the same video, timing file and models. Both models are
+score) each model found, the model to trust first coming first, and under
+`again` the second listen by the reader's name. It is
+kept for the same video, timing file, transcript and models. Both models are
 downloaded the first time (about 1.2 GB each). A film takes about five
 minutes on a GPU; on a CPU about a quarter of its length for each model.
 Nothing leaves the machine. Progress goes to stderr.
@@ -59,6 +69,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
+import retime  # noqa: E402
 import speakers  # noqa: E402
 import srt  # noqa: E402
 import transcribe  # noqa: E402
@@ -68,7 +79,7 @@ ALIGNED_FILE = "aligned.json"
 # The models, by the name the result gives them. "english" knows English
 # only; "many" (Meta's MMS aligner) was trained on over a thousand
 # languages written in Latin letters.
-ENGLISH, MANY = "english", "many"
+ENGLISH, MANY, TOGETHER = retime.ENGLISH, retime.MANY, retime.TOGETHER
 MODELS = {"en": (ENGLISH, MANY)}
 OTHER = (MANY,)
 
@@ -77,10 +88,15 @@ SAMPLE_RATE = 16000
 # A line is looked for this far before its start and after its end.
 PAD_MS = 4000
 # Lines read together, so each keeps its place among its neighbours. A
-# silence longer than RUN_GAP_MS ends a group: lines either side of it
+# silence longer than twice PAD_MS ends a group: lines either side of it
 # have nothing to say about each other.
 SPAN = 5
-RUN_GAP_MS = 2 * PAD_MS
+# The second listen, as (lines read together, how far a line is looked for).
+# On one 2024 film, of 405 lines in its crowded scenes the two models agreed
+# on the right start of 41 in the first listen and 105 in this one. Reading
+# around the moved times without looking closer gave 41 again.
+CLOSE = (9, 1000)
+AS_ONE = (20, 1500)
 # The sound goes through a model in pieces of CHUNK frames, with CONTEXT
 # frames either side that are heard and then dropped.
 CHUNK = 1500
@@ -168,32 +184,35 @@ def viterbi(em, tokens: list[int], blank: int = 0, lo: list[int] | None = None, 
     return [(int(a), int(b) + 1, float(p / (b - a + 1))) for a, b, p in zip(first, last, total)]
 
 
-def groups(cues: list[srt.Cue]) -> list[list[srt.Cue]]:
-    """The cues in the groups they are read in: SPAN neighbours at most,
-    never across a silence longer than RUN_GAP_MS."""
+def groups(cues: list[srt.Cue], span: int = SPAN, pad: int = PAD_MS) -> list[list[srt.Cue]]:
+    """The cues in the groups they are read in: `span` neighbours at most,
+    never across a silence longer than twice `pad`."""
     out: list[list[srt.Cue]] = []
     for c in sorted(cues, key=lambda c: (c.start, c.n)):
-        if out and len(out[-1]) < SPAN and c.start - max(x.end for x in out[-1]) <= RUN_GAP_MS:
+        if out and len(out[-1]) < span and c.start - max(x.end for x in out[-1]) <= 2 * pad:
             out[-1].append(c)
         else:
             out.append([c])
     return out
 
 
-def read_lines(em, labels: dict[str, int], cues: list[srt.Cue]) -> dict[int, tuple[int, int, float]]:
+def read_lines(
+    em, labels: dict[str, int], cues: list[srt.Cue], span: int = SPAN, pad: int = PAD_MS
+) -> dict[int, tuple[int, int, float]]:
     """(start ms, end ms, score) for each cue the model could place. `em`
     is the film's letter odds, one row for every FRAME_MS; `labels` maps
     each letter to its column, "*" to the column that fits any sound and
     "|", when the model has it, to the gap between words. A group is laid
     as: anything, the first line's letters, anything, the next line's
-    letters, and so on; each line's letters may sit only within PAD_MS of
-    the line's own times. The score is the mean odds of its letters."""
+    letters, and so on; each line's letters may sit only within `pad` of
+    the line's own times, and `span` lines at most are read together. The
+    score is the mean odds of its letters."""
     star, gap = labels["*"], labels.get("|")
     said = {c.n: spell(c, labels) for c in cues}
     out: dict[int, tuple[int, int, float]] = {}
-    for group in groups([c for c in cues if said[c.n]]):
-        a = max(0, (group[0].start - PAD_MS) // FRAME_MS)
-        b = min(len(em), (max(c.end for c in group) + PAD_MS) // FRAME_MS + 1)
+    for group in groups([c for c in cues if said[c.n]], span, pad):
+        a = max(0, (group[0].start - pad) // FRAME_MS)
+        b = min(len(em), (max(c.end for c in group) + pad) // FRAME_MS + 1)
         if b - a < 2:
             continue
         end = b - a - 1
@@ -204,8 +223,8 @@ def read_lines(em, labels: dict[str, int], cues: list[srt.Cue]) -> dict[int, tup
                 flat += ([gap] if k and gap is not None else []) + word
             where[c.n] = (len(tokens), len(tokens) + len(flat))
             tokens += [*flat, star]
-            first = min(end, max(0, (c.start - PAD_MS) // FRAME_MS - a))
-            last = max(first, min(end, (c.end + PAD_MS) // FRAME_MS - a))
+            first = min(end, max(0, (c.start - pad) // FRAME_MS - a))
+            last = max(first, min(end, (c.end + pad) // FRAME_MS - a))
             lo += [first] * len(flat) + [0]
             hi += [last] * len(flat) + [end]
         got = viterbi(em[a:b], tokens, 0, lo, hi)
@@ -216,6 +235,21 @@ def read_lines(em, labels: dict[str, int], cues: list[srt.Cue]) -> dict[int, tup
             score = sum(x[2] for x in part) / len(part)
             out[n] = ((a + part[0][0]) * FRAME_MS, (a + part[-1][1]) * FRAME_MS, round(score, 3))
     return out
+
+
+def as_one(first, first_labels: dict[str, int], second, second_labels: dict[str, int]):
+    """Two models' letter odds as one model's: for each frame the mean of
+    their log odds, over the letters both know, with "*" still fitting any
+    sound. Where one model hears nothing clear, the other's letters stand
+    out, and a moment both like beats one only one of them likes."""
+    import numpy as np
+
+    frames = min(len(first), len(second))
+    known = sorted(ch for ch in set(first_labels) & set(second_labels) if ch.isalpha() or ch == "'")
+    columns = [(first[:frames, 0] + second[:frames, 0]) / 2]
+    columns += [(first[:frames, first_labels[ch]] + second[:frames, second_labels[ch]]) / 2 for ch in known]
+    columns.append((first[:frames, first_labels["*"]] + second[:frames, second_labels["*"]]) / 2)
+    return np.stack(columns, axis=1), letter_columns(["-", *known])
 
 
 def dialogue_audio(video: Path, dest: Path) -> str:
@@ -309,10 +343,11 @@ def models_for(language: str | None) -> tuple[str, ...]:
     return MODELS.get((language or "").strip().lower().split("-")[0], OTHER)
 
 
-def read(video: Path, work: Path, timing_path: Path, language: str | None) -> dict:
+def read(video: Path, work: Path, timing_path: Path, language: str | None, words_path: Path | None = None) -> dict:
     """Read every spoken line of the timing file in the film's sound, and
     save the readings as W/aligned.json; or read that file again when it
-    was made for this video, timing file and models."""
+    was made for this video, timing file, transcript and models. With the
+    transcript, a film two models read is listened to twice."""
     names = models_for(language)
     dest = work / ALIGNED_FILE
     key = {
@@ -320,6 +355,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None) -> di
         "size": video.stat().st_size,
         "timing_sha1": hashlib.sha1(timing_path.read_bytes()).hexdigest(),
         "models": list(names),
+        "words_sha1": hashlib.sha1(words_path.read_bytes()).hexdigest() if words_path and len(names) > 1 else None,
     }
     cues, _ = srt.parse(timing_path)
     spoken = sum(1 for c in cues if transcribe.cue_words(c))
@@ -333,6 +369,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None) -> di
             "spoken": spoken,
             "lines": len(lines),
             "read_by_all": sum(1 for rs in lines.values() if len(rs) == len(names)),
+            "listened_twice": bool(found.get("again")),
         }
 
     if dest.exists():
@@ -348,6 +385,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None) -> di
         audio = dialogue_audio(video, Path(tmp) / "dialogue.wav")
         samples = speakers.read_wav(Path(tmp) / "dialogue.wav")
     lines: dict[int, list] = {}
+    sounds = {}
     device = "cpu"
     for name in names:
         speakers._say(f"align: reading the film with the {name} model (about a minute on a GPU, far longer on a CPU)")
@@ -355,13 +393,28 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None) -> di
         speakers._say(f"align: placing {spoken} lines")
         for n, reading in read_lines(em, labels, cues).items():
             lines.setdefault(n, []).append(list(reading))
+        if key["words_sha1"]:
+            sounds[name] = (em, labels)
         del em
+    again: dict[int, dict[str, list]] = {}
+    if sounds:
+        speakers._say("align: listening again, closer to each line")
+        flat = retime.flatten(transcribe.read_words(words_path))
+        near, _ = retime.scene_times(cues, flat, {n: [tuple(x) for x in rs] for n, rs in lines.items()})
+        (first, first_labels), (second, second_labels) = (sounds[name] for name in names)
+        listens = [(name, *sounds[name], CLOSE) for name in names]
+        listens.append((TOGETHER, *as_one(first, first_labels, second, second_labels), AS_ONE))
+        for name, em, labels, (span, pad) in listens:
+            result.progress()
+            for n, reading in read_lines(em, labels, near, span, pad).items():
+                again.setdefault(n, {})[name] = list(reading)
     out = {
         **key,
         "device": device,
         "audio": audio,
         "seconds": round(time.time() - began),
         "lines": {str(n): rs for n, rs in sorted(lines.items())},
+        "again": {str(n): rs for n, rs in sorted(again.items())},
     }
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
@@ -378,11 +431,12 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument(
         "--timing", type=result.path, required=True, help="the timing file as `prepare.py build` gets it, after any shift"
     )
+    a.add_argument("--words", type=result.path, help="W/words.json from `transcribe.py words`: listen a second time, closer")
     a.add_argument("--language", help="the timing file's language, which must be the one the film is spoken in")
     result.add_argument(p)
     args = result.parse(p, argv)
     with result.busy(args.work, "align-read"):
-        found = read(args.video, args.work, args.timing, args.language)
+        found = read(args.video, args.work, args.timing, args.language, args.words)
     result.emit(found, args.result)
 
 

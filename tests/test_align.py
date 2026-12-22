@@ -179,6 +179,45 @@ def test_the_readings_are_kept_for_the_same_video_timing_file_and_models(tmp_pat
     assert align.read(video, tmp_path / "w", timing, "fr")["models"] == [align.MANY] and len(calls) == 5
 
 
+def test_two_models_read_as_one_find_a_line_each_hears_only_in_part():
+    # One model hears the first word, the other the second; the letter
+    # columns stand in another order in the second model.
+    other = {ch: i for i, ch in enumerate(["-", *sorted(LETTERS[1:-1], reverse=True)])}
+    other["*"] = len(other)
+    a = _sound(20_000, {8_000: "north"})
+    b = np.full((len(a), len(other)), QUIET, dtype=np.float32)
+    heard = _sound(20_000, {8_000 + 12 * align.FRAME_MS: "gate"})
+    for ch, i in other.items():
+        b[:, i] = heard[:, LABELS[ch]]
+    em, labels = align.as_one(a, LABELS, b, other)
+    assert labels["*"] == em.shape[1] - 1 and "|" not in labels
+    got = align.read_lines(em, labels, [_cue(1, 8_500, 10_000, "North gate.")], *align.AS_ONE)
+    assert abs(got[1][0] - 8_000) <= align.FRAME_MS
+
+
+def test_the_second_listen_looks_close_to_the_line():
+    # The same words are said on the line and, louder to the model, 3 s on.
+    cues = [_cue(1, 10_000, 11_000, "Come on.")]
+    em = _sound(30_000, {10_100: "come on", 13_000: "come on"})
+    em[10_100 // align.FRAME_MS : 10_600 // align.FRAME_MS] -= 0.5
+    assert align.read_lines(em, LABELS, cues)[1][0] == 13_000
+    assert align.read_lines(em, LABELS, cues, *align.CLOSE)[1][0] == 10_100
+
+
+def test_an_english_film_with_a_transcript_is_listened_to_twice(tmp_path: Path, monkeypatch):
+    video, timing, calls = _film(tmp_path, monkeypatch)
+    words = tmp_path / "words.json"
+    words.write_text(json.dumps({"words": []}), encoding="utf-8")
+    out = align.read(video, tmp_path / "w", timing, "en", words)
+    saved = json.loads((tmp_path / "w" / "aligned.json").read_text(encoding="utf-8"))
+    assert out["listened_twice"] is True and len(calls) == 2  # the models still run once each
+    assert list(saved["again"]) == ["1"] and set(saved["again"]["1"]) == {align.ENGLISH, align.MANY, align.TOGETHER}
+    assert align.read(video, tmp_path / "w", timing, "en", words)["cached"] is True
+    # Without the transcript, or for a film one model reads, there is one listen.
+    assert align.read(video, tmp_path / "w", timing, "en")["listened_twice"] is False
+    assert align.read(video, tmp_path / "w", timing, "fr", words)["listened_twice"] is False
+
+
 def test_main_prints_and_saves_the_result(tmp_path: Path, monkeypatch, capsys):
     video, timing, _ = _film(tmp_path, monkeypatch)
     args = ["read", "--video", str(video), "--work", str(tmp_path / "w"), "--timing", str(timing), "--language", "en"]

@@ -630,7 +630,8 @@ def test_check_holds_a_cut_line_to_its_room_and_a_closed_one_to_its_dots(applied
     out = assemble.run_checks(applied)
     assert out["hard_fail_count"] == 0, out["hard"]
     assert out["overlapping"] == [] and out["overlap_lines_left_out"] == 10
-    _translate(applied, {430: "Liman ışıkları yanıyor, tekneler de.", 73: "Liman ışıkları."})
+    # Shown half a second sooner, the cut line holds 36 characters at most.
+    _translate(applied, {430: "Liman ışıkları yanıyor, tekneler limana dönüyor.", 73: "Liman ışıkları."})
     hard = {(x["cue"], x["check"]) for x in assemble.run_checks(applied)["hard"]}
     assert hard == {(N[430], "overlap cut"), (N[73], "overlap close")}
 

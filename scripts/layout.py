@@ -18,6 +18,13 @@ layout:
 - A cue whose Turkish reads above MAX_CPS over its own time stays on
   screen a little longer, into the silence before the next cue
   (`available_end`). In a split cue the extra time goes to the last part.
+- A cue still above MAX_CPS starts a little sooner (`schedule`): into the
+  silence before it, and past that into the spare time of a slow cue
+  before it, which then ends sooner. A cue whose words line timing heard
+  in the soundtrack starts at most SPEECH_LEAD_MS before them.
+- Two short cues shown back to back may be shown as one cue
+  (`merged_lines`): one speaker's text on at most two lines, or two
+  speakers on a line each. `assemble.py check` decides which pairs.
 
 What cannot be laid out this way is a problem for the fix round, which
 shortens the text.
@@ -50,6 +57,21 @@ MAX_GAP_MS = 250
 # never longer than MAX_SHOWN_MS in all.
 MAX_EXTRA_MS = 500
 MAX_SHOWN_MS = 7000
+# A fast cue may start at most this much before its own start. The words
+# are still said while it is on screen; professional Turkish tracks lead
+# fast lines the same way.
+MAX_LEAD_MS = 500
+# A fast cue whose first words were heard in the soundtrack (`Slot.said`)
+# starts at most this much before them. Further ahead, it takes the screen
+# from the line before while that line is still being said: on one very
+# fast 2024 film the full half second showed 153 of 1354 measured lines
+# more than this before their words, and this limit left 59.
+SPEECH_LEAD_MS = 250
+# A cue that ends sooner so the next one can start sooner keeps at least
+# this long on screen, and still reads at MAX_CPS at most.
+MIN_SHOWN_MS = 1000
+# Two cues at most this far apart may be shown as one (`merged_lines`).
+MERGE_GAP_MS = 250
 ITALIC_LINE_RE = re.compile(r"^\s*<i>(?P<inner>(?:(?!</?i>).)*)</i>\s*$", re.I)
 
 
@@ -58,6 +80,27 @@ class Part:
     start: int
     end: int
     lines: list[str]
+
+
+@dataclass
+class Slot:
+    """One cue as it is shown: its own time, its length as the reading
+    speed check counts it, whether it may start sooner (`lead`), whether
+    it may end sooner for the cue after it (`lend`) and, when line timing
+    heard its first words in the soundtrack, when they are said (`said`),
+    and when subtitles burned into the picture show while it is said, the
+    time they are on screen (`burned`). `schedule` sets the time it is
+    shown."""
+
+    start: int
+    end: int
+    chars: int
+    lead: bool = True
+    lend: bool = True
+    said: int | None = None
+    burned: tuple[int, int] | None = None
+    shown_start: int = 0
+    shown_end: int = 0
 
 
 def usual_gap(cues: list[srt.Cue]) -> int:
@@ -80,6 +123,87 @@ def available_end(start: int, end: int, next_start: int | None, gap: int, chars:
     if next_start is not None:
         limit = min(limit, next_start - gap)
     return max(end, min(start + math.ceil(chars * 1000 / MAX_CPS), limit))
+
+
+def read_ms(chars: int) -> int:
+    """How long `chars` characters take to read at MAX_CPS, in ms."""
+    return math.ceil(chars * 1000 / MAX_CPS)
+
+
+def schedule(slots: list[Slot], gap: int) -> None:
+    """When each slot is shown, in time order. Every slot first gets its
+    `available_end`. Then a slot still above MAX_CPS starts sooner, until
+    it reads at MAX_CPS, by MAX_LEAD_MS at most and SPEECH_LEAD_MS at most
+    before its heard words (`said`), never before 0:00 and never past
+    MAX_SHOWN_MS on screen: into the silence after the slot
+    before it, keeping the usual `gap`, and past that, when the slot before
+    may lend (`lend`) and reads at MAX_CPS or less, into its spare time. That
+    slot then ends sooner, keeping MIN_SHOWN_MS on screen and its own
+    reading speed at MAX_CPS or less. Last, a slot said over burned-in
+    subtitles covers them (`cover_burned`). Slots are timed in order of
+    their start, whatever order the list has."""
+    slots = sorted(slots, key=lambda s: s.start)
+    for i, s in enumerate(slots):
+        after = slots[i + 1].start if i + 1 < len(slots) else None
+        s.shown_start, s.shown_end = s.start, available_end(s.start, s.end, after, gap, s.chars)
+    for i, s in enumerate(slots):
+        if not s.lead or s.chars * 1000 <= MAX_CPS * max(s.shown_end - s.start, 1):
+            continue
+        want = max(s.start - MAX_LEAD_MS, s.shown_end - read_ms(s.chars), s.shown_end - MAX_SHOWN_MS, 0)
+        if s.said is not None:
+            want = max(want, s.said - SPEECH_LEAD_MS)
+        if want >= s.start:
+            continue
+        if i == 0:
+            s.shown_start = want
+            continue
+        before = slots[i - 1]
+        free = before.shown_end + gap
+        # Two lines on screen at once are the overlap step's to settle:
+        # a slot never ends sooner for one it overlaps.
+        lends = before.lend and before.shown_end <= s.start
+        if want < free and lends and before.chars * 1000 <= MAX_CPS * max(before.shown_end - before.shown_start, 1):
+            floor = before.shown_start + max(read_ms(before.chars), MIN_SHOWN_MS) + gap
+            free = min(free, max(want, floor))
+        start = max(want, free)
+        if start < s.start:
+            s.shown_start = start
+            before.shown_end = min(before.shown_end, start - gap)
+    cover_burned(slots, gap)
+
+
+def cover_burned(slots: list[Slot], gap: int) -> None:
+    """A slot said while subtitles burned into the picture show is shown
+    for as long as they are, so it covers them. The burned text, not the
+    heard words, says how soon: it shows the line as it is said. It starts
+    by their start, never more than MAX_SHOWN_MS before its own end. The
+    slot before ends sooner for it only when that slot may lend (`lend`)
+    and does not run into this one, and then still stays MIN_SHOWN_MS on
+    screen and reads at MAX_CPS or less (until its own burned text ends,
+    when it has some). It stays until their end, never past the next
+    slot's start less the `gap` or MAX_SHOWN_MS on screen. A slot that may
+    not start sooner (`lead`), such as text on screen, keeps its times, and
+    no slot ever starts later. `slots` come in order of their start."""
+    for i, s in enumerate(slots):
+        if s.burned is None or not s.lead or s.burned[0] >= s.shown_start:
+            continue
+        start = max(s.burned[0], 0, s.shown_end - MAX_SHOWN_MS)
+        if i:
+            before = slots[i - 1]
+            if before.lend and before.shown_end <= s.start:
+                need = max(MIN_SHOWN_MS, read_ms(before.chars))
+                floor = before.shown_start + min(need, before.shown_end - before.shown_start)
+                if before.burned is not None:
+                    floor = max(floor, min(before.burned[1], before.shown_end))
+                before.shown_end = min(before.shown_end, max(start - gap, floor))
+            start = max(start, before.shown_end + gap)
+        s.shown_start = min(s.shown_start, start)
+    for i, s in enumerate(slots):
+        if s.burned is None or not s.lead or s.burned[1] <= s.shown_end:
+            continue
+        cap = slots[i + 1].shown_start - gap if i + 1 < len(slots) else s.burned[1]
+        cap = min(cap, s.shown_start + MAX_SHOWN_MS)
+        s.shown_end = max(s.shown_end, min(s.burned[1], cap))
 
 
 def _width(line: str) -> int:
@@ -110,6 +234,33 @@ def one_line(turn: list[str]) -> str:
     if italic:
         return "<i>" + " ".join(ITALIC_LINE_RE.match(ln).group("inner").strip() for ln in turn) + "</i>"
     return " ".join(ln.strip() for ln in turn)
+
+
+def one_part(lines: list[str]) -> bool:
+    """Whether `plan` shows the cue as one cue, whatever its time: it is
+    one speaker's, or two speakers' that fit on a line each."""
+    speakers = srt.turns(lines)
+    return len(speakers) < 2 or (len(speakers) == MAX_LINES and fits([one_line(t) for t in speakers]))
+
+
+def merged_lines(first: list[str], second: list[str], speakers: int) -> list[str] | None:
+    """Two cues' Turkish shown as one cue, or None when it does not fit.
+    One speaker's text is wrapped again into at most two lines; two
+    speakers' each go on a line of their own, after a dialogue dash. A cue
+    that holds a dialogue dash already, or one speaker's text in italics
+    beside plain text, is left alone."""
+    if srt.dash_lines(first) or srt.dash_lines(second):
+        return None
+    if speakers == 1:
+        if all(ITALIC_LINE_RE.match(ln) for ln in first) != all(ITALIC_LINE_RE.match(ln) for ln in second):
+            return None
+        return _rewrap([*first, *second])
+    out = []
+    for turn in (first, second):
+        line = one_line(turn).strip()
+        m = ITALIC_LINE_RE.match(line)
+        out.append(f"<i>- {m.group('inner').strip()}</i>" if m else f"- {line}")
+    return out if fits(out) else None
 
 
 def share(room: float, sizes: list[int]) -> list[float]:

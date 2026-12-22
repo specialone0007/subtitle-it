@@ -180,7 +180,7 @@ def test_glossary_variant_warning(work: Path):
 
 def test_review_parts_hold_each_cue_once_with_its_notes(work: Path):
     (work / "out" / "tr_01.txt").write_text(
-        GOOD.replace("Tamam.", "Tamam, tamam, olur, peki, anladım, söz veriyorum."), encoding="utf-8"
+        GOOD.replace("Tamam.", "Tamam, tamam, olur, peki, anladım, söz veriyorum, hemen geliyorum."), encoding="utf-8"
     )
     (work / "out" / "flags_01.txt").write_text("3: unsure who asks\n", encoding="utf-8")
     assemble.run_checks(work)
@@ -197,8 +197,9 @@ def test_review_parts_hold_each_cue_once_with_its_notes(work: Path):
         f"1\tMara\t{assemble.cue_fits(work)[1]}\tViens.\tCome.\tGel.\t",
     ]
     assert lines[4].endswith("\ttranslator: unsure who asks")
-    # Cue 4, the last, is shown half a second longer: over 2.5 s the
-    # English reads at 2.0 characters a second, the Turkish at 19.6.
+    # Cue 4, the last, is shown half a second sooner and half a second
+    # longer: over 3 s the English reads at 1.7 characters a second, the
+    # Turkish at 22.0.
     assert "only the Turkish is fast" in lines[5] and got["turkish_only_fast"] == 1
 
 
@@ -320,6 +321,14 @@ def test_deliver_backs_up_and_learn_finds_swaps(work: Path, tmp_path: Path):
     d = learn.diff(w2)
     assert d["cues_edited"] == 3
     assert d["repeated_swaps"] == [{"from": "Peki", "to": "Tamam", "count": 2, "cues": [3, 4]}]
+    assert all("with" not in e for e in d["edits"])
+    # An edit on a cue shown as two timing cues belongs to both.
+    path = w2 / "delivered_map.json"
+    cue_map = json.loads(path.read_text(encoding="utf-8"))
+    first = str(d["edits"][0]["cue"])
+    cue_map["cues"][first]["with"] = [99]
+    path.write_text(json.dumps(cue_map), encoding="utf-8")
+    assert learn.diff(w2)["edits"][0]["with"] == [99]
     learn.mark_learned(w2)
     assert learn.scan(tmp_path / "data") == []
 

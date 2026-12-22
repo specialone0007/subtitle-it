@@ -579,6 +579,7 @@ def on_screen(
     tracks, forced = order_tracks(tracks), order_tracks(forced)
     for k, (lang, path, is_forced) in enumerate([(a, b, False) for a, b in tracks] + [(a, b, True) for a, b in forced]):
         cues, _ = srt.parse(path)
+        unstyled(cues)
         info = {"language": lang, "path": str(path), "forced": is_forced, "cues": len(cues)}
         if not is_forced and cues:
             f = srt.fit(timing, cues)
@@ -967,53 +968,79 @@ def without_ghosts(
     return out, old_times, counts
 
 
-# One short sentence that the timing file cuts into two cues, the second
-# shown right after the first, is shown whole: the first part alone is gone
-# before it is read. Together the two parts are at most WHOLE_MAX_CHARS
-# long and stay WHOLE_MAX_MS at most, the longest a cue is shown
-# (`layout.MAX_SHOWN_MS`).
+# One sentence that the timing file cuts into two cues, the second shown
+# right after the first, is shown whole: the first part alone is gone
+# before it is read, and Turkish, which puts the verb last, cannot say the
+# first half on its own. Together the two parts fit the two lines of 42
+# characters a cue has (WHOLE_MAX_CHARS) and stay WHOLE_MAX_MS at most,
+# the longest a cue is shown (`layout.MAX_SHOWN_MS`). The second starts
+# within JOIN_GAP_MS of the first's end, the most `layout.MAX_GAP_MS` lets
+# two cues stand apart. WHOLE_GAP_MS is the closer gap a ghost cue's text
+# is joined over (`without_ghosts`).
 WHOLE_GAP_MS = 150
-WHOLE_MAX_CHARS = 60
+JOIN_GAP_MS = 250
+WHOLE_MAX_CHARS = 84
 WHOLE_MAX_MS = 7000
 WHOLE_END_RE = re.compile(r"[.?!][\"'”’)\]]*$")
 # The English "I" is written in capitals mid-sentence too: a second part
 # that starts with it ("I mean," then "I'm sure.") still goes on.
 WHOLE_I_RE = re.compile(r"I(?![^\W\d_])")
 ITALIC_LINE_RE = re.compile(r"\s*<i>(.*)</i>\s*", re.I)
+ITALIC_WHOLE_RE = re.compile(r"\s*<i>((?:(?!</?i>).)*)</i>\s*", re.I)
+
+
+def _body(lines: list[str]) -> tuple[str, bool]:
+    """A cue's lines as one text, and whether italics cover all of it: on
+    each line, or once around the lines."""
+    parts = [ln.strip() for ln in lines]
+    per_line = [ITALIC_LINE_RE.fullmatch(ln) for ln in parts]
+    if parts and all(per_line):
+        return " ".join(m.group(1).strip() for m in per_line), True
+    joined = " ".join(parts)
+    whole = ITALIC_WHOLE_RE.fullmatch(joined)
+    return (whole.group(1).strip(), True) if whole else (joined, False)
 
 
 def one_sentence(a: srt.Cue, b: srt.Cue, hi: bool) -> list[str] | None:
     """The lines of the one cue that `a` and the cue right after it make
-    when the two are one short sentence cut in two, else None.
+    when the two are one sentence cut in two, else None.
 
-    Each is one line of speech, and `b` starts within WHOLE_GAP_MS of the
-    end of `a`. `a` stops in the middle of the sentence (on a letter, a
-    digit or a comma), `b` goes on in lower case, or with the English "I",
-    and ends the sentence. A cue with two speakers, a song line, or a
+    Each is one or two lines of one speaker, and `b` starts within
+    JOIN_GAP_MS of the end of `a`. `a` stops in the middle of the sentence
+    (on a letter, a digit or a comma), `b` goes on in lower case, or with
+    the English "I", and ends the sentence, and the whole fits in two
+    lines of 42 characters. A cue with two speakers, a song line, or a
     sound description in `b` is left alone, and so is a pair only one of
     which is in italics."""
-    if not 0 <= b.start - a.end <= WHOLE_GAP_MS or b.end - a.start > WHOLE_MAX_MS:
+    if not 0 <= b.start - a.end <= JOIN_GAP_MS or b.end - a.start > WHOLE_MAX_MS:
         return None
-    if len(a.lines) != 1 or len(b.lines) != 1 or srt.is_lyric(a.lines) or srt.is_lyric(b.lines):
+    if not 1 <= len(a.lines) <= 2 or not 1 <= len(b.lines) <= 2 or srt.is_lyric(a.lines) or srt.is_lyric(b.lines):
         return None
     said_a, said_b = srt.strip_hi(a.lines, hi)[0], srt.strip_hi(b.lines, hi)[0]
-    if len(said_a) != 1 or [ln.strip() for ln in said_b] != [b.lines[0].strip()]:
+    if not said_a or [ln.strip() for ln in said_b] != [ln.strip() for ln in b.lines]:
         return None
-    if srt.is_dash_line(said_a[0]) or srt.is_dash_line(said_b[0]):
+    # The raw lines too: `srt.strip_hi` takes the dash off a line left alone
+    # by a sound, and the joined text is made of the raw lines.
+    if any(srt.is_dash_line(ln) for ln in [*a.lines, *b.lines, *said_a, *said_b]):
         return None
-    first, second = a.lines[0].strip(), b.lines[0].strip()
-    italic = [ITALIC_LINE_RE.fullmatch(ln) for ln in (first, second)]
-    if all(italic):
-        first, second = (m.group(1).strip() for m in italic)
+    (first, italic_a), (second, italic_b) = _body(a.lines), _body(b.lines)
+    if italic_a != italic_b:
+        return None
     if srt.TAG_RE.search(first) or srt.TAG_RE.search(second):
         return None
-    ta, tb = srt.strip_tags(said_a[0]).strip(), second
+    ta, tb = srt.strip_tags(" ".join(ln.strip() for ln in said_a)).strip(), second
     if not ta or not tb or not (ta[-1].isalnum() or ta[-1] == ",") or not (tb[0].islower() or WHOLE_I_RE.match(tb)):
         return None
     if not WHOLE_END_RE.search(tb) or len(ta) + 1 + len(tb) > WHOLE_MAX_CHARS:
         return None
     lines = srt.wrap(f"{first} {second}")
-    return [f"<i>{ln}</i>" for ln in lines] if all(italic) else lines
+    if len(lines) > 2 or any(len(ln) > 42 for ln in lines):
+        return None
+    # A sound in parentheses at the end of `a` reads as speech once words
+    # follow it: then the joined cue would say it.
+    if " ".join(srt.strip_hi(lines, hi)[0]).split() != f"{ta} {tb}".split():
+        return None
+    return [f"<i>{ln}</i>" for ln in lines] if italic_a else lines
 
 
 def whole_sentences(
@@ -1080,6 +1107,12 @@ def pairing_view(timing: list[srt.Cue], came_with: dict[int, tuple[int, int]], o
     if 2 * sum(near(s) for s, _ in came_with.values()) <= len(came_with):
         return by_start(timing)
     return by_start([srt.Cue(c.n, *came_with.get(c.n, (c.start, c.end)), c.ts, c.lines) for c in timing])
+
+
+def unstyled(cues: list[srt.Cue]) -> None:
+    """Take the style tags (`srt.drop_style_tags`) off every cue's lines."""
+    for c in cues:
+        c.lines = srt.drop_style_tags(c.lines)
 
 
 def build(
@@ -1150,6 +1183,9 @@ def build(
     timing, enc = srt.parse(timing_path, repairs["timing"])
     if not timing:
         raise SystemExit(f"no cues found in {timing_path}")
+    # A font or a colour on a line says nothing to translate, and a file
+    # that wraps every cue in one hid every line from the checks below.
+    unstyled(timing)
     hearing_impaired = {"timing": srt.hearing_impaired(timing)["hearing_impaired"]}
     chained = srt.chained_share(timing)
     # Each line's own times moved onto the speech, before anything is
@@ -1284,6 +1320,7 @@ def build(
     if source_path and source_path.resolve() != timing_path.resolve():
         repairs["source"] = []
         source, _ = srt.parse(source_path, repairs["source"])
+        unstyled(source)
         src_pairs = srt.pair(pairing_view(timing, came_with, source), source)
         hearing_impaired["source"] = srt.hearing_impaired(source)["hearing_impaired"]
     # Songs marked only with italics, found in the file the source text
@@ -1309,6 +1346,7 @@ def build(
     if en_path and en_path.resolve() != timing_path.resolve():
         repairs["en"] = []
         en, _ = srt.parse(en_path, repairs["en"])
+        unstyled(en)
         en_view = pairing_view(timing, came_with, en)
         en_pairs = srt.pair(en_view, en)
         en_spills = srt.spills(en_view, en_pairs)
