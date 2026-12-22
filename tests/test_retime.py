@@ -764,6 +764,28 @@ def test_a_short_line_just_before_a_late_scene_moves_back_with_it():
         assert abs(starts[n] - said[n]) <= retime.FINE_MS, n
 
 
+def test_a_line_agreed_to_be_on_time_eases_a_late_scene_in():
+    # Three short lines that cannot be found by their words, close before a
+    # scene shown 6 s late, and no found line in the 20 s before the scene.
+    said, cues = {}, []
+    for i in range(1, 10):
+        said[i] = i * 4000
+        cues.append(_cue(i, said[i], said[i] + 1900, f"Line number {i} goes to room {i}."))
+    for i, at in zip((10, 11, 12), (70_000, 72_000, 74_000)):
+        cues.append(_cue(i, at, at + 1500, "Move now!"))
+    for k, i in enumerate(range(13, 19)):
+        said[i] = 70_000 + k * 3000
+        cues.append(_cue(i, said[i] + 6000, said[i] + 7900, f"Line number {i} goes to room {i}."))
+    flat = retime.flatten(_speech([c for c in cues if c.n in said], said))
+    # Without the soundtrack the scene's whole lag holds for all three.
+    alone, runs = retime.drift(cues, flat)
+    assert len(runs) == 1 and [alone[n] for n in (10, 11, 12, 13)] == [6000] * 4
+    # With line 10 agreed on its speech, it stays and the lag eases in.
+    eased, _ = retime.drift(cues, flat, {10: (70_000, 71_500)})
+    assert 10 not in eased
+    assert [eased[n] for n in (11, 12, 13)] == [2000, 4000, 6000]
+
+
 def test_a_late_scene_never_moves_the_lines_before_it():
     # Lines in sync every 4 s, three short lines that cannot be found, then
     # a scene 16 s late with no line found in the 20 s before it. The short

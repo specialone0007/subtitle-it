@@ -220,6 +220,15 @@ def test_a_short_sentence_cut_into_two_cues_is_one_line():
     assert _two("MARA: And the only key", "was in her coat.", hi=True) == ["MARA: And the only key was in her coat."]
 
 
+@pytest.mark.parametrize(
+    "lines", [("- [sighs]", "- And the only key"), ("[sighs]", "- And the only key"), ("- [sighs]", "And the only key")]
+)
+def test_a_sentence_under_a_sound_with_a_speaker_dash_stays_apart(lines):
+    # Removing the sound takes the dash off with it, but the joined line
+    # would be made of the raw text and open with the dash.
+    assert prepare.one_sentence(_c(1, 1000, 1800, *lines), _c(2, 1900, 3500, "was in her coat."), True) is None
+
+
 def test_two_cues_that_are_not_one_short_sentence_stay_apart():
     # Not shown right after each other, or overlapping.
     assert _two("And the only key", "was in her coat.", gap=prepare.JOIN_GAP_MS + 1) is None

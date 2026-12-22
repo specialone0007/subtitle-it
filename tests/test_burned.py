@@ -3,10 +3,13 @@
 import json
 
 import numpy as np
+import pytest
 
 import assemble
 import burned
 import layout
+import prepare
+import srt
 
 
 def test_text_is_a_bright_pixel_with_a_dark_one_beside_it():
@@ -116,3 +119,63 @@ def test_lines_listed_out_of_time_order_are_timed_by_their_start():
     b = layout.Slot(11_300, 13_000, 10)
     layout.schedule([a, c, b], 100)
     assert a.shown_end <= b.shown_start - 100
+
+
+@pytest.mark.parametrize(
+    "confirmed, burned_cues, second", [(True, 1, (9500, 12_400)), (None, 0, (10_000, 12_000)), (False, 0, (10_000, 12_000))]
+)
+def test_check_times_a_line_over_burned_text_only_once_confirmed(tmp_path, confirmed, burned_cues, second):
+    fr = "1\n00:00:01,000 --> 00:00:03,000\nBonjour.\n\n2\n00:00:10,000 --> 00:00:12,000\nD'accord.\n"
+    (tmp_path / "fr.srt").write_text(fr, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "fr.srt", None, None)
+    prepare.chunks(w, target=250)
+    (w / "out" / "tr_01.txt").write_text("1\nMerhaba.\n\n2\nTamam.\n", encoding="utf-8")
+    (w / burned.FILE).write_text(json.dumps({"runs": [[9500, 12_400]], "confirmed": confirmed}), encoding="utf-8")
+    r = assemble.run_checks(w)
+    assert r["hard_fail_count"] == 0 and r["burned_cues"] == burned_cues
+    draft, _ = srt.parse(w / "draft.tr.srt")
+    assert [(c.start, c.end) for c in draft] == [(1000, 3000), second]
+
+
+def _scan_work(tmp_path):
+    rows = [{"n": 1, "start": 1000, "end": 3000}, {"n": 2, "start": 9000, "end": 9500, "sound_only": True}]
+    (tmp_path / "cues.json").write_text(json.dumps(rows), encoding="utf-8")
+    (tmp_path / burned.FILE).write_text(json.dumps({"runs": [[0, 1]], "confirmed": True}), encoding="utf-8")
+    return tmp_path
+
+
+def test_a_scan_without_ffmpeg_says_so_and_leaves_no_earlier_runs(tmp_path, monkeypatch):
+    w = _scan_work(tmp_path)
+    monkeypatch.setattr(burned.shutil, "which", lambda name: None)
+    r = burned.scan(w, tmp_path / "film.mkv")
+    assert r["runs"] == 0 and "ffmpeg" in r["error"]
+    assert not (w / burned.FILE).exists()
+
+
+@pytest.mark.parametrize("on_a_line", [True, False])
+def test_a_scan_saves_its_runs_and_asks_only_when_text_sits_on_a_line(tmp_path, monkeypatch, on_a_line):
+    w = _scan_work(tmp_path)
+    at = 5 if on_a_line else 30  # the first frame of the text, 4 frames a second
+    counts = [50 if at <= k < at + 8 else 0 for k in range(44)]
+    shared = [50 if at < k < at + 8 else 0 for k in range(44)]
+    seen = []
+
+    def sheet(exe, video, times, folder):
+        seen.extend(times)
+        return folder / "sheet.jpg"
+
+    monkeypatch.setattr(burned.shutil, "which", lambda name: "ffmpeg")
+    monkeypatch.setattr(burned, "_filters", lambda exe, video: ("fps=4", ["a note"]))
+    monkeypatch.setattr(burned, "_size", lambda exe, video, vf: (burned.WIDTH, 360))
+    monkeypatch.setattr(burned, "read_picture", lambda *a: (counts, shared, 1000))
+    monkeypatch.setattr(burned, "_sheet", sheet)
+    r = burned.scan(w, tmp_path / "film.mkv")
+    saved = json.loads((w / burned.FILE).read_text(encoding="utf-8"))
+    run = burned.to_ms([(at, at + 7)])[0]
+    assert saved["runs"] == [run] and saved["frames"] == 44 and r["runs"] == 1 and r["notes"] == ["a note"]
+    if on_a_line:
+        assert seen == saved["sheet_times"] == [sum(run) // 2]
+        assert saved["confirmed"] is None and r["sheet"].endswith("sheet.jpg") and r["on_lines"] == 1
+    else:
+        assert seen == [] and saved["confirmed"] is False and r["sheet"] is None and r["on_lines"] == 0

@@ -579,6 +579,7 @@ def on_screen(
     tracks, forced = order_tracks(tracks), order_tracks(forced)
     for k, (lang, path, is_forced) in enumerate([(a, b, False) for a, b in tracks] + [(a, b, True) for a, b in forced]):
         cues, _ = srt.parse(path)
+        unstyled(cues)
         info = {"language": lang, "path": str(path), "forced": is_forced, "cues": len(cues)}
         if not is_forced and cues:
             f = srt.fit(timing, cues)
@@ -1018,7 +1019,9 @@ def one_sentence(a: srt.Cue, b: srt.Cue, hi: bool) -> list[str] | None:
     said_a, said_b = srt.strip_hi(a.lines, hi)[0], srt.strip_hi(b.lines, hi)[0]
     if not said_a or [ln.strip() for ln in said_b] != [ln.strip() for ln in b.lines]:
         return None
-    if any(srt.is_dash_line(ln) for ln in [*said_a, *said_b]):
+    # The raw lines too: `srt.strip_hi` takes the dash off a line left alone
+    # by a sound, and the joined text is made of the raw lines.
+    if any(srt.is_dash_line(ln) for ln in [*a.lines, *b.lines, *said_a, *said_b]):
         return None
     (first, italic_a), (second, italic_b) = _body(a.lines), _body(b.lines)
     if italic_a != italic_b:

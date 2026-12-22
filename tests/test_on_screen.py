@@ -43,6 +43,15 @@ def _left(entries: list[dict], reason: str) -> list[dict]:
     return [e for e in entries if e["state"] == "left_out" and e["reason"] == reason]
 
 
+def test_a_track_that_wraps_its_lines_in_a_font_tag_gives_clean_text(tmp_path: Path):
+    fr = _film(tmp_path, "fr.srt", "Ligne", [(*CARD, '<font face="Arial"><b>Trois jours plus tôt...</b></font>')])
+    forced = _film(tmp_path, "en_forced.srt", "Line", [(*CREDIT, '<font size="40">HARBOUR OFFICE</font>')])
+    entries, _ = prepare.on_screen(_cues(_timing(tmp_path)), [("fr", fr)], [("en", forced)])
+    texts = [ln for e in entries for ln in e["lines"]]
+    assert "Trois jours plus tôt..." in texts and "HARBOUR OFFICE" in texts
+    assert "<" not in json.dumps([[e["lines"], e["texts"]] for e in entries])
+
+
 def test_a_line_two_languages_show_in_a_gap_is_added(tmp_path: Path):
     fr = _film(tmp_path, "fr.srt", "Ligne", [(*CARD, "Trois jours plus tôt...")])
     es = _film(tmp_path, "es.srt", "Línea", [(CARD[0] + 200, CARD[1] + 100, "TRES DÍAS ANTES...")], offset=150)

@@ -352,7 +352,10 @@ def load_film(work: Path) -> tuple[list[srt.Cue], dict[int, dict]]:
 
 def shown_room(kept: list[srt.Cue]) -> dict[int, int]:
     """The most time each cue can be shown, in ms: its own time and the
-    silence after it that `layout.available_end` lets a fast cue use."""
+    silence after it that `layout.available_end` lets a fast cue use. The
+    earlier start `layout.schedule` may also give a fast cue (half a second
+    at most) is left out on purpose: it is there only when the line before
+    has time to spare, which the final Turkish decides."""
     by_start = sorted(kept, key=lambda c: (c.start, c.n))
     gap = layout.usual_gap(kept)
     next_start = {a.n: b.start for a, b in zip(by_start, by_start[1:])}
