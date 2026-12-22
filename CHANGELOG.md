@@ -17,9 +17,10 @@ line on screen.
   it a line of its own. It writes `sources/<name>_spoken.srt`, the timing
   file from there on, and `spoken.json`. A phrase counts only where the
   file has nothing, beside sentences heard as the file writes them; where
-  the file words the speech its own way, nothing is added. Bare sounds, fillers, repeats,
-  songs, and phrases that make a line too long or too fast stay out, and
-  so does a sentence between two speakers' turns, which may be either's.
+  the file words the speech its own way, nothing is added. Bare sounds,
+  fillers, repeats, songs, and phrases that make a line too long or too
+  fast stay out, and so does a sentence between two speakers' turns, which
+  may be either's.
   The second model writes a to z only: a phrase with a number in it, or
   a word in another script, is never added. Nor is one with two or more
   names no spoken line of the file has, since noise and other languages
@@ -30,8 +31,8 @@ line on screen.
   dropped name, moved to its own first word and left the name bare.
   `transcribe.py cover` could not see it, since it runs before the lines
   move and only weighs one file against another.
-- On one test film with a shortened track, 29 phrases went back in. On
-  six other films, 17 in all. The second model knew 96% of 250 phrases
+- On one test film with a shortened track, 28 phrases went back in. On
+  six other films, 12 in all. The second model knew 96% of 250 phrases
   said in that film and took 1 of 250 said elsewhere for one of them.
 - `retime.py check` lists the phrases heard while no line is on screen
   (`said_with_no_line`), and the report puts them under "Check after

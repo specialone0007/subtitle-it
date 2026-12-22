@@ -89,9 +89,10 @@ MAX_WORDS = 12
 # with this share of the letters right. On one test film it heard 96% of
 # 250 phrases known to be said there, and 1 of 250 said elsewhere.
 HEARD_SHARE = 0.65
-# A phrase with a name the timing file also writes needs less: a name is
-# said quickly and spelled by guess, and Whisper and the file both know it.
-HEARD_SHARE_NAME = 0.5
+# And with this many letters right, or all of a shorter one: two letters of
+# "Tom" are in most speech. At half its letters, a name of four was "heard"
+# in 27% of the places in 43 films where nobody says it; so, in 2%.
+HEARD_LETTERS = 3
 # Sound kept on either side of a phrase when the second model listens.
 LISTEN_PAD_MS = 600
 # Sound it also hears on either side of that, and writes nothing down for.
@@ -155,7 +156,6 @@ class Phrase:
     before_end: int | None  # when the word heard before it ends
     after_start: int | None  # when the word heard after it starts
     follows_comma: bool = False
-    named: bool = False  # it holds a name the timing file writes
     small_next: bool = True  # Whisper writes the word after it small
     may_shrink: bool = True  # its capital is only its sentence's, not a name's
     share: float | None = None
@@ -392,7 +392,6 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             heard[a - 1].end if a else None,
             heard[b].start if b < len(heard) else None,
             not whole or (a > 0 and heard[a - 1].text.endswith(",")),
-            any(bare(t) in names for t in tokens),
             b >= len(heard) or not heard[b].text[:1].isupper(),
             (a == 0 or ends_sentence(heard[a - 1].text)) and bare(tokens[0]) in ordinary,
         )
@@ -501,8 +500,13 @@ def listen(samples, spans: list[tuple[int, int]], name: str) -> list[str]:
     return [written(em[a:b], labels) for a, b in itertools.pairwise(ends)]
 
 
+def _letters(p: Phrase) -> str:
+    return align.letters("".join(p.tokens)).replace("'", "")
+
+
 def needed(p: Phrase) -> float:
-    return HEARD_SHARE_NAME if p.named else HEARD_SHARE
+    """The share of its letters the second model must write down."""
+    return max(HEARD_SHARE, HEARD_LETTERS / max(HEARD_LETTERS, len(_letters(p))))
 
 
 def confirm(phrases: list[Phrase], hear, language: str) -> None:
@@ -516,8 +520,7 @@ def confirm(phrases: list[Phrase], hear, language: str) -> None:
         if not ask:
             break
         for p, letters in zip(ask, hear([(p.start, p.end) for p in ask], name)):
-            said = align.letters("".join(p.tokens)).replace("'", "")
-            p.share = max(p.share or 0.0, round(share_heard(said, letters), 2))
+            p.share = max(p.share or 0.0, round(share_heard(_letters(p), letters), 2))
     for p in phrases:
         if p.share < needed(p):
             p.reason = NOT_HEARD
@@ -529,9 +532,10 @@ def confirm(phrases: list[Phrase], hear, language: str) -> None:
 def word_spots(c: srt.Cue) -> list[tuple[int, int]]:
     """Where each of the cue's words sits in its lines joined by a line
     break. Labels and sounds hold words too, so the words are found from
-    the end back."""
+    the end back. The "i" of an italic tag is none of them."""
     raw = "\n".join(c.lines).replace("’", "'").replace("‘", "'")
-    found = [(m.group(0).casefold(), m.start(), m.end()) for m in transcribe.WORD_RE.finditer(raw)]
+    in_tag = {i for m in srt.TAG_RE.finditer(raw) for i in range(m.start(), m.end())}
+    found = [(m.group(0).casefold(), m.start(), m.end()) for m in transcribe.WORD_RE.finditer(raw) if m.start() not in in_tag]
     out, k = [], len(found) - 1
     for t in reversed(transcribe.cue_words(c)):
         while k >= 0 and found[k][0] != t:

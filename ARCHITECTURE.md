@@ -212,7 +212,7 @@ records it whole. A line shown twice reads worse than a phrase missed. The
 file's own words always stay as they are.
 
 **Little is added when little is missing.** On one test film with a
-shortened track it put back 29 phrases; on six other films, 17 in all.
+shortened track it put back 28 phrases; on six other films, 12 in all.
 Bare sounds, fillers and repeats stay out, and so does a phrase that
 would make its line too long or too fast to read. The second listener
 knows the letters a to z only, so a phrase with a number in it, or a

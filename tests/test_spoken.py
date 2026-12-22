@@ -530,6 +530,13 @@ def test_the_mark_after_a_name():
     assert _joined(["Relax now. (DOOR SLAMS)"], 2, "Good evening.", False) == "Relax now. Good evening. (DOOR SLAMS)"
 
 
+def test_an_italic_tag_holds_no_word():
+    assert _joined(["<i>So do I.</i>"], 3, "Mara.") == "<i>So do I, Mara.</i>"
+    assert _joined(["<i>So do I.</i>"], 3, "Come here.", False) == "<i>So do I. Come here.</i>"
+    assert _joined(["So do I. <i>Wait.</i>"], 3, "Mara.") == "So do I, Mara. <i>Wait.</i>"
+    assert _joined(["{\\i1}So do I.{\\i0}"], 3, "Mara.") == "{\\i1}So do I, Mara.{\\i0}"
+
+
 def test_the_capital_after_a_name():
     for line, joined in (
         ("Who left it open?", "Mara, who left it open?"),
@@ -652,6 +659,20 @@ def test_the_second_model_decides():
         assert found[0].reason == reason
         # The next model is asked only about a phrase still in doubt.
         assert asked == ([align.ENGLISH] if reason is None else list(align.MODELS["en"]))
+
+
+def test_a_short_name_needs_more_than_a_few_chance_letters():
+    # The file writes the names, and the model wrote only the line's words.
+    for name, line, chance, said in (
+        ("Mara,", "Who are you?", "whoareyou", "marwhoareyou"),
+        ("Tom,", "To the gate.", "tothegate", "tomtothegate"),
+    ):
+        cues = [_cue(1, 1_000, 3_000, f"This is {name[:-1]}."), _cue(2, 120_000, 123_000, line)]
+        words = [*_say(1_100, f"This is {name[:-1]}."), *_say(120_100, f"{name} {line}")]
+        for wrote, reason in ((chance, spoken.NOT_HEARD), (said, None)):
+            found = spoken.find(cues, words, "en")
+            spoken.confirm(found, lambda spans, _, wrote=wrote: [wrote] * len(spans), "en")
+            assert [(p.text, p.reason) for p in found] == [(name, reason)]
 
 
 def test_written_takes_the_likeliest_letters():
