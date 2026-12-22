@@ -544,6 +544,14 @@ def test_a_line_shown_well_after_it_is_said_moves_though_the_second_listen_canno
     assert _voted(2_200, first, lost, text="Not today, Ollie.") == (2_200, 0)
 
 
+def test_a_clear_transcript_keeps_a_line_the_first_listen_puts_earlier():
+    for off in (-900, -1_500):
+        first = [(off, 0.9), (off + 20, 0.9)]
+        lost = {"english": (3_600, 0.2), "many": (3_600, 0.2), "together": (3_100, 0.2)}
+        assert _voted(0, first, lost, whisper=True) == (0, 0)
+        assert _voted(0, first, lost) == (off - retime.LEAD_MS, 1)
+
+
 def test_a_line_found_only_by_the_second_listen_moves_when_it_is_near():
     first = [(-3_000, 0.3), (2_900, 0.1)]
     assert _voted(400, first, ALL) == (-retime.LEAD_MS, 1)

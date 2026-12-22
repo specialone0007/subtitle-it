@@ -100,6 +100,7 @@ def test_run_writes_the_srt_in_the_detected_language(tmp_path: Path, monkeypatch
         seen["model"], seen["language"] = model_name, language
         return _words((1.0, 1.5, " Bonjour."), (3.0, 3.6, " Ça va?")), "fr", 0.97, "cpu"
 
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
     monkeypatch.setattr(transcribe.speakers, "extract_audio", fake_extract)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     (tmp_path / "film.mkv").write_bytes(b"film")
@@ -503,7 +504,7 @@ def _fake_whisper(monkeypatch, said, fail_on_cuda=False):
     import sys
     import types
 
-    seen = types.SimpleNamespace(devices=[], options=[])
+    seen = types.SimpleNamespace(devices=[], options=[], tracks=[])
 
     class FakeModel:
         def __init__(self, name, device, compute_type):
@@ -519,8 +520,8 @@ def _fake_whisper(monkeypatch, said, fail_on_cuda=False):
 
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
     cut = iter(range(len(said)))
-    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
-    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest, track: dest)
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 1 if language == "en" else 0)
+    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest, track: seen.tracks.append(track) or dest)
     monkeypatch.setattr(transcribe.speakers, "read_wav", lambda wav: next(cut))
     return seen
 
@@ -538,6 +539,8 @@ def test_window_words_puts_words_in_film_time_and_drops_those_near_a_cut(tmp_pat
     assert [(w.start, w.text) for w in words] == [(110.0, " one"), (520.25, " two")]
     # Whisper's own speech filter stays on.
     assert [kw["vad_filter"] for kw in seen.options] == [True, True]
+    # Every stretch is cut from the track in the film's language.
+    assert seen.tracks == [1, 1]
 
 
 def test_window_words_keeps_every_word_of_a_single_stretch(tmp_path: Path, monkeypatch):

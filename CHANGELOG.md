@@ -17,12 +17,12 @@ track now, not to whichever one, such as a dub, comes first in the video.
 - On six films listened to twice, 10,050 lines in all, this moves one
   line, which was 2.2 seconds late, and the line after it then starts on
   time too. No other line changes.
-- Some videos list a dub first. Every script took that first track, so
-  the lines were timed to the dub's words, and the check at the end
-  measured them against the dub as well. `sources.audio_track` now picks
+- Some videos list a dub first. The scripts read that track, so the
+  lines were timed to the dub's words, and the check at the end measured
+  them against the dub as well. `sources.audio_track` now picks
   the first track in the film's language that is no commentary or audio
-  description. With no language given, or none marked, it is still the
-  first track.
+  description. With no language given, or no track marked with it, it is
+  the video's default track, or the first when none is marked default.
 - On one film with a dub first, this version left 115 of the 1,112 lines that
   could be measured late on the dub's track, and 1 on the film's own.
   Lines with no sure place went from 646 to 76.

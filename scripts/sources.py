@@ -275,6 +275,25 @@ def probe(video: Path) -> dict:
     return {"duration_ms": int(duration * 1000), "tracks": tracks}
 
 
+# The other ways an audio track or the model may write a language: ISO 639-1
+# first, then both ISO 639-2 forms and any older code. Apart from LANG, whose
+# keys are also looked for among the words of a file name, where "is" or "my"
+# would be read as a language.
+AUDIO_LANG = {
+    code: row.split()[0]
+    for row in (
+        "af afr, am amh, as asm, az aze, ba bak, be bel, bg bul, bn ben, bo tib bod, br bre, bs bos, ca cat, cs cze ces, "
+        "cy wel cym, el gre ell, et est, eu baq eus, fi fin, fo fao, ga gle, gl glg, gu guj, ha hau, he heb iw, hr hrv, "
+        "ht hat, hu hun, hy arm hye, id ind in, is ice isl, jv jav jw, ka geo kat, kk kaz, km khm, kn kan, ku kur, la lat, "
+        "lb ltz, ln lin, lo lao, lt lit, lv lav, mg mlg, mi mao mri, mk mac mkd, ml mal, mn mon, mr mar, ms may msa, "
+        "mt mlt, my bur mya, ne nep, no nob nb nno nn, oc oci, pa pan, ps pus, ro rum ron mo, sa san, sd snd, si sin, "
+        "sk slo slk, sl slv, sn sna, so som, sq alb sqi, sr srp, su sun, sw swa, ta tam, te tel, tg tgk, th tha, tk tuk, "
+        "tl tgl fil, tt tat, uk ukr, ur urd, uz uzb, vi vie, yi yid ji, yo yor, zh cmn yue, zu zul"
+    ).split(", ")
+    for code in row.split()
+}
+
+
 # A second track in the film's language that is not the film as it is heard:
 # the makers talking over it, or someone describing the picture.
 EXTRA_AUDIO_RE = re.compile(r"comment|descri", re.IGNORECASE)
@@ -284,24 +303,25 @@ def audio_track(video: Path, language: str | None) -> int:
     """Which audio track to listen to, counted from 0: the first in
     `language` that is no commentary or description. A video often puts a
     dub first, and its words and their times are not the film's. With no
-    language given, or no track marked with it, the first track."""
-    if not language:
-        return 0
+    language given, or no track marked with it, the track the video marks as
+    its default, and the first when it marks none."""
 
     def code(tag: str) -> str:
         tag = tag.strip().lower().split("-")[0]
-        return LANG.get(tag, tag)
+        return LANG.get(tag) or AUDIO_LANG.get(tag, tag)
 
     cmd = ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-select_streams", "a"]
     data = json.loads(_run([*cmd, str(video)]))
-    own = []
+    own, default = [], []
     for i, s in enumerate(data.get("streams", [])):
         tags = {k.lower(): v for k, v in (s.get("tags") or {}).items()}
         disp = s.get("disposition") or {}
         extra = bool(disp.get("comment") or disp.get("visual_impaired") or EXTRA_AUDIO_RE.search(tags.get("title", "")))
-        if code(tags.get("language", "")) == code(language):
+        if language and code(tags.get("language", "")) == code(language):
             own.append((extra, i))
-    return min(own)[1] if own else 0
+        if disp.get("default"):
+            default.append((extra, i))
+    return min(own or default or [(False, 0)])[1]
 
 
 def sidecar_language(sub: Path, video: Path) -> str:

@@ -30,7 +30,7 @@ sentence ends, and written to W/sources/asr.<language>.srt in the film's
 own language. --language skips the language guess; without it Whisper
 detects the language from the first 30 seconds. It also picks the audio
 track when the video has several (sources.audio_track); without it the
-first is used. The timing comes from the
+video's default track is used. The timing comes from the
 audio itself, so no sync check is needed. Nothing leaves the machine except
 the one-time model download from Hugging Face, which needs no token.
 Progress goes to stderr.

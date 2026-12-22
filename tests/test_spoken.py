@@ -689,12 +689,14 @@ def test_add_writes_the_fuller_file(tmp_path, monkeypatch):
     srt.write(timing, [*CALLS, _cue(5, 120_000, 123_000, "Who left the gate open?")])
     words = [*CALLS_SAID, *_say(120_100, "Mara, who left the gate open?")]
     (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: "centre")
-    monkeypatch.setattr(spoken.sources, "audio_track", lambda video, language: 0)
+    tracks = []
+    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: tracks.append(track) or "centre")
+    monkeypatch.setattr(spoken.sources, "audio_track", lambda video, language: {"en": 1}[language])
     monkeypatch.setattr(spoken.speakers, "read_wav", lambda path: np.zeros(16, dtype=np.float32))
     monkeypatch.setattr(spoken, "listen", lambda samples, spans, name: ["marawho"] * len(spans))
     out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "en")
     assert out["changed"] and out["added"] == 1 and out["file"].endswith("harbour_spoken.srt")
+    assert tracks == [1]
     assert srt.parse(out["file"])[0][-1].lines == ["Mara, who left the gate open?"]
     assert json.loads((tmp_path / spoken.SPOKEN_FILE).read_text(encoding="utf-8")) == out
     # Nothing to add: the timing file stays the timing file.

@@ -245,7 +245,8 @@ as *heard* only when they agree, or when Whisper backs one of them.
 
 **The film's own track.** A video can hold a dub, and often lists it first.
 So every script that listens takes the track marked with the language it
-was given, and the first one only when none is (`sources.audio_track`).
+was given. Only when none is does it take the track the video marks as its
+default, or else the first (`sources.audio_track`).
 
 **A second, closer listen.** Where people talk over each other, the first
 listen often lands on someone else's words. So a scene that runs late is

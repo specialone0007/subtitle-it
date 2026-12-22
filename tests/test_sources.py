@@ -323,6 +323,11 @@ def test_local_splits_a_command_line_too_long_for_windows(tmp_path: Path, monkey
         # A commentary comes before the film only when it is all there is.
         ([("ita", ""), ("eng", "Director's commentary"), ("eng", "Stereo")], "en", 2),
         ([("ita", ""), ("eng", "Audio Description")], "en", 1),
+        # A language outside the short table, by either of its codes.
+        ([("eng", ""), ("fin", "")], "fi", 1),
+        ([("eng", ""), ("cze", "")], "cs", 1),
+        ([("eng", ""), ("ces", "")], "cs", 1),
+        ([("eng", ""), ("nob", "")], "no", 1),
         # Nothing to go by: the first track.
         ([("ita", ""), ("fre", "")], "en", 0),
         ([("", ""), ("", "")], "en", 0),
@@ -332,6 +337,26 @@ def test_local_splits_a_command_line_too_long_for_windows(tmp_path: Path, monkey
 )
 def test_the_audio_track_is_the_one_in_the_films_language(monkeypatch, tracks, language, want):
     streams = [{"codec_type": "audio", "tags": {"language": lang, "title": title}} for lang, title in tracks]
+    monkeypatch.setattr(sources, "_run", lambda cmd: json.dumps({"streams": streams}))
+    assert sources.audio_track(Path("v.mkv"), language) == want
+
+
+@pytest.mark.parametrize(
+    "tracks, language, want",
+    [
+        # No track in the language: the one the video marks as its default.
+        ([("", {}), ("", {"default": 1})], "en", 1),
+        ([("ita", {}), ("eng", {"default": 1})], None, 1),
+        ([("ita", {}), ("fre", {"default": 1})], "en", 1),
+        # The film's language comes before the default mark.
+        ([("ita", {"default": 1}), ("eng", {})], "en", 1),
+        # The marks for a commentary and a description, with no title.
+        ([("eng", {"comment": 1}), ("eng", {})], "en", 1),
+        ([("eng", {"visual_impaired": 1}), ("eng", {})], "en", 1),
+    ],
+)
+def test_the_audio_track_follows_the_marks_on_the_tracks(monkeypatch, tracks, language, want):
+    streams = [{"codec_type": "audio", "tags": {"language": lang}, "disposition": marks} for lang, marks in tracks]
     monkeypatch.setattr(sources, "_run", lambda cmd: json.dumps({"streams": streams}))
     assert sources.audio_track(Path("v.mkv"), language) == want
 
