@@ -501,13 +501,15 @@ def test_a_reading_far_from_the_line_needs_whisper_even_when_two_models_agree():
     assert 10 not in retime.hear(cues, _sound(said), {n: r for n, r in speech.items() if n != 10})[0]
 
 
-def _voted(shown_off, first, second, whisper=False):
+def _voted(shown_off, first, second, whisper=False, text=None):
     """Where the plan puts line 10, shown `shown_off` ms from its speech.
     `first` gives the (ms from its speech, score) of each model's first
     reading and `second` the same by the reader's name. Its words are in
     the transcript only with `whisper`."""
     said = _film(gap=12_000)
     at = said[9].start
+    if text:
+        said[9].lines = [text]
     cues = _moved(said, 10, shown_off)
     sound = _sound(said)
     sound[10] = [(at + ms, at + ms + 1700, score) for ms, score in first]
@@ -526,6 +528,28 @@ def test_a_line_every_listen_finds_moves_however_far_it_is():
         assert _voted(off, [(0, 0.3), (20, 0.1)], ALL) == (-retime.LEAD_MS, 1)
     # The first listen alone is not enough that far out.
     assert _voted(2_500, [(0, 0.3), (20, 0.1)], {}) == (2_500, 0)
+
+
+def test_a_line_shown_well_after_it_is_said_moves_though_the_second_listen_cannot_reach_it():
+    first = [(0, 0.9), (20, 0.9)]
+    lost = {"english": (3_600, 0.2), "many": (3_600, 0.2), "together": (3_100, 0.2)}
+    assert _voted(2_200, first, lost) == (-retime.LEAD_MS, 1)
+    # Not when one model is unsure, when the line is further out, when it is
+    # shown too soon, or when the second listen is as sure of another place.
+    assert _voted(2_200, [(0, 0.9), (20, 0.4)], lost) == (2_200, 0)
+    assert _voted(2_600, first, lost) == (2_600, 0)
+    assert _voted(-2_200, first, {name: (-1_200, 0.2) for name in lost}) == (-2_200, 0)
+    assert _voted(2_200, first, lost | {"english": (3_600, 0.6)}) == (2_200, 0)
+    # A short phrase may be said twice.
+    assert _voted(2_200, first, lost, text="Not today, Ollie.") == (2_200, 0)
+
+
+def test_a_clear_transcript_keeps_a_line_the_first_listen_puts_earlier():
+    for off in (-900, -1_500):
+        first = [(off, 0.9), (off + 20, 0.9)]
+        lost = {"english": (3_600, 0.2), "many": (3_600, 0.2), "together": (3_100, 0.2)}
+        assert _voted(0, first, lost, whisper=True) == (0, 0)
+        assert _voted(0, first, lost) == (off - retime.LEAD_MS, 1)
 
 
 def test_a_line_found_only_by_the_second_listen_moves_when_it_is_near():

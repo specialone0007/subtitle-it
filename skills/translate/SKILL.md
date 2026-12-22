@@ -454,8 +454,9 @@ subtitle file. In this order:
    `--forced-track` is not passed. A line the soundtrack placed for
    sure (two speech models put its words at the same moment, one does
    and the transcript heard it there too, or in an English film the
-   second, closer listen settled it; `sound.lines` counts them, and
-   `sound.voted` the last kind)
+   second, closer listen settled it, or both models were sure of a line
+   shown up to 2.5 seconds after its words; `sound.lines` counts them,
+   and `sound.voted` the last two kinds)
    starts just before its first sound when the line before it leaves
    room and right after that line when it does not, the line before it
    ends sooner to make room, and it stays until its last sound.
@@ -545,9 +546,11 @@ line that it downloads a few GB of models.
 Mark `hints_bible` with this step's first command.
 
 1. When audio hints run, start
-   `uv run 'SCRIPTS/speakers.py' run --video 'V' --work 'WORK' --config 'CONFIG'`
+   `uv run 'SCRIPTS/speakers.py' run --video 'V' --work 'WORK' --config 'CONFIG' --language <orig>`
    in the background (the Bash tool's `run_in_background`), with its
-   `--result` file as usual. Add `--no-sync-check` when the timing file came
+   `--result` file as usual. `--language` picks the audio track when the
+   video holds a dub too; leave it out when you do not know the original
+   language. Add `--no-sync-check` when the timing file came
    from the audio (`transcribe.py`): its times are the audio's own, so
    there is nothing to check. Add it too when step 2's check of the timing
    file against the speech said `in sync` or shifted the files, or line

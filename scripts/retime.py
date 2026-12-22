@@ -211,6 +211,19 @@ VOTE_SURE_SCORE = 0.5
 VOTE_AWAY_MS = 1_000
 VOTE_NEED = 2.0
 VOTE_LATER = 1.5
+# The second listen cannot reach a line shown well over a second after its
+# words: it is made to fit them to other sound close by, and scores them
+# low. The first listen is believed on its own there, before the vote, when
+# both models agree, each scores LATE_LINE_SCORE or more, and the words come
+# HEARD_FAR_MS to LATE_LINE_MS before the line. On 28 films the transcript
+# could judge 17 such readings, and backed all 17. Further out, or for a
+# line shown too soon, some were wrong, so those still need the vote. Fresh
+# clips of 30 readings showed two more ways to be wrong, so a line under
+# LATE_LINE_WORDS is left out, since a short phrase is often said twice, and
+# a second reading as sure as that, somewhere else, rules it out.
+LATE_LINE_SCORE = 0.5
+LATE_LINE_MS = 2_500
+LATE_LINE_WORDS = 4
 # A heard line stays until this long after its last sound, where the next
 # line leaves room.
 HEARD_END_HOLD_MS = 200
@@ -882,8 +895,10 @@ def vote(
     """The (start, end) of each line not in `heard` that both listens
     together place (VOTE_NEED). `lines` is the first listen, the English
     model's reading first; `again` is the second, by the reader's name;
-    `ahead` is Whisper's lead."""
+    `ahead` is Whisper's lead. A line shown long after both models heard it
+    in the first listen needs no vote (LATE_LINE_MS)."""
     out: dict[int, tuple[int, int]] = {}
+    agreed = agreed_readings(lines)
     for c in cues:
         first, second = lines.get(c.n, []), again.get(c.n)
         if c.n in heard or not second:
@@ -899,6 +914,14 @@ def vote(
                 groups.append([x])
         r = readings.get(c.n)
         clear = r.start + ahead if r is not None and r.strong and not r.stretched and r.start is not None else None
+        long = len(transcribe.cue_words(c)) >= LATE_LINE_WORDS
+        if long and c.n in agreed and all(x[2] >= LATE_LINE_SCORE for x in first):
+            at = agreed[c.n][0]
+            elsewhere = any(x[2] >= LATE_LINE_SCORE and abs(x[0] - at) > VOTE_NEAR_MS for x in second.values())
+            unclear = clear is None or abs(clear - at) <= HEARD_FAR_MS
+            if HEARD_FAR_MS < c.start - at <= LATE_LINE_MS and unclear and not elsewhere:
+                out[c.n] = agreed[c.n]
+                continue
         best = 0.0
         for group in groups:
             start = group[0][1][0]

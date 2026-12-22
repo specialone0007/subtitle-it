@@ -104,7 +104,8 @@ def test_run_drops_the_hints_of_a_mixed_voice(tmp_path: Path, monkeypatch):
     (tmp_path / "timing.srt").write_text("\n".join(blocks), encoding="utf-8")
     names = ["Sam", "Nora", "Leo", "Ivy", "Sam", "Nora"]
     (tmp_path / "speakers.json").write_text(json.dumps({str(i): {"label": n} for i, n in enumerate(names, 1)}), encoding="utf-8")
-    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(speakers.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest, track: dest)
     turns = [(2000 * i, 2000 * i + 1000, "A" if i <= 6 else "B") for i in range(1, 10)]
     monkeypatch.setattr(speakers, "diarize", lambda wav, token: (turns, {"A": [1.0, 0.0], "B": [0.0, 1.0]}))
     r = speakers.run(tmp_path / "v.mkv", tmp_path, None, sync_check=False)
@@ -308,7 +309,8 @@ def test_run_writes_voices_with_models_faked(tmp_path: Path, monkeypatch, capsys
         "1\n00:00:01,000 --> 00:00:02,000\nViens.\n\n2\n00:00:03,000 --> 00:00:04,000\nNon.\n", encoding="utf-8"
     )
     (tmp_path / "speakers.json").write_text(json.dumps({"1": {"label": "Mara"}}), encoding="utf-8")
-    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(speakers.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest, track: dest)
     turns = [(900, 2100, "B"), (2900, 4100, "A")]
     monkeypatch.setattr(speakers, "diarize", lambda wav, token: (turns, {"A": [1.0, 0.0], "B": [0.0, 1.0]}))
     monkeypatch.setattr(speakers, "speech_starts", lambda wav: [1000, 3000])
@@ -330,7 +332,8 @@ def test_run_writes_voices_with_models_faked(tmp_path: Path, monkeypatch, capsys
 def test_the_tracks_offset_reaches_the_sync_check_from_the_command_line(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("HF_TOKEN", "hf_x")
     (tmp_path / "timing.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nViens.\n", encoding="utf-8")
-    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(speakers.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest, track: dest)
     monkeypatch.setattr(speakers, "diarize", lambda wav, token: ([(900, 2100, "A")], {"A": [1.0]}))
     monkeypatch.setattr(speakers, "speech_starts", lambda wav: [1000])
     seen = []
@@ -346,6 +349,21 @@ def test_the_tracks_offset_reaches_the_sync_check_from_the_command_line(tmp_path
     assert seen == [650, None]
 
 
+def test_the_language_from_the_command_line_picks_the_audio_track(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_x")
+    (tmp_path / "timing.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nViens.\n", encoding="utf-8")
+    monkeypatch.setattr(speakers.sources, "audio_track", lambda video, language: {"fr": 1, None: 0}[language])
+    seen = []
+    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest, track: seen.append(track) or dest)
+    monkeypatch.setattr(speakers, "diarize", lambda wav, token: ([(900, 2100, "A")], {"A": [1.0]}))
+    argv = ["--result", str(tmp_path / "r.json"), "run", "--video", str(tmp_path / "v.mkv"), "--work", str(tmp_path)]
+    argv += ["--config", str(tmp_path), "--no-sync-check"]
+    speakers.main([*argv, "--language", "fr"])
+    assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["audio_track"] == 1
+    speakers.main(argv)
+    assert seen == [1, 0]
+
+
 def test_run_without_token_or_config_suggests_the_default_folder(tmp_path: Path, monkeypatch):
     monkeypatch.delenv("HF_TOKEN", raising=False)
     fix = speakers.run(tmp_path / "v.mkv", tmp_path, None, sync_check=False)["fix"]
@@ -355,7 +373,8 @@ def test_run_without_token_or_config_suggests_the_default_folder(tmp_path: Path,
 def test_run_keeps_voices_when_the_sync_check_fails(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("HF_TOKEN", "hf_x")
     (tmp_path / "timing.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nViens.\n", encoding="utf-8")
-    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(speakers.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(speakers, "extract_audio", lambda video, dest, track: dest)
     monkeypatch.setattr(speakers, "diarize", lambda wav, token: ([(900, 2100, "A")], {}))
 
     def broken(wav):

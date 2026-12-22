@@ -129,10 +129,12 @@ def test_a_surround_mix_gives_its_centre_channel_and_anything_else_a_mix(tmp_pat
     monkeypatch.setattr(align.subprocess, "run", fake_run)
     channels = 6
     assert align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "centre channel"
-    assert "pan=mono|c0=FC" in calls[-1] and "-ac" not in calls[-1]
+    assert "pan=mono|c0=FC" in calls[-1] and "-ac" not in calls[-1] and "0:a:0" in calls[-1]
     channels = 2
     assert align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "mono mix"
     assert calls[-1][calls[-1].index("-ac") + 1] == "1" and "-af" not in calls[-1]
+    align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav", 1)
+    assert "a:1" in calls[-2] and "0:a:1" in calls[-1]
 
 
 def test_an_english_film_is_read_by_two_models_and_any_other_by_one():
@@ -144,17 +146,19 @@ def _film(tmp_path: Path, monkeypatch) -> tuple[Path, Path, list]:
     video, timing = tmp_path / "film.mkv", tmp_path / "t.srt"
     video.write_bytes(b"video")
     srt.write(timing, [_cue(1, 10_000, 12_000, "Go now."), _cue(2, 14_000, 16_000, "[sighs]")])
-    calls = []
+    calls, heard = [], []
 
     def fake_emissions(samples, name, device):
         calls.append((name, device))
         # The second model hears the line 40 ms later than the first.
         return _sound(30_000, {10_300 + 40 * len(calls) - 40: "go now"}), LABELS
 
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest: "centre channel")
+    monkeypatch.setattr(align.sources, "audio_track", lambda video, language: 1)
+    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: heard.append(track) or "centre channel")
     monkeypatch.setattr(align.speakers, "read_wav", lambda wav: np.zeros(16, dtype=np.float32))
     monkeypatch.setattr(align.speakers, "_device", lambda: "cpu")
     monkeypatch.setattr(align, "emissions", fake_emissions)
+    monkeypatch.setattr(align, "tracks_heard", heard, raising=False)
     return video, timing, calls
 
 
@@ -173,10 +177,25 @@ def test_the_readings_are_kept_for_the_same_video_timing_file_and_models(tmp_pat
     align.read(video, tmp_path / "w", timing, "en")
     again = align.read(video, tmp_path / "w", timing, "en")
     assert again["cached"] is True and len(calls) == 2 and again["lines"] == 1
+    assert again["audio_track"] == 1 and align.tracks_heard == [1]
     # A shifted timing file is another file: its lines sit at other times.
     srt.write(timing, [_cue(1, 10_500, 12_500, "Go now.")])
     assert align.read(video, tmp_path / "w", timing, "en")["cached"] is False and len(calls) == 4
     assert align.read(video, tmp_path / "w", timing, "fr")["models"] == [align.MANY] and len(calls) == 5
+
+
+def test_readings_of_another_audio_track_are_made_again(tmp_path: Path, monkeypatch):
+    video, timing, _ = _film(tmp_path, monkeypatch)
+    align.read(video, tmp_path / "w", timing, "en")
+    # Readings from before the track was picked came from the first one.
+    saved = tmp_path / "w" / "aligned.json"
+    old = json.loads(saved.read_text(encoding="utf-8"))
+    del old["audio_track"]
+    saved.write_text(json.dumps(old), encoding="utf-8")
+    assert align.read(video, tmp_path / "w", timing, "en")["cached"] is False
+    saved.write_text(json.dumps(old), encoding="utf-8")
+    monkeypatch.setattr(align.sources, "audio_track", lambda video, language: 0)
+    assert align.read(video, tmp_path / "w", timing, "en")["cached"] is True
 
 
 def test_two_models_read_as_one_find_a_line_each_hears_only_in_part():

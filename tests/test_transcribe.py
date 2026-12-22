@@ -92,7 +92,7 @@ def test_to_srt_cues_gives_short_cues_time_but_never_overlaps():
 def test_run_writes_the_srt_in_the_detected_language(tmp_path: Path, monkeypatch):
     seen = {}
 
-    def fake_extract(video, dest):
+    def fake_extract(video, dest, track):
         seen["video"] = video
         return dest
 
@@ -100,6 +100,7 @@ def test_run_writes_the_srt_in_the_detected_language(tmp_path: Path, monkeypatch
         seen["model"], seen["language"] = model_name, language
         return _words((1.0, 1.5, " Bonjour."), (3.0, 3.6, " Ça va?")), "fr", 0.97, "cpu"
 
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
     monkeypatch.setattr(transcribe.speakers, "extract_audio", fake_extract)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     (tmp_path / "film.mkv").write_bytes(b"film")
@@ -128,7 +129,8 @@ def test_run_passes_a_given_language_and_model(tmp_path: Path, monkeypatch):
         seen["args"] = (model_name, language)
         return [], language, 1.0, "cuda"
 
-    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: dest)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     (tmp_path / "film.mkv").write_bytes(b"film")
     out = transcribe.run(tmp_path / "film.mkv", tmp_path / "w", "ja", "small")
@@ -143,7 +145,8 @@ def _count_transcribing(monkeypatch) -> list:
         calls.append((model_name, language))
         return _words((1.0, 1.5, " Bonjour."), (3.0, 3.6, " Ça va?")), "fr", 0.97, "cpu"
 
-    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest: dest)
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: dest)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     return calls
 
@@ -501,7 +504,7 @@ def _fake_whisper(monkeypatch, said, fail_on_cuda=False):
     import sys
     import types
 
-    seen = types.SimpleNamespace(devices=[], options=[])
+    seen = types.SimpleNamespace(devices=[], options=[], tracks=[])
 
     class FakeModel:
         def __init__(self, name, device, compute_type):
@@ -517,7 +520,8 @@ def _fake_whisper(monkeypatch, said, fail_on_cuda=False):
 
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeModel))
     cut = iter(range(len(said)))
-    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest: dest)
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 1 if language == "en" else 0)
+    monkeypatch.setattr(transcribe, "_cut", lambda video, a, b, dest, track: seen.tracks.append(track) or dest)
     monkeypatch.setattr(transcribe.speakers, "read_wav", lambda wav: next(cut))
     return seen
 
@@ -535,6 +539,8 @@ def test_window_words_puts_words_in_film_time_and_drops_those_near_a_cut(tmp_pat
     assert [(w.start, w.text) for w in words] == [(110.0, " one"), (520.25, " two")]
     # Whisper's own speech filter stays on.
     assert [kw["vad_filter"] for kw in seen.options] == [True, True]
+    # Every stretch is cut from the track in the film's language.
+    assert seen.tracks == [1, 1]
 
 
 def test_window_words_keeps_every_word_of_a_single_stretch(tmp_path: Path, monkeypatch):
@@ -585,9 +591,24 @@ def test_the_dialogue_comes_from_the_centre_channel_of_a_surround_mix(tmp_path: 
     assert transcribe.dialogue_input(tmp_path / "v.mkv") == (["-af", "pan=mono|c0=FC"], "centre channel")
     channels = "2"
     assert transcribe.dialogue_input(tmp_path / "v.mkv") == (["-ac", "1"], "mono mix")
-    # A cut mixes every stream down.
-    transcribe._cut(tmp_path / "v.mkv", 1_000, 3_500, tmp_path / "c.wav")
-    assert "-map" not in calls[-1] and calls[-1][calls[-1].index("-ac") + 1] == "1"
+    # A cut takes one track, with every channel mixed down.
+    transcribe._cut(tmp_path / "v.mkv", 1_000, 3_500, tmp_path / "c.wav", 1)
+    assert calls[-1][calls[-1].index("-map") + 1] == "0:a:1" and calls[-1][calls[-1].index("-ac") + 1] == "1"
+
+
+def test_a_transcript_of_another_audio_track_is_made_again(tmp_path: Path, monkeypatch):
+    calls = _count_transcribing(monkeypatch)
+    video, w = tmp_path / "film.mkv", tmp_path / "w"
+    video.write_bytes(b"film")
+    transcribe.words_command(video, w, "fr", "small")
+    # One from before the track was picked came from the first track.
+    old = json.loads((w / "words.json").read_text(encoding="utf-8"))
+    del old["audio_track"]
+    (w / "words.json").write_text(json.dumps(old), encoding="utf-8")
+    assert transcribe.words_command(video, w, "fr", "small")["cached"] is True
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 1)
+    again = transcribe.words_command(video, w, "fr", "small")
+    assert again["cached"] is False and again["audio_track"] == 1 and len(calls) == 2
 
 
 def test_is_speech_leaves_out_what_whisper_writes_for_a_sound():

@@ -14,10 +14,13 @@ from pathlib import Path
 
 import pytest
 
+import align
 import prepare
 import screen
 import sources
+import speakers
 import srt
+import transcribe
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("CI") and (shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None),
@@ -203,3 +206,27 @@ def test_screen_ends_finds_black_with_a_small_title_on_it(tmp_path: Path, monkey
     assert abs(start - 6_000) <= 80 and abs(end - 9_000) <= 80
     monkeypatch.setattr(screen, "BLACK_FILTER", "blackdetect=d=2:pic_th=1.0:pix_th=0.10")
     assert screen.ends(w, video)["black"] == []
+
+
+def test_the_audio_comes_from_the_track_in_the_films_language(tmp_path: Path):
+    """The dub is silent and the film's own track is a tone, so the sound
+    itself shows which one was read, by each way of reading it."""
+    video = tmp_path / "two.mkv"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono:d=2",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-map", "0:a", "-map", "1:a", "-c:a", "pcm_s16le",
+            "-metadata:s:a:0", "language=ita", "-metadata:s:a:1", "language=eng",
+            str(video),
+        ],
+        check=True,
+    )  # fmt: skip
+    for language, loud in (("en", True), ("it", False)):
+        track = sources.audio_track(video, language)
+        wavs = [tmp_path / f"{language}{i}.wav" for i in range(3)]
+        speakers.extract_audio(video, wavs[0], track)
+        align.dialogue_audio(video, wavs[1], track)
+        transcribe._cut(video, 0, 1_000, wavs[2], track)
+        assert [any(w.read_bytes()[1_000:]) for w in wavs] == [loud] * 3

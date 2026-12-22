@@ -28,7 +28,9 @@ subtitle file exists on disk or on the subtitle sites.
 CPU. Words are grouped into cues of at most two lines, split at pauses and
 sentence ends, and written to W/sources/asr.<language>.srt in the film's
 own language. --language skips the language guess; without it Whisper
-detects the language from the first 30 seconds. The timing comes from the
+detects the language from the first 30 seconds. It also picks the audio
+track when the video has several (sources.audio_track); without it the
+video's default track is used. The timing comes from the
 audio itself, so no sync check is needed. Nothing leaves the machine except
 the one-time model download from Hugging Face, which needs no token.
 Progress goes to stderr.
@@ -426,16 +428,19 @@ def film_words(video: Path, work: Path, language: str | None, model_name: str) -
     `cached` says which."""
     dest = work / WORDS_FILE
     key = {"video": str(video.resolve()), "size": video.stat().st_size, "model": model_name, "language_asked": language}
+    key["audio_track"] = sources.audio_track(video, language)
     if dest.exists():
         try:
             old = json.loads(dest.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             old = {}
+        # A file from before the track was picked was made from the first.
+        old = {"audio_track": 0, **old}
         if all(old.get(k) == v for k, v in key.items()) and isinstance(old.get("words"), list):
             return {**old, "cached": True}
     with tempfile.TemporaryDirectory() as tmp:
         speakers._say("transcribe: extracting the audio")
-        wav = speakers.extract_audio(video, Path(tmp) / "audio.wav")
+        wav = speakers.extract_audio(video, Path(tmp) / "audio.wav", key["audio_track"])
         speakers._say("transcribe: transcribing (a few minutes on a GPU, about the film's length or more on a CPU)")
         words, lang, prob, device = transcribe(wav, model_name, language)
     out = {
@@ -497,13 +502,14 @@ def sync_spans(duration_ms: int, count: int = SYNC_WINDOWS, seconds: int = SYNC_
     return [(mid - size // 2, mid + size // 2) for mid in mids]
 
 
-def dialogue_input(video: Path) -> tuple[list[str], str]:
-    """The ffmpeg options that take the film's dialogue as mono from its
-    first audio stream, and what they take it from. A surround mix keeps
+def dialogue_input(video: Path, track: int = 0) -> tuple[list[str], str]:
+    """The ffmpeg options that take the film's dialogue as mono from
+    one audio track, and what they take it from. A surround mix keeps
     speech in its centre channel, apart from most of the music and noise;
     anything else is mixed down."""
+    cmd = ["ffprobe", "-v", "error", "-select_streams", f"a:{track}", "-show_entries", "stream=channels"]
     probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", str(video)],
+        [*cmd, "-of", "csv=p=0", str(video)],
         capture_output=True,
         text=True,
         check=True,
@@ -513,11 +519,11 @@ def dialogue_input(video: Path) -> tuple[list[str], str]:
     return (["-af", "pan=mono|c0=FC"] if centre else ["-ac", "1"]), ("centre channel" if centre else "mono mix")
 
 
-def _cut(video: Path, a: int, b: int, dest: Path) -> Path:
-    """The audio from a to b ms as 16 kHz mono wav, every stream mixed down.
+def _cut(video: Path, a: int, b: int, dest: Path, track: int = 0) -> Path:
+    """The audio from a to b ms as 16 kHz mono wav, every channel mixed down.
     Seeking before -i is fast, and exact since the audio is decoded."""
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{a / 1000:.3f}", "-t", f"{(b - a) / 1000:.3f}", "-i", str(video)]
-    subprocess.run([*cmd, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
+    subprocess.run([*cmd, "-map", f"0:a:{track}", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
     return dest
 
 
@@ -526,11 +532,12 @@ def span_words(video: Path, spans: list[tuple[int, int]], model_name: str, langu
     the device used."""
     from faster_whisper import WhisperModel
 
+    track = sources.audio_track(video, language)
     with tempfile.TemporaryDirectory() as tmp:
         audio = []
         for i, (a, b) in enumerate(spans):
             speakers._say(f"transcribe: cutting stretch {i + 1} of {len(spans)}")
-            audio.append(speakers.read_wav(_cut(video, a, b, Path(tmp) / f"w{i}.wav")))
+            audio.append(speakers.read_wav(_cut(video, a, b, Path(tmp) / f"w{i}.wav", track)))
 
     def attempt(device: str) -> list[list[Word]]:
         model = WhisperModel(model_name, device=device, compute_type="float16" if device == "cuda" else "int8")

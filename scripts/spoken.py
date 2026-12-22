@@ -71,6 +71,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import align  # noqa: E402
 import result  # noqa: E402
+import sources  # noqa: E402
 import speakers  # noqa: E402
 import srt  # noqa: E402
 import transcribe  # noqa: E402
@@ -842,7 +843,7 @@ def add(video: Path, work: Path, timing_path: Path, words_path: Path, language: 
     if ask:
         with tempfile.TemporaryDirectory() as tmp:
             speakers._say("spoken: extracting the dialogue")
-            align.dialogue_audio(video, Path(tmp) / "dialogue.wav")
+            align.dialogue_audio(video, Path(tmp) / "dialogue.wav", sources.audio_track(video, language))
             samples = speakers.read_wav(Path(tmp) / "dialogue.wav")
         speakers._say(f"spoken: listening again to {len(ask)} phrases")
         confirm(ask, lambda spans, name: listen(samples, spans, name), language)

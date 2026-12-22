@@ -243,11 +243,18 @@ One model alone is sometimes wrong and sure of itself. So a film in
 English is read by two models that were trained apart, and a line counts
 as *heard* only when they agree, or when Whisper backs one of them.
 
+**The film's own track.** A video can hold a dub, and often lists it first.
+So every script that listens takes the track marked with the language it
+was given. Only when none is does it take the track the video marks as its
+default, or else the first (`sources.audio_track`).
+
 **A second, closer listen.** Where people talk over each other, the first
 listen often lands on someone else's words. So a scene that runs late is
 moved back first, and both models then listen again close to each line,
 apart and as one. The lines the first listen left unsure go to a vote
-(`retime.vote`).
+(`retime.vote`). A line shown a second or two after its words is out of
+the second listen's reach, so there the first one counts alone when both
+models are sure of a line of some length.
 
 **Two witnesses for every other line.** `retime.py plan` asks where
 Whisper heard the line's own words, and which start the subtitle files
