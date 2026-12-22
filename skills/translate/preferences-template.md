@@ -28,9 +28,10 @@ auto
 Give a line its own time when it starts well before or after its speech.
 Some subtitle files start every line the moment the one before ends. The
 film's speech is transcribed on your computer and compared with the
-subtitle tracks in other languages. One of: yes, no, auto. `auto` runs it
-when an NVIDIA GPU is found; without one it takes about as long as the
-film, or more.
+subtitle tracks in other languages. It also puts back names and short
+phrases that are said in the film but missing from the subtitle. One of:
+yes, no, auto. `auto` runs it when an NVIDIA GPU is found; without one it
+takes about as long as the film, or more.
 
 auto
 

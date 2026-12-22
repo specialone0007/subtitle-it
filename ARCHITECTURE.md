@@ -77,6 +77,7 @@ copies.
 | `subsites.py` | Search OpenSubtitles, SubSource and SubDL as one list; download from any of them |
 | `srt.py` | Parse subtitle files, handle encodings, pair files by time, cut chunks |
 | `transcribe.py` | Check the timing file against the speech; weigh the timing files by the speech they hold; save the film's words; write subtitles from audio as the last resort |
+| `spoken.py` | Put back the names and short phrases the film says and the timing file leaves out |
 | `align.py` | Find where in the soundtrack each line's own words are said |
 | `retime.py` | Give each line its own time from the soundtrack, the speech and the other tracks; measure the delivered file |
 | `speakers.py` | Find the voice of each cue from the audio; check the sync |
@@ -184,6 +185,41 @@ different speed, so a small stretch fixes it; one that jumps is a
 different cut, and nothing moves. When every part of the film still
 stays close to its speech, line timing below gives each line its own
 time anyway.
+
+#### Step 2: Words the file leaves out
+
+A subtitle file often shortens quick speech: "Mara, wait" becomes "Wait",
+shown while the name is said. Line timing would then start the line at
+"wait" and leave the name with nothing on screen, and a line the file
+lacks is never translated. So `spoken.py add` runs first, and every later
+step gets the fuller file.
+
+**Two listeners.** Whisper's words are laid beside the file's words, and
+a run only the film has counts when it is a whole phrase. Whisper also
+mishears, so a second speech model writes down the same seconds without
+being told what to expect. It hears each phrase alone, in its own place
+in the film. On one test film it knew 96% of 250 phrases said there, and
+took 1 of 250 said elsewhere for one of them.
+
+**It never guesses.** A file words much of the speech its own way, and
+counting shared words cannot tell a line said another way from a line left
+out. So a phrase counts only where the file has nothing between two words
+that were heard, and only when the file's sentences on both sides of it
+were heard as they are written. Beside a name it is enough that they were
+heard in part, since a name is no other way to say a line. Anything else
+may be the file's line in other words: it stays out, and `spoken.json`
+records it whole. A line shown twice reads worse than a phrase missed. The
+file's own words always stay as they are.
+
+**Little is added when little is missing.** On one test film with a
+shortened track it put back 29 phrases; on six other films, 17 in all.
+Bare sounds, fillers and repeats stay out, and so does a phrase that
+would make its line too long or too fast to read. The second listener
+knows the letters a to z only, so a phrase with a number in it, or a
+word in another script, is never added. Noise and other languages come
+out as names no spoken line of the file has, so a phrase with two or more
+of those stays out and is listed in the report. So is speech over a song
+line: words that are mostly the song's own are passed over as sung.
 
 #### Step 2: Line timing
 

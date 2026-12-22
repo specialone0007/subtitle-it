@@ -200,7 +200,7 @@ on the line below.
 | Media folders | One folder per line | Asked on the first run | Where a film is searched when you give a name, not a path |
 | Translator model | `session`, `sonnet`, `opus`, `haiku`, `fable` | `session` | The model the translators run on. `session` is the model of your conversation |
 | Audio hints | `yes`, `no`, `auto` | `auto` | Whether voices are found from the film's audio. `auto` runs them when an NVIDIA GPU is found |
-| Line timing | `yes`, `no`, `auto` | `auto` | Whether a line that starts well off its speech gets its own time. Only times move, never text. `auto` runs it when an NVIDIA GPU is found |
+| Line timing | `yes`, `no`, `auto` | `auto` | Whether a line that starts well off its speech gets its own time. It also puts back names and short phrases that are said in the film but missing from the subtitle. `auto` runs it when an NVIDIA GPU is found |
 | Hearing-impaired tags | `remove`, `keep` | `remove` | Whether sound descriptions (`[door slams]`) and speaker labels (`MARA:`) are taken out |
 | Songs | `story`, `skip`, `all` | `story` | Which song lyrics are translated. `story` keeps only the songs that carry the story: sung by a character on screen, or lyrics that speak to the scene |
 | Swearing | `match the source`, `one step softer` | `match the source` | How strong the swearing is in Turkish |
