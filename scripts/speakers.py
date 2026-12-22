@@ -46,7 +46,8 @@ W/speakers.json and keeps every `label` and `name` already there. Unless
 subtitles sit from the audio. --expect-offset-ms is the offset the other
 subtitle tracks agree on (`prepare.py build`, `on_screen.tracks_offset`):
 an audio offset near it is taken even when it does not stand out on its
-own (sync_offset). The first run
+own (sync_offset). --language picks the audio track in the film's own
+language (sources.audio_track). The first run
 downloads the models (a few GB). Without a token it prints
 {"skipped": "token missing"} and exits with code 3.
 """
@@ -69,6 +70,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
 import settings  # noqa: E402
+import sources  # noqa: E402
 import srt  # noqa: E402
 
 DIARIZATION_MODEL = "pyannote/speaker-diarization-3.1"
@@ -364,11 +366,10 @@ def _device() -> str:
     return "cuda" if torch.cuda.is_available() else "cpu"
 
 
-def extract_audio(video: Path, dest: Path) -> Path:
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)],
-        check=True,
-    )
+def extract_audio(video: Path, dest: Path, track: int = 0) -> Path:
+    """One audio track (sources.audio_track) as 16 kHz mono wav."""
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", f"0:a:{track}"]
+    subprocess.run([*cmd, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
     return dest
 
 
@@ -492,7 +493,14 @@ CUDA_WORDS = ("cuda", "cudnn", "cublas", "nvrtc", "float16")
 DEFAULT_CONFIG = settings.default_folder()
 
 
-def run(video: Path, work: Path, config: Path | None, sync_check: bool, expect_ms: int | None = None) -> dict:
+def run(
+    video: Path,
+    work: Path,
+    config: Path | None,
+    sync_check: bool,
+    expect_ms: int | None = None,
+    language: str | None = None,
+) -> dict:
     token = load_token(config)
     if not token:
         where = config or DEFAULT_CONFIG
@@ -502,7 +510,8 @@ def run(video: Path, work: Path, config: Path | None, sync_check: bool, expect_m
     speakers = json.loads(speakers_file.read_text(encoding="utf-8")) if speakers_file.exists() else {}
     with tempfile.TemporaryDirectory() as tmp:
         _say("speakers: extracting the audio")
-        wav = extract_audio(video, Path(tmp) / "audio.wav")
+        track = sources.audio_track(video, language)
+        wav = extract_audio(video, Path(tmp) / "audio.wav", track)
         _say("speakers: finding who speaks when (a few minutes on a GPU, about the film's length on a CPU)")
         turns, centroids = diarize(wav, token)
         found = len({who for _, _, who in turns})
@@ -536,6 +545,7 @@ def run(video: Path, work: Path, config: Path | None, sync_check: bool, expect_m
     return {
         "cues": len(cues),
         "cues_with_voice": len(voices),
+        "audio_track": track,
         "voices_before_merge": found,
         "voices": dict(sorted(counts.items(), key=lambda kv: int(kv[0][1:]))),
         "voices_dropped": len(mixed),
@@ -556,6 +566,7 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--config", type=result.path, default=DEFAULT_CONFIG)
     r.add_argument("--no-sync-check", action="store_true")
     r.add_argument("--expect-offset-ms", type=int, help="the offset the other subtitle tracks agree on")
+    r.add_argument("--language", help="the language the film is spoken in, to pick the audio track")
     result.add_argument(p)
     a = result.parse(p, argv)
     a.config = settings.ensure_for(a.config)
@@ -563,7 +574,7 @@ def main(argv: list[str] | None = None) -> None:
         setup(a.config)
     else:
         with result.busy(a.work, "speakers-run"):
-            out = run(a.video, a.work, a.config, not a.no_sync_check, a.expect_offset_ms)
+            out = run(a.video, a.work, a.config, not a.no_sync_check, a.expect_offset_ms, a.language)
         result.emit(out, a.result)
         if out.get("skipped") == "token missing":
             raise SystemExit(TOKEN_MISSING)

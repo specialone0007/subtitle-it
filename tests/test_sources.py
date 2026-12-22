@@ -313,6 +313,29 @@ def test_local_splits_a_command_line_too_long_for_windows(tmp_path: Path, monkey
     assert [c["check"]["cues"] for c in out["candidates"] if c["source"] == "built-in track"] == [60, 61, 62, 63, 64]
 
 
+@pytest.mark.parametrize(
+    "tracks, language, want",
+    [
+        # A dub first, the film's own language second.
+        ([("ita", ""), ("eng", "")], "en", 1),
+        ([("ita", ""), ("eng", "")], "it", 0),
+        ([("ita", ""), ("en-US", "")], "en-GB", 1),
+        # A commentary comes before the film only when it is all there is.
+        ([("ita", ""), ("eng", "Director's commentary"), ("eng", "Stereo")], "en", 2),
+        ([("ita", ""), ("eng", "Audio Description")], "en", 1),
+        # Nothing to go by: the first track.
+        ([("ita", ""), ("fre", "")], "en", 0),
+        ([("", ""), ("", "")], "en", 0),
+        ([], "en", 0),
+        ([("ita", ""), ("eng", "")], None, 0),
+    ],
+)
+def test_the_audio_track_is_the_one_in_the_films_language(monkeypatch, tracks, language, want):
+    streams = [{"codec_type": "audio", "tags": {"language": lang, "title": title}} for lang, title in tracks]
+    monkeypatch.setattr(sources, "_run", lambda cmd: json.dumps({"streams": streams}))
+    assert sources.audio_track(Path("v.mkv"), language) == want
+
+
 def test_local_keeps_a_forced_track_that_holds_the_full_dialogue(tmp_path: Path, monkeypatch):
     film = tmp_path / "Film"
     film.mkdir()

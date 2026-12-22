@@ -70,6 +70,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import result  # noqa: E402
 import retime  # noqa: E402
+import sources  # noqa: E402
 import speakers  # noqa: E402
 import srt  # noqa: E402
 import transcribe  # noqa: E402
@@ -252,10 +253,10 @@ def as_one(first, first_labels: dict[str, int], second, second_labels: dict[str,
     return np.stack(columns, axis=1), letter_columns(["-", *known])
 
 
-def dialogue_audio(video: Path, dest: Path) -> str:
-    """Write the film's dialogue as 16 kHz mono to `dest` and say what it
+def dialogue_audio(video: Path, dest: Path, track: int = 0) -> str:
+    """Write the dialogue of one audio track as 16 kHz mono to `dest` and say what it
     was taken from (transcribe.dialogue_input)."""
-    how, said = transcribe.dialogue_input(video)
+    how, said = transcribe.dialogue_input(video, track)
     subprocess.run(
         [
             "ffmpeg",
@@ -265,7 +266,7 @@ def dialogue_audio(video: Path, dest: Path) -> str:
             "-i",
             str(video),
             "-map",
-            "0:a:0",
+            f"0:a:{track}",
             "-vn",
             *how,
             "-ar",
@@ -353,6 +354,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
     key = {
         "video": str(video.resolve()),
         "size": video.stat().st_size,
+        "audio_track": sources.audio_track(video, language),
         "timing_sha1": hashlib.sha1(timing_path.read_bytes()).hexdigest(),
         "models": list(names),
         "words_sha1": hashlib.sha1(words_path.read_bytes()).hexdigest() if words_path and len(names) > 1 else None,
@@ -365,7 +367,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         return {
             "file": str(dest),
             "cached": cached,
-            **{k: found.get(k) for k in ("models", "device", "audio", "seconds")},
+            **{k: found.get(k) for k in ("models", "device", "audio_track", "audio", "seconds")},
             "spoken": spoken,
             "lines": len(lines),
             "read_by_all": sum(1 for rs in lines.values() if len(rs) == len(names)),
@@ -377,12 +379,14 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
             old = json.loads(dest.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             old = {}
+        # A file from before the track was picked was made from the first.
+        old = {"audio_track": 0, **old}
         if all(old.get(k) == v for k, v in key.items()) and isinstance(old.get("lines"), dict):
             return summary(old, True)
     began = time.time()
     with tempfile.TemporaryDirectory() as tmp:
         speakers._say("align: extracting the dialogue")
-        audio = dialogue_audio(video, Path(tmp) / "dialogue.wav")
+        audio = dialogue_audio(video, Path(tmp) / "dialogue.wav", key["audio_track"])
         samples = speakers.read_wav(Path(tmp) / "dialogue.wav")
     lines: dict[int, list] = {}
     sounds = {}

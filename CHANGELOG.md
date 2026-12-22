@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.27.1 (2026-12-22)
+## 0.27.1 (2026-12-23)
 
 A line that the subtitle file shows a second or two after it is said now
 moves back to its words. Until now the skill could hear where such a line
-belonged and still leave it late.
+belonged and still leave it late. It also listens to the film's own audio
+track now, not to whichever one, such as a dub, comes first in the video.
 
 - The second listen looks at most a second and a half from a line, so it
   cannot reach words further off, and scores what it finds there low.
@@ -13,9 +14,20 @@ belonged and still leave it late.
   before the line, and the line has four words or more. A clear
   transcript or an equally sure second reading elsewhere still rules it
   out.
-- On four films listened to twice, 7,406 lines in all, this moves one
+- On six films listened to twice, 10,050 lines in all, this moves one
   line, which was 2.2 seconds late, and the line after it then starts on
   time too. No other line changes.
+- Some videos list a dub first. Every script took that first track, so
+  the lines were timed to the dub's words, and the check at the end
+  measured them against the dub as well. `sources.audio_track` now picks
+  the first track in the film's language that is no commentary or audio
+  description. With no language given, or none marked, it is still the
+  first track.
+- On one film with a dub first, this version left 115 of the 1,112 lines that
+  could be measured late on the dub's track, and 1 on the film's own.
+  Lines with no sure place went from 646 to 76.
+- `speakers.py run` takes `--language` for the same reason. A transcript
+  or a reading saved from the wrong track is made again.
 
 ## 0.27.0 (2026-12-22)
 

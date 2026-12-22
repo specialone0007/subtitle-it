@@ -584,7 +584,7 @@ def test_a_phrase_in_another_script_is_left_out_with_its_reason(tmp_path, monkey
     srt.write(timing, [_cue(1, 10_000, 14_000, "кто открыл ворота?")])
     words = _say(10_100, "Послушай меня, кто открыл ворота?")
     (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest: pytest.fail("no phrase to listen for"))
+    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: pytest.fail("no phrase to listen for"))
     out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "ru")
     assert not out["changed"] and out["left_out"] == {spoken.UNREAD: 1}
 
@@ -689,7 +689,8 @@ def test_add_writes_the_fuller_file(tmp_path, monkeypatch):
     srt.write(timing, [*CALLS, _cue(5, 120_000, 123_000, "Who left the gate open?")])
     words = [*CALLS_SAID, *_say(120_100, "Mara, who left the gate open?")]
     (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest: "centre")
+    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: "centre")
+    monkeypatch.setattr(spoken.sources, "audio_track", lambda video, language: 0)
     monkeypatch.setattr(spoken.speakers, "read_wav", lambda path: np.zeros(16, dtype=np.float32))
     monkeypatch.setattr(spoken, "listen", lambda samples, spans, name: ["marawho"] * len(spans))
     out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "en")

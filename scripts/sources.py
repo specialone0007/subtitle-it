@@ -275,6 +275,35 @@ def probe(video: Path) -> dict:
     return {"duration_ms": int(duration * 1000), "tracks": tracks}
 
 
+# A second track in the film's language that is not the film as it is heard:
+# the makers talking over it, or someone describing the picture.
+EXTRA_AUDIO_RE = re.compile(r"comment|descri", re.IGNORECASE)
+
+
+def audio_track(video: Path, language: str | None) -> int:
+    """Which audio track to listen to, counted from 0: the first in
+    `language` that is no commentary or description. A video often puts a
+    dub first, and its words and their times are not the film's. With no
+    language given, or no track marked with it, the first track."""
+    if not language:
+        return 0
+
+    def code(tag: str) -> str:
+        tag = tag.strip().lower().split("-")[0]
+        return LANG.get(tag, tag)
+
+    cmd = ["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-select_streams", "a"]
+    data = json.loads(_run([*cmd, str(video)]))
+    own = []
+    for i, s in enumerate(data.get("streams", [])):
+        tags = {k.lower(): v for k, v in (s.get("tags") or {}).items()}
+        disp = s.get("disposition") or {}
+        extra = bool(disp.get("comment") or disp.get("visual_impaired") or EXTRA_AUDIO_RE.search(tags.get("title", "")))
+        if code(tags.get("language", "")) == code(language):
+            own.append((extra, i))
+    return min(own)[1] if own else 0
+
+
 def sidecar_language(sub: Path, video: Path) -> str:
     rest = sub.name[len(video.stem) :] if sub.name.startswith(video.stem) else sub.stem
     parts = norm(rest).split()
