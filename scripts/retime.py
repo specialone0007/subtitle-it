@@ -224,6 +224,14 @@ VOTE_LATER = 1.5
 LATE_LINE_SCORE = 0.5
 LATE_LINE_MS = 2_500
 LATE_LINE_WORDS = 4
+# People say a line's opening twice ("No, no, we can't") where the subtitle
+# writes it once, and the speech models find the words once, often the second
+# time, so the line comes late. The transcript shows the first time. A line
+# heard later than its own time starts there when that is this much sooner; a
+# repeat that leaves out one or two opening words needs this many words.
+REPEAT_GAIN_MS = 300
+REPEAT_SKIP_WORDS = 2
+REPEAT_MIN_WORDS = 3
 # A heard line stays until this long after its last sound, where the next
 # line leaves room.
 HEARD_END_HOLD_MS = 200
@@ -944,6 +952,62 @@ def vote(
     return out
 
 
+def _said_again(flat: list[tuple[int, int, str]], i: int, words: list[str], theirs: list[str]) -> int | None:
+    """Where a line of these `words` starts again right after its opening is
+    said from flat[i] on; None when that is no repeat. `theirs` is what the
+    line before says."""
+
+    def run(at: int, skip: int = 0) -> int:
+        """How many of the line's words are said from flat[at] on."""
+        return sum(1 for _ in itertools.takewhile(lambda x: x[0][2] == x[1], zip(flat[at : at + len(words)], words[skip:])))
+
+    for skip in range(REPEAT_SKIP_WORDS + 1):
+        n = run(i, skip)
+        if n < (REPEAT_MIN_WORDS if skip else 1):
+            continue
+        if any(theirs[x : x + n] == words[skip : skip + n] for x in range(len(theirs))):
+            continue
+        for j in range(i + 1, i + n + 1):
+            if run(j) >= n:
+                return j
+    return None
+
+
+def said_twice(
+    cues: list[srt.Cue], flat: list[tuple[int, int, str]], heard: dict[int, tuple[int, int]], ahead: int
+) -> dict[int, tuple[int, int]]:
+    """The heard lines whose opening is said once before the speech models
+    found it, with their start put back to that first time (REPEAT_GAIN_MS).
+    Only a line heard after its own time is looked at, and only words said
+    from that time on, once the line before it has begun. The words must
+    run straight on into the line said again, and the line before must not
+    say them itself, or they are the last speaker's. No line goes
+    before its own time: this only undoes a move that made it late."""
+    order = sorted(cues, key=lambda c: (c.start, c.n))
+    times = list(itertools.accumulate((f[0] for f in flat), max))
+    out: dict[int, tuple[int, int]] = {}
+    for k, c in enumerate(order):
+        if c.n not in heard or heard[c.n][0] - c.start <= EARLY_OK_MS:
+            continue
+        start, end = heard[c.n]
+        words = transcribe.cue_words(c)
+        before = order[k - 1] if k else None
+        theirs = transcribe.cue_words(before) if before else []
+        floor = max(c.start - EARLY_OK_MS, heard.get(before.n, (0, 0))[0] if before else 0)
+        for i in range(bisect.bisect_left(times, floor - ahead), bisect.bisect_right(times, start - REPEAT_GAIN_MS - ahead)):
+            first = max(flat[i][0], flat[i][1] - FIRST_WORD_MAX_MS) + ahead
+            j = _said_again(flat, i, words, theirs)
+            if j is None or not floor <= first <= start - REPEAT_GAIN_MS:
+                continue
+            while (later := _said_again(flat, j, words, theirs)) is not None:
+                j = later
+            # The last time it is said is the one the models found.
+            if abs(flat[j][0] + ahead - start) <= HEARD_FAR_MS:
+                out[c.n] = (max(first, c.start), end)
+                break
+    return out
+
+
 def place(cues: list[srt.Cue], heard: dict[int, tuple[int, int]]) -> dict[int, tuple[int, int]]:
     """The (start, end) of every cue once the heard lines sit on their
     speech. A heard line that starts after its first sound, or more than
@@ -1025,6 +1089,10 @@ def plan(
         voted = vote(base, aligned, again, heard, readings, sound["whisper_ahead_ms"])
         heard |= voted
         sound |= {"lines": len(heard), "voted": len(voted)}
+    if heard:
+        repeats = said_twice(base, flat, heard, sound["whisper_ahead_ms"])
+        heard |= repeats
+        sound["said_twice"] = len(repeats)
     placed = place(base, heard)
     said = {c.n: " ".join(transcribe.cue_words(c)) for c in timing}
     reasons = (HEARD, DRIFT, BOTH, ALONE, CARRIED) if aligned else (DRIFT, BOTH, ALONE, CARRIED)

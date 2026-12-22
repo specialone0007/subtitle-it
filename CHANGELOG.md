@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.27.2 (2026-12-23)
+
+A line the actor says twice no longer shows late. When someone says
+"No, no, we can't" and the subtitle writes one "No", the line could wait
+for the second one. It now starts the first time the words are said.
+
+- Both speech models look for a line's words once, and often settle on the
+  second time. The new `retime.said_twice` looks in the transcript for the
+  line's opening just before the place they found, running straight on into
+  the line said again. The line then starts there, and never before the
+  subtitle file's own time.
+- Words that the line before also says are left alone, since they may be
+  the last speaker's.
+- On 31 films with 38,398 lines placed on the soundtrack, this moves 34
+  lines on 13 films, by 0.6 seconds at the median and 1.7 at most. In the
+  transcript, 32 of them are such a repeat. The other two keep the file's
+  own time.
+- `sound.said_twice` in the plan counts these lines.
+
 ## 0.27.1 (2026-12-23)
 
 A line that the subtitle file shows a second or two after it is said now

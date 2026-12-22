@@ -452,7 +452,7 @@ def test_a_line_shown_after_it_is_said_goes_to_just_before_its_speech():
     plan = retime.plan(cues, _speech(said), [], _sound(said))
     assert _changed(plan) == {10: (said[9].start - retime.LEAD_MS, cues[9].end, HEARD)}
     assert plan["moved"] == {HEARD: 1, DRIFT: 0, BOTH: 0, ALONE: 0, CARRIED: 0}
-    assert plan["sound"] == {"lines": 40, "models_agree": 40, "one_model_and_whisper": 0, "whisper_ahead_ms": 0}
+    assert plan["sound"] == {"lines": 40, "models_agree": 40, "one_model_and_whisper": 0, "whisper_ahead_ms": 0, "said_twice": 0}
     assert plan["heard"][9] == {
         "n": 10,
         "words": "line number 10 goes to room 10",
@@ -569,6 +569,59 @@ def test_a_clear_transcript_outvotes_the_listens():
     wrong = {name: (ms - 1_500, score) for name, (ms, score) in ALL.items()}
     assert _voted(0, [(-1_500, 0.1), (-1_480, 0.1)], wrong, whisper=True) == (0, 0)
     assert _voted(0, [(-1_500, 0.1), (-1_480, 0.1)], wrong) == (-1_500 - retime.LEAD_MS, 1)
+
+
+def _repeated(line, spoken, copy, shown=0, before=None):
+    """Where the plan puts line 10, from the first word of `spoken`. The
+    actor says `spoken`, the subtitle writes `line`, and both models find
+    it at word `copy` of the speech. It is shown `shown` ms after that
+    first word; `before` is the line before it."""
+    said = _film(gap=12_000)
+    at = said[9].start
+    said[9].lines = [line]
+    if before:
+        said[8].lines = [before]
+    cues = _moved(said, 10, shown)
+    words = [Word((at + k * STEP) / 1000, (at + k * STEP + WORD) / 1000, " " + w) for k, w in enumerate(spoken.split())]
+    speech = sorted([w for w in _speech(said) if not at <= round(w.start * 1000) < at + 6_000] + words, key=lambda w: w.start)
+    plan = retime.plan(cues, speech, [], _sound(said, {10: at + copy * STEP}))
+    got = _changed(plan).get(10)
+    return (got[0] if got else cues[9].start) - at, plan["sound"]["said_twice"]
+
+
+@pytest.mark.parametrize(
+    "line, spoken, copy",
+    [
+        ("No, we cannot stay here.", "No, no, no, we cannot stay here.", 2),
+        ("Stay here.", "Stay here. Stay here.", 2),
+        ("I just want to go.", "I just I just want to go.", 2),
+        ("Please hang the green coat up.", "Hang the green coat up. Please hang the green coat up.", 5),
+    ],
+)
+def test_a_line_said_twice_starts_the_first_time_it_is_said(line, spoken, copy):
+    assert _repeated(line, spoken, copy) == (0, 1)
+
+
+def test_a_line_said_twice_never_starts_before_its_own_time():
+    assert _repeated("Stay here.", "Stay here. Stay here.", 2, shown=200) == (200, 1)
+
+
+@pytest.mark.parametrize(
+    "line, spoken, copy, before",
+    [
+        # The words are the end of the line before.
+        ("Sit on the floor.", "on the floor. Sit on the floor.", 3, "I will not sit on the floor."),
+        ("No, we cannot stay.", "No. No. No, we cannot stay.", 2, "Can we stay? No. No."),
+        # Something else is said between the two.
+        ("You should come along.", "you are tired of it You should come along.", 5, None),
+        # Two words of the line, not from its first.
+        ("Please hang it up.", "Hang it Please hang it up.", 2, None),
+        # The subtitle writes both.
+        ("No, no, we cannot stay.", "well then No, no, we cannot stay.", 2, None),
+    ],
+)
+def test_words_that_are_no_repeat_leave_a_line_on_its_speech(line, spoken, copy, before):
+    assert _repeated(line, spoken, copy, before=before) == (copy * STEP - retime.LEAD_MS, 0)
 
 
 def test_the_line_before_ends_sooner_to_make_room_while_it_can_still_be_read():
