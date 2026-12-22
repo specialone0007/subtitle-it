@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.27.1 (2026-12-22)
+
+A line that the subtitle file shows a second or two after it is said now
+moves back to its words. Until now the skill could hear where such a line
+belonged and still leave it late.
+
+- The second listen looks at most a second and a half from a line, so it
+  cannot reach words further off, and scores what it finds there low.
+  `retime.vote` now takes the first listen on its own when both models
+  agree, each scores 0.5 or more, the words come 0.6 to 2.5 seconds
+  before the line, and the line has four words or more. A clear
+  transcript or an equally sure second reading elsewhere still rules it
+  out.
+- On four films listened to twice, 7,406 lines in all, this moves one
+  line, which was 2.2 seconds late, and the line after it then starts on
+  time too. No other line changes.
+
 ## 0.27.0 (2026-12-22)
 
 Fast scenes read better. On one 2024 film, 19 lines in 100 still read
