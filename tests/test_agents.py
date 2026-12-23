@@ -14,6 +14,11 @@ LEARN = ROOT / "skills" / "learn" / "SKILL.md"
 ALLOWED_TOOLS = {"Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebSearch", "WebFetch"}
 
 
+def skill_text() -> str:
+    """SKILL.md and every file it sends you to: a rule may sit in any of them."""
+    return "\n".join(p.read_text(encoding="utf-8") for p in sorted(SKILL.parent.rglob("*.md")))
+
+
 def frontmatter(path: Path) -> dict[str, str]:
     text = path.read_text(encoding="utf-8")
     m = re.match(r"---\n(.*?)\n---\n", text, re.S)
@@ -22,7 +27,7 @@ def frontmatter(path: Path) -> dict[str, str]:
 
 
 def test_every_agent_named_in_the_skill_exists():
-    named = set(re.findall(r"`subtitle-it:([a-z-]+)`", SKILL.read_text(encoding="utf-8")))
+    named = set(re.findall(r"`subtitle-it:([a-z-]+)`", skill_text()))
     files = {p.stem for p in AGENTS.glob("*.md")}
     assert named == files
 
@@ -56,7 +61,7 @@ def test_the_judge_is_told_to_print_utf8():
 
 
 def test_a_fix_round_never_gets_the_chunk_output_path():
-    text = SKILL.read_text(encoding="utf-8")
+    text = skill_text()
     bullet = next(line for line in text.splitlines() if line.startswith("- Hard fails:"))
     assert "fix_r<round>_<NN>.txt" in bullet
     assert "flags_r<round>_<NN>.txt" in bullet
@@ -64,15 +69,19 @@ def test_a_fix_round_never_gets_the_chunk_output_path():
 
 
 def test_files_the_skill_sends_you_to_exist():
-    text = SKILL.read_text(encoding="utf-8")
-    named = set(re.findall(r"\$\{CLAUDE_SKILL_DIR\}/([\w.-]+\.md)", text))
-    named |= set(re.findall(r"`([a-z]+\.md)`", text)) - {"SKILL.md", "bible.md", "report.md", "review.md", "preferences.md"}
-    assert {"setup.md", "pack-tr.md", "preferences-template.md"} <= named
-    for name in named:
+    text = skill_text()
+    named = set(re.findall(r"\b((?:references|assets)/[\w.-]+\.md)", SKILL.read_text(encoding="utf-8")))
+    held = {p.relative_to(SKILL.parent).as_posix() for d in ("references", "assets") for p in (SKILL.parent / d).iterdir()}
+    assert held - named <= {"assets/preferences-template.md"}, "SKILL.md names every reference file"
+    for name in named | set(re.findall(r"\b((?:references|assets)/[\w.-]+\.md)", text)):
         assert (SKILL.parent / name).exists(), name
-    setup = (SKILL.parent / "setup.md").read_text(encoding="utf-8")
+    given = set(re.findall(r"\bSKILL_DIR/([\w./-]+\.md)", text))
+    assert given == {"assets/preferences-template.md", "references/pack-tr.md"}, "the paths in commands and prompts"
+    bare = set(re.findall(r"`([a-z-]+\.md)`", text)) - {"bible.md", "report.md", "review.md", "preferences.md"}
+    assert all((SKILL.parent / "references" / n).exists() or (SKILL.parent / "assets" / n).exists() for n in bare), bare
+    setup = (SKILL.parent / "references" / "setup.md").read_text(encoding="utf-8")
     headings = re.findall(r'see "([^"]+)" in', text)
-    assert "see `setup.md`" not in text, "name the setup.md section a pointer sends you to"
+    assert not re.search(r"see `(?:references/)?setup\.md`", text), "name the setup.md section a pointer sends you to"
     assert set(headings) == set(re.findall(r"^## (.+)$", setup, re.M))
     for heading in headings:
         assert f"## {heading}" in setup, heading
@@ -83,13 +92,13 @@ def test_learn_reads_the_shared_files_from_the_translate_skill():
     assert frontmatter(LEARN)["name"] == "learn"
     assert frontmatter(SKILL)["name"] == "translate"
     assert "`${CLAUDE_PLUGIN_ROOT}/skills/translate`" in text
-    for name in re.findall(r"`SHARED/([\w.-]+\.md)`", text):
+    for name in re.findall(r"`SHARED/([\w./-]+\.md)`", text):
         assert (SKILL.parent / name).exists(), name
     assert sorted(p.name for p in LEARN.parent.iterdir()) == ["SKILL.md"], "learn keeps no copies of shared files"
 
 
 def test_translate_points_to_the_learn_command_by_its_full_name():
-    assert "`/subtitle-it:learn <film>`" in SKILL.read_text(encoding="utf-8")
+    assert "`/subtitle-it:learn <film>`" in skill_text()
     assert "learn" not in frontmatter(SKILL)["argument-hint"]
 
 
@@ -113,14 +122,17 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # and kept a warm day's Fahrenheit as "derece". About 460 more. The
     # dash rule turned from "as many dashes as the source" to "one per
     # speaker": on one test film the source hid the second speaker of 86
-    # cues, and the Turkish followed it. About 120 more.
-    assert len((ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")) <= 15_590
+    # cues, and the Turkish followed it. About 120 more. The list of
+    # sections at its start holds no rule and is not counted.
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
+    rules = re.sub(r"\nSections:\n\n(?:- .+\n)+", "", pack)
+    assert rules != pack and len(rules) <= 15_590
 
 
 def test_measures_are_written_in_metric():
     # Netflix Turkish style guide I.13. A Turkish viewer has no feel for
     # feet or Fahrenheit, and reads a Fahrenheit "derece" as Celsius.
-    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
     assert "write measures in metric unless the unit matters to the story" in pack
     assert "feet in metres (altitude too)" in pack and "Fahrenheit in Celsius" in pack
     assert "a difference is only × 5/9" in pack
@@ -132,7 +144,7 @@ def test_the_rules_a_viewer_fixed_stay_as_reworded():
     # A sentence held its verb for the last of several cues; a literal
     # word stayed where the English said it plainly; a Latin phrase was
     # kept because the bible had no rule for foreign phrases.
-    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
     assert "a verb may wait one cue, never two" in pack
     assert "verb to the last cue; that is fine" not in pack
     for name in ("reviewer.md", "listener.md"):
@@ -151,7 +163,7 @@ def test_a_title_or_an_animal_or_a_thing_before_a_name_is_translated():
     # character's name over the English one. A title goes into Turkish too,
     # as the pack's own titles line says ("Bay Hartley"), so the bible
     # agents and the translators agree. Names and surnames stay as written.
-    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
     names = next(ln for ln in pack.split("\n") if ln.startswith("- Keep names"))
     assert "not an animal or a thing before a name" in names and '"Fox Ollie" → "Tilki Ollie"' in names
     assert '- Titles: "Bayan Vale", "Bay Hartley"' in pack
@@ -184,7 +196,7 @@ def test_only_the_reviewer_and_the_condenser_may_cut_a_line():
     assert wording < voices < detail
     assert "each keeping its dash line" in above and "The point of the line never goes" in above
     assert "`#short: <what was left out>`" in above and "`fits`" in above
-    pack = (ROOT / "skills" / "translate" / "pack-tr.md").read_text(encoding="utf-8")
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
     for other in (pack, *((ROOT / "agents" / f"{a}.md").read_text(encoding="utf-8") for a in ("translator", "listener"))):
         assert "talk over each other" not in other and "drop detail" not in other.lower()
 

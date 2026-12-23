@@ -4,6 +4,19 @@ Rules every translator and reviewer follows. The source can be any
 language; the target is always Turkish. The user's preferences file can
 override the defaults marked "(default)".
 
+Sections:
+
+- Readable in one glance
+- Meaning before words
+- How Turkish people say it
+- Form of each cue
+- Grammar traps
+- sen / siz
+- Register
+- Songs
+- Family words
+- Turkish writing
+
 ## Readable in one glance
 
 The viewer reads each cue in about two seconds while watching. A line

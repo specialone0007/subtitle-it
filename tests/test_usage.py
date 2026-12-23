@@ -116,14 +116,16 @@ def test_a_missing_start_file_is_said_not_guessed(tmp_path: Path):
 
 
 def test_the_skill_marks_every_step_group():
-    skill = (Path(__file__).resolve().parents[1] / "skills" / "translate" / "SKILL.md").read_text(encoding="utf-8")
+    folder = Path(__file__).resolve().parents[1] / "skills" / "translate"
+    skill = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*.md")))
     for name in [*usage.GROUPS, usage.END]:
         assert f"`{name}`" in skill, name
     assert "usage.py summary" in skill
 
 
 def test_the_meaning_check_is_counted_apart_from_the_reviewers(tmp_path: Path):
-    skill = (Path(__file__).resolve().parents[1] / "skills" / "translate" / "SKILL.md").read_text(encoding="utf-8")
+    folder = Path(__file__).resolve().parents[1] / "skills" / "translate"
+    skill = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*.md")))
     assert "meaning check is `listen-check`" in skill
     marks(
         tmp_path,

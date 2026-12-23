@@ -170,7 +170,7 @@ def test_fix_round_rejects_a_label_that_is_a_path(work: Path):
 
 def test_the_skill_runs_fixround_and_the_translator_starts_from_now():
     root = Path(__file__).resolve().parents[1]
-    skill = (root / "skills" / "translate" / "SKILL.md").read_text(encoding="utf-8")
+    skill = "\n".join(p.read_text(encoding="utf-8") for p in sorted((root / "skills" / "translate").rglob("*.md")))
     bullet = next(line for line in skill.splitlines() if line.startswith("- Hard fails:"))
     assert "assemble.py fixround --work WORK --round r<round>" in bullet and "Fix round." in bullet
     agent = (root / "agents" / "translator.md").read_text(encoding="utf-8")

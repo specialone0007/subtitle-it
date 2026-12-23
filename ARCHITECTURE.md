@@ -17,7 +17,7 @@ says how to send a change.
   href="#words-used-on-this-page"><img src="docs/assets/nav-arch-words-used-on-this-page.svg" alt="Words used on this page" width="12%"></a></p>
 
 The exact rules and thresholds live in the scripts and in
-`skills/translate/SKILL.md`, and a change to one goes there.
+`skills/translate/`, and a change to one goes there.
 
 ## The ideas behind it
 

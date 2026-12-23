@@ -29,7 +29,7 @@
   `ARCHITECTURE.md` says how it works inside. No paragraph over three
   sentences, and each number in one place only. Text under a picture
   never repeats the picture. The full list of rules and thresholds stays
-  in the scripts and `skills/translate/SKILL.md`.
+  in the scripts and `skills/translate/`.
 
 ## Gotchas
 

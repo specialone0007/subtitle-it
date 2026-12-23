@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.28.0 (2026-12-23)
+
+Claude now reads the instructions for a step when it reaches that step,
+instead of the whole manual at the start. This leaves more of the
+conversation free for your film, and the steps and rules are the same as
+before.
+
+- `skills/translate/SKILL.md` is now the map and the rules, about 13,000
+  characters instead of 72,000. Each group of steps has its own file in
+  `skills/translate/references/`.
+- `setup.md` and `pack-tr.md` moved to `references/`, and
+  `preferences-template.md` to `assets/`.
+- `learn` has the same layout, and its description now says that it runs
+  with or without a film's name.
+- After a long conversation is shortened, `translate` reads the files of
+  the current step again.
+- `tests/test_skill_layout.py` checks the layout of both skills.
+
 ## 0.27.2 (2026-12-23)
 
 A line the actor says twice no longer shows late. When someone says
