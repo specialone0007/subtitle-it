@@ -54,6 +54,10 @@ fails on a title followed by its year in brackets.
   `fix(srt): keep italics across line breaks`.
 - Never commit subtitles, video or credentials. `.gitignore` blocks the
   common file types.
+- A skill keeps the layout in
+  [Skill Structure](https://github.com/specialone0007/skills/blob/main/docs/skill-structure.md):
+  `SKILL.md` is the map and the rules, and `references/` holds the detail
+  of each step. `tests/<skill>/tasks.md` lists the runs that test it.
 
 ## Writing docs
 
@@ -63,7 +67,7 @@ fails on a title followed by its year in brackets.
 - Do not add doc pages under `docs/`. That folder holds only the
   pictures.
 - A doc says what a step does and why. The full list of rules and
-  thresholds lives in the scripts and in `skills/translate/SKILL.md`.
+  thresholds lives in the scripts and in `skills/translate/`.
 - A measurement that explains a choice stays beside that choice. The
   measured run figures live in [Numbers](README.md#numbers) and on the
   two tickets at the top of the README.
