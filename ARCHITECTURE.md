@@ -256,6 +256,11 @@ apart and as one. The lines the first listen left unsure go to a vote
 the second listen's reach, so there the first one counts alone when both
 models are sure of a line of some length.
 
+**A line said twice.** An actor may say "No, no, we can't" where the
+subtitle writes one "No". The models then often find the second one, which
+would show the line late. So when the transcript hears the line's opening
+just before that, the line starts there (`retime.said_twice`).
+
 **Two witnesses for every other line.** `retime.py plan` asks where
 Whisper heard the line's own words, and which start the subtitle files
 in other languages share. A subtitler may show a line early on purpose,

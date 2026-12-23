@@ -456,7 +456,8 @@ subtitle file. In this order:
    and the transcript heard it there too, or in an English film the
    second, closer listen settled it, or both models were sure of a line
    shown up to 2.5 seconds after its words; `sound.lines` counts them,
-   and `sound.voted` the last two kinds)
+   and `sound.voted` the last two kinds; one whose opening is said twice
+   starts the first time, and `sound.said_twice` counts those)
    starts just before its first sound when the line before it leaves
    room and right after that line when it does not, the line before it
    ends sooner to make room, and it stays until its last sound.
