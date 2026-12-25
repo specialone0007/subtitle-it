@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 import srt
 
 SAMPLE = """1
@@ -532,6 +534,25 @@ def test_looks_turkish(tmp_path: Path):
     assert srt.looks_turkish(tr)
     assert not srt.looks_turkish(en) and not srt.looks_turkish(empty)
     assert not srt.looks_turkish(tmp_path / "missing.srt")
+
+
+@pytest.mark.parametrize(
+    "lines, want",
+    [
+        # Azerbaijani writes ı, İ and ğ too, and ə, which Turkish never does.
+        (["Sabah limanda görüşərik, yaxşı?", "İşığı kim söndürdü?", "Gəmi çoxdan getdi."], False),
+        # A foreign name in a Turkish line now and then changes nothing.
+        ([*["Yarın limanda buluşalım."] * 9, "Bay Jäger sizi arıyor."], True),
+    ],
+)
+def test_looks_turkish_tells_turkish_from_its_relatives(tmp_path: Path, lines, want):
+    path = tmp_path / "a.srt"
+    cues = [
+        srt.Cue(n, n * 1000, n * 1000 + 900, f"{srt.fmt_ms(n * 1000)} --> {srt.fmt_ms(n * 1000 + 900)}", [x])
+        for n, x in enumerate(lines, 1)
+    ]
+    srt.write(path, cues)
+    assert srt.looks_turkish(path) is want
 
 
 def test_delivered_paths_lists_earlier_names_then_the_last(tmp_path: Path):

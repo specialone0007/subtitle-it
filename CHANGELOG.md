@@ -11,16 +11,17 @@ your subtitle.
   kept the later one. An end now needs a second witness
   (`retime.backed_ends`): the line's own last word in the transcript, or
   another reading. On 32 films the lines held over a second longer than
-  the file holds them go from 466 to 90.
-- Of the 976 lines that end sooner on those films, 14 leave before their
-  own last word, by 1.4 s at most.
+  the file holds them go from 466 to 84.
+- Of the 1,003 lines that end sooner on those films, 21 leave before the
+  last time the transcript has their last word, by 1.4 s at most.
 - A line the file itself keeps up 1.5 s or more too long, before an empty
   screen, ends sooner (`retime.lingering`). `ends_trimmed` counts these.
 - A line held too long could cover a spoken line that only the other
   tracks have. That line now goes in: two on one test film.
 - `sources.py local` reads the text of every file it finds. Turkish text
   gets the language `tr` and is no source, and `tagged` keeps the old
-  label.
+  label. Azerbaijani has the same special letters and is told apart by its
+  `ə` (`srt.looks_turkish`).
 
 ## 0.29.1 (2026-12-25)
 

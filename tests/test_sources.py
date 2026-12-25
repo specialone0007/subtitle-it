@@ -406,6 +406,7 @@ def test_languages_with_letters_near_turkish_ones_keep_their_tag(tmp_path: Path,
         ("deu", ["Wir treffen uns am Hafen, schön früh."]),
         ("ron", ["Ne vedem în port, să știi."]),
         ("pol", ["Spotkajmy się w porcie, dobrze?"]),
+        ("aze", ["Sabah limanda görüşərik, yaxşı?", "İşığı kim söndürdü?", "Gəmi çoxdan getdi."]),
     ]
     got = _with_text(tmp_path, monkeypatch, lines)
     assert not any("tagged" in c for c in got) and all(sources.usable(c) for c in got)

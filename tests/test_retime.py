@@ -715,6 +715,33 @@ def test_a_lines_end_needs_a_second_witness(ends, again, last_word, want):
     assert retime.backed_ends([cue], heard, lines, second, flat, 0) == {1: (at, at + want)}
 
 
+@pytest.mark.parametrize(
+    "then, next_at, word_at, heard_too, want",
+    [
+        # The next line ends in the same word, whether or not the soundtrack
+        # placed that line.
+        ("Which harbour?", 4000, 4600, True, 1000),
+        ("Which harbour?", 4000, 4600, False, 1000),
+        # It opens with that word, which the transcript has a little early.
+        ("Harbour?", 4700, 4600, True, 1000),
+        # The word is this line's own: it comes before the next line begins,
+        # or that line's time in the file may be wrong.
+        ("Which one?", 5000, 4600, True, 4800),
+        ("Which one?", 4000, 4600, False, 4800),
+        ("Which one?", 4000, 4600, True, 1000),
+        # Two people talk at once.
+        ("Which one?", 100, 4600, True, 4800),
+    ],
+)
+def test_a_word_of_the_next_line_is_no_witness_for_a_lines_end(then, next_at, word_at, heard_too, want):
+    at = 10_000
+    cues = [_cue(1, at, at + 900, "Meet me at the harbour."), _cue(2, at + next_at, at + next_at + 900, then)]
+    lines = {1: [(at, at + 1000, 0.9), (at, at + 4800, 0.9)]}
+    heard = {1: (at, at + 4800)} | ({2: (at + next_at, at + next_at + 900)} if heard_too else {})
+    flat = [(at + word_at, at + word_at + WORD, "harbour")]
+    assert retime.backed_ends(cues, heard, lines, {}, flat, 0)[1] == (at, at + want)
+
+
 def test_a_reading_that_ends_seconds_late_holds_no_line_in_silence():
     said = _film(gap=12_000)
     sound = _sound(said)
@@ -754,10 +781,40 @@ def test_a_line_kept_up_long_after_its_speech_ends_sooner():
     assert _long(6000, heard=False) == (None, 0)
 
 
+@pytest.mark.parametrize(
+    "text, said, want",
+    [
+        # Said slowly: half a second after its last sound.
+        ("Wait... for me.", 3000, 3000 + retime.LINGER_HOLD_MS),
+        # One short word: long enough to be seen.
+        ("Go.", 300, retime.LINGER_SHOWN_MS),
+    ],
+)
+def test_a_line_that_ends_sooner_keeps_time_to_be_said_and_seen(text, said, want):
+    at = 10_000
+    cue = _cue(1, at, at + 8000, text)
+    assert retime.lingering([cue], {1: (at, at + 8000)}, {1: (at, at + said)}, [], 0) == {1: (at, at + want)}
+
+
 def test_a_move_waits_for_the_latest_end_any_reading_gives_the_line_before():
     read = {2: Reading(end=2500)}
     assert retime.settle(_three(), {3: (3000, ALONE)}, read)[0][3] == (3000, 6000)
     assert retime.settle(_three(), {3: (3000, ALONE)}, read, {2: 3400})[1] == 1
+
+
+@pytest.mark.parametrize("late_end, given_up", [(1700, 0), (3600, 1)])
+def test_the_plan_gives_up_a_move_onto_a_line_one_reading_still_hears(late_end, given_up):
+    said = _film()
+    at = said[9].start
+    said[9] = _cue(10, at, at + 3900, said[9].plain)
+    # The soundtrack never placed line 11, which is said 1.2 s before its time.
+    speech = _speech(said, {11: at + 2800})
+    sound = _sound(said)
+    del sound[11]
+    sound[10] = [(at, at + 1700, 0.9), (at + 20, at + late_end, 0.9)]
+    plan = retime.plan(said, speech, [], sound)
+    assert plan["given_up_for_room"] == given_up
+    assert (11 in _changed(plan)) is not bool(given_up)
 
 
 def test_a_move_later_leaves_the_line_long_enough_to_read():

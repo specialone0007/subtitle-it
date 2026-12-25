@@ -239,8 +239,9 @@ HEARD_END_HOLD_MS = 200
 # the line, and the later of two ends then keeps the line up in silence. So
 # a line's end needs a second witness within END_AGREE_MS (`backed_ends`).
 # On 32 films this takes the lines held over a second longer than the file
-# holds them from 466 to 90. 14 of the 976 lines it shortens now leave
-# before their own last word, at most 1.4 s too soon.
+# holds them from 466 to 84. 21 of the 1,003 lines it shortens now leave
+# before the last time the transcript has their last word, by 1.4 s at most;
+# in some of them that word is the next line's.
 END_AGREE_MS = 300
 # Some files keep a line up for seconds after it was said, with nothing
 # after it. Only an obvious one ends sooner: LINGER_MS or more too long,
@@ -990,18 +991,29 @@ def backed_ends(
     readings (END_AGREE_MS): the last such end where the transcript has the
     line's own last word, else the first end that two readings share, else
     the earliest. Only readings that start where the line was heard count,
-    from both listens. `ahead` is Whisper's lead over the sound. No end
-    gets later."""
+    from both listens. A word said once the next line has begun is not this
+    line's own, and neither is one just before a next line that opens with
+    it. `ahead` is Whisper's lead over the sound. No end gets later."""
     said: dict[str, list[tuple[int, int]]] = {}
     for s, e, word in flat:
         said.setdefault(word, []).append((s + ahead, e + ahead))
-    last = {c.n: words[-1] for c in cues if c.n in heard and (words := transcribe.cue_words(c))}
+    words = {c.n: transcribe.cue_words(c) for c in cues}
+    begins = sorted((heard[c.n][0] if c.n in heard else c.start, c.n) for c in cues)
     out: dict[int, tuple[int, int]] = {}
     for n, (start, end) in heard.items():
         read = [*lines.get(n, []), *again.get(n, {}).values()]
         ends = sorted(e for s, e, _ in read if abs(s - start) <= VOTE_NEAR_MS and e > start)
-        words = [e for s, e in said.get(last.get(n, ""), []) if s >= start - VOTE_NEAR_MS]
-        spoken = [e for e in ends if any(abs(e - w) <= END_AGREE_MS for w in words)]
+        last = words[n][-1] if words[n] else ""
+        # Lines that begin together are two people talking at once. The time
+        # of a line the soundtrack never placed may be wrong, so that line
+        # counts only when it says the word itself.
+        i = bisect.bisect_right(begins, start + VOTE_NEAR_MS, key=lambda b: b[0])
+        following = ((at, words[k]) for at, k in itertools.islice(begins, i, None) if k in heard or last in words[k])
+        until, theirs = next(following, (math.inf, []))
+        if theirs[:1] == [last]:
+            until -= VOTE_NEAR_MS
+        own = [e for s, e in said.get(last, []) if start - VOTE_NEAR_MS <= s < until]
+        spoken = [e for e in ends if any(abs(e - w) <= END_AGREE_MS for w in own)]
         shared = [b for a, b in itertools.pairwise(ends) if b - a <= END_AGREE_MS]
         out[n] = (start, min(end, (spoken[-1:] or shared[:1] or ends[:1] or [end])[0]))
     return out

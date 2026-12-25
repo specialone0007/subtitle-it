@@ -681,14 +681,20 @@ def all_delivered_paths(work: Path) -> set[str]:
 
 
 # Dotless ı, dotted İ and soft ğ: common in any Turkish text, absent from
-# English and from the other Latin-script languages these files come in.
+# English and from nearly every other Latin-script language these files
+# come in.
 TURKISH_LETTERS = set("ıİğĞ")
+# Azerbaijani, Tatar and others write those letters too, but also these,
+# which Turkish never does: ə alone is in most Azerbaijani lines. In 336
+# Turkish files at most 1 cue in 1,000 holds one.
+RELATIVES_LETTERS = set("əƏäÄñÑ")
 
 
 def looks_turkish(path: str | Path) -> bool:
-    """True when at least a fifth of the cues hold a Turkish-only letter.
-    For a file whose name carries no language, such as the delivered
-    `Film.srt` next to `Film.mkv`."""
+    """True when at least a fifth of the cues hold a letter of
+    TURKISH_LETTERS and fewer than a fifth one of RELATIVES_LETTERS. For a
+    file whose name carries no language, such as the delivered `Film.srt`
+    next to `Film.mkv`, and for one whose label may be wrong."""
     try:
         cues, _ = parse(path)
     except (OSError, ValueError):
@@ -696,8 +702,11 @@ def looks_turkish(path: str | Path) -> bool:
     spoken = [c for c in cues if c.text.strip()]
     if not spoken:
         return False
-    hits = sum(1 for c in spoken if TURKISH_LETTERS & set(c.text))
-    return hits * 5 >= len(spoken)
+
+    def common(letters: set[str]) -> bool:
+        return sum(1 for c in spoken if letters & set(c.text)) * 5 >= len(spoken)
+
+    return common(TURKISH_LETTERS) and not common(RELATIVES_LETTERS)
 
 
 def other_languages(languages: Iterable[str], timing_language: str | None) -> list[str]:
