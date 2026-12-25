@@ -13,6 +13,8 @@ passes validation: built-in text track (certain) > OpenSubtitles hash match
 (certain) > file next to the video or in its subtitle folder (likely) > a download by name or IMDb from any site
 (uncertain) > transcribed from the audio (from the audio). Skip image
 tracks, anything in Turkish, and a candidate whose `forced_only` is true.
+`local` gives the language `tr` to a file whose text is Turkish, whatever
+its label says, and keeps that label in `tagged`.
 A track flagged forced that holds the full dialogue has `forced_only`
 false and is used like any other. A candidate whose `repairs` is
 above 0 still passes validation: the file was malformed (a missing or a

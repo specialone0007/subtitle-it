@@ -148,6 +148,10 @@ by IMDb id or title, and OpenSubtitles also by the video's hash.
 `transcribe.py` writes subtitles from the speech with Whisper, as the
 last resort.
 
+**A label can be wrong.** A track's language comes from its tag, and one
+video's Turkish track was tagged as another language. So `sources.py local` also
+reads the text, and Turkish text is left out whatever its label says.
+
 **Which site a download comes from.** OpenSubtitles allows 20 downloads
 a day with a free login, and only it can tell that a file was made for
 this exact video. So a hash match comes from OpenSubtitles, and any
