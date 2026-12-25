@@ -473,6 +473,7 @@ def extract_tracks(video: Path, jobs: list[tuple[int, Path]]) -> None:
 
 
 EARLIER_DELIVERY = "this plugin's earlier delivery, not a source"
+TURKISH_FILE = "existing Turkish file, not a source"
 
 # A forced track holds only the lines the audience cannot follow (signs, a
 # foreign language), a few per film. Some releases flag the full dialogue
@@ -549,7 +550,7 @@ def local(video: Path, work: Path) -> dict:
                         "source": "file next to video",
                         "language": "tr",
                         "path": str(p),
-                        "confidence": "existing Turkish file, not a source",
+                        "confidence": TURKISH_FILE,
                     }
                 )
                 continue
@@ -562,7 +563,7 @@ def local(video: Path, work: Path) -> dict:
                         "source": "file next to video",
                         "language": "tr",
                         "path": str(p),
-                        "confidence": "existing Turkish file, not a source",
+                        "confidence": TURKISH_FILE,
                     }
                 )
                 continue
@@ -579,10 +580,15 @@ def local(video: Path, work: Path) -> dict:
                 }
             )
     candidates += subfolder_candidates(video, out, info["duration_ms"])
-    # A file full of sound descriptions and speaker labels is a
-    # hearing-impaired one, whatever its name or track tag says.
+    # What a file holds counts, whatever its name or track tag says. One
+    # video's Turkish track was tagged Thai, and its wording reached the
+    # translators as another language's. A file full of sound descriptions
+    # and speaker labels is a hearing-impaired one.
     for c in candidates:
-        if "check" in c:
+        if "check" in c and srt.looks_turkish(c["path"]):
+            c |= {"tagged": c["language"], "language": "tr", "confidence": TURKISH_FILE}
+            del c["check"]
+        elif "check" in c:
             c["hearing_impaired"] = bool(c.get("hearing_impaired")) or c["check"]["hearing_impaired"]
             c["forced_only"] = forced_only(c, info["duration_ms"])
     return {"video": str(video), "duration_ms": info["duration_ms"], "candidates": candidates}
@@ -682,7 +688,7 @@ def subfolder_candidates(video: Path, out: Path, duration_ms: int) -> list[dict]
                     "source": "file in a subtitle folder",
                     "language": "tr",
                     "path": str(p),
-                    "confidence": "existing Turkish file, not a source",
+                    "confidence": TURKISH_FILE,
                 }
             )
             continue

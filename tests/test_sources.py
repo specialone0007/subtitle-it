@@ -361,6 +361,57 @@ def test_the_audio_track_follows_the_marks_on_the_tracks(monkeypatch, tracks, la
     assert sources.audio_track(Path("v.mkv"), language) == want
 
 
+TURKISH = ["Yarın limanda buluşalım.", "Işıkları kim söndürdü?", "Tamam."]
+
+
+def _with_text(tmp_path: Path, monkeypatch, tracks: list[tuple[str, list[str]]]) -> list[dict]:
+    """What `local` finds in a video with these (language tag, lines) tracks."""
+    streams = [
+        {"index": i, "codec_type": "subtitle", "codec_name": "subrip", "tags": {"language": tag}}
+        for i, (tag, _) in enumerate(tracks, 1)
+    ]
+
+    def fake_run(cmd):
+        if cmd[0] == "ffprobe":
+            return json.dumps({"format": {"duration": "70.0"}, "streams": streams})
+        for i, path in _outputs(cmd).items():
+            text = _srt(60)
+            for n in range(1, 61):
+                text = text.replace(f"Line {n}\n", tracks[i][1][n % len(tracks[i][1])] + "\n")
+            Path(path).write_text(text, encoding="utf-8")
+        return ""
+
+    monkeypatch.setattr(sources, "_run", fake_run)
+    (tmp_path / "Film.mkv").write_bytes(b"x")
+    return sources.local(tmp_path / "Film.mkv", tmp_path / "work")["candidates"]
+
+
+def test_a_turkish_track_with_another_languages_tag_is_no_source(tmp_path: Path, monkeypatch):
+    english, thai, turkish = _with_text(
+        tmp_path,
+        monkeypatch,
+        [("eng", ["Meet me at the harbour."]), ("tha", TURKISH), ("tur", ["Зустрінемося в гавані."])],
+    )
+    assert (thai["language"], thai["tagged"], thai["confidence"]) == ("tr", "tha", sources.TURKISH_FILE)
+    assert not sources.usable(thai) and sources.usable(english)
+    # A wrong Turkish tag stays: nothing takes a Turkish track.
+    assert turkish["language"] == "tr" and "tagged" not in turkish
+    found = sources.others({"candidates": [english, thai, turkish]}, "en", [])
+    assert found["languages"] == []
+
+
+def test_languages_with_letters_near_turkish_ones_keep_their_tag(tmp_path: Path, monkeypatch):
+    lines = [
+        ("fra", ["Rendez-vous au port, ça va être bien."]),
+        ("deu", ["Wir treffen uns am Hafen, schön früh."]),
+        ("ron", ["Ne vedem în port, să știi."]),
+        ("pol", ["Spotkajmy się w porcie, dobrze?"]),
+        ("aze", ["Sabah limanda görüşərik, yaxşı?", "İşığı kim söndürdü?", "Gəmi çoxdan getdi."]),
+    ]
+    got = _with_text(tmp_path, monkeypatch, lines)
+    assert not any("tagged" in c for c in got) and all(sources.usable(c) for c in got)
+
+
 def test_local_keeps_a_forced_track_that_holds_the_full_dialogue(tmp_path: Path, monkeypatch):
     film = tmp_path / "Film"
     film.mkdir()
