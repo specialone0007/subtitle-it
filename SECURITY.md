@@ -59,9 +59,31 @@ token with it. The token in `credentials.json` is never used for it.
 
 ## What leaves your machine
 
-![The video, the audio and your credentials file stay on your machine. Subtitle text and a capped number of still frames go to Claude, in your own session. Your film folder gets one new file, the subtitle](docs/assets/stays-home.svg)
+The video file, its sound and your credentials file are never uploaded.
+The plugin's scripts read them on your machine.
 
-Subtitle text and a capped number of still frames go to Claude as part
-of your Claude Code session. The video and the audio never leave.
-[Files and privacy](README.md#files-and-privacy) lists everything that is
-sent, to whom, and when.
+Everything that is sent, to whom, and when:
+
+| What | Goes to | When |
+| --- | --- | --- |
+| Subtitle text | Claude, in your session | Every run |
+| Still frames from the video | Claude, in your session | A video input: 300 frames at most, each 960x540 at most, and as many again when the timing check changes the times; then one sheet of 12 small frames to confirm subtitles burned into the picture |
+| Your OpenSubtitles key, and a login token when you gave a login | OpenSubtitles | Each request to the site's API |
+| Your OpenSubtitles username and password | OpenSubtitles | When the plugin logs in |
+| The video's hash (a fingerprint of the file, not the film itself), the title or IMDb id, the year, the languages wanted | OpenSubtitles | Each search |
+| A request for the subtitle file, with no key or token | The https address OpenSubtitles links to, which can be another host | Each subtitle download |
+| Your SubSource or SubDL key, the title or IMDb id, the year, the languages wanted | SubSource and SubDL | Each search |
+| A request for the subtitle file, with your key | SubSource or SubDL | Each subtitle download from them |
+| The film's title and year | Web search | Once when they are unknown, and when two agents look up the cast and plot |
+| Your Hugging Face token | Hugging Face | When audio hints download the pyannote models |
+| Download requests, with no key or token | Hugging Face, PyPI, download.pytorch.org, dl.fbaipublicfiles.com | The first time a script or a model is needed. uv may also download a Python build |
+
+The frames come from the film's opening, its last minutes and around
+each unsure on-screen text; the sheet's from anywhere text was found at
+the bottom of the picture. The last row has one exception, a Hugging
+Face login already set up on your machine, which
+[the section above](#the-speech-model-and-your-hugging-face-login)
+explains.
+
+[Where Files Go](docs/guide.md#where-files-go) says what stays on your
+machine, and where.

@@ -61,17 +61,30 @@ fails on a title followed by its year in brackets.
 
 ## Writing docs
 
-- Three pages, one reader each. `README.md` is for someone using the
-  plugin, this page for someone sending a change, and
-  [ARCHITECTURE.md](ARCHITECTURE.md) for how the plugin works inside.
-- Do not add doc pages under `docs/`. That folder holds only the
+- One reader per page. `README.md` is for someone who has never seen the
+  plugin: what it does and how to install it. The
+  [Guide](docs/guide.md) is for someone using it, this page for someone
+  sending a change, and [ARCHITECTURE.md](ARCHITECTURE.md) for how the
+  plugin works inside.
+- Keep the README short. A setting, a rare case or a fix goes in the
+  Guide, and what leaves the user's computer in
+  [SECURITY.md](SECURITY.md).
+- The Guide is the only doc page under `docs/`. `docs/assets/` holds the
   pictures.
+- A picture on the README never moves, because a moving picture is hard to
+  read. Each one but the buttons has a wide and a narrow version, so that
+  its words stay readable on a phone.
+- The Guide and SECURITY.md use tables and text, not pictures, because
+  readers look things up there and copy from them.
 - A doc says what a step does and why. The full list of rules and
   thresholds lives in the scripts and in `skills/translate/`.
 - A measurement that explains a choice stays beside that choice. The
-  measured run figures live in [Numbers](README.md#numbers) and on the
-  two tickets at the top of the README.
-- Each fact has one home. Other sections link to it.
+  measured run figures live in
+  [Measurements](ARCHITECTURE.md#measurements), and four of them on the
+  ticket in the README.
+- What a run uses is given in tokens, never in money.
+- Each fact has one home. Other sections link to it, and only the README
+  may sum it up.
 - A picture and the text under it never say the same thing. The text
   adds only what the picture cannot hold: a command to copy, a link, an
   exact value or a reason.

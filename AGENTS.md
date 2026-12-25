@@ -25,8 +25,9 @@
   Language work is an agent in `agents/` or a skill in `skills/`.
 - Every script prints a JSON result and saves it with `--result <file>`.
 - Never commit subtitles, video or credentials.
-- Docs: `README.md` is for someone using the plugin, and
-  `ARCHITECTURE.md` says how it works inside. No paragraph over three
+- Docs: `README.md` is for someone new to the plugin, `docs/guide.md` for
+  someone using it, and `ARCHITECTURE.md` says how it works inside. The
+  README stays short and its pictures never move. No paragraph over three
   sentences, and each number in one place only. Text under a picture
   never repeats the picture. The full list of rules and thresholds stays
   in the scripts and `skills/translate/`.
@@ -42,10 +43,16 @@
 
 ## Docs
 
-- [README.md](README.md) - the manual for someone using the plugin:
-  install, translate a film, settings, privacy and the measured numbers.
-- [ARCHITECTURE.md](ARCHITECTURE.md) - how the plugin is built and how a
-  run works, step by step. Read it before changing a script or an agent.
+- [README.md](README.md) - the front page: what the plugin does and how
+  to install it.
+- [docs/guide.md](docs/guide.md) - the manual for someone using the
+  plugin: extras, settings, the report, learn mode, failures and where
+  files go.
+- [SECURITY.md](SECURITY.md) - how credentials are kept, and everything
+  that leaves the user's machine.
+- [ARCHITECTURE.md](ARCHITECTURE.md) - how the plugin is built, how a run
+  works, step by step, and the measured figures. Read it before changing
+  a script or an agent.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - how to send a change: set up,
   pull requests, the docs rules and releases.
 - `docs/assets/` holds only the pictures of those pages.
