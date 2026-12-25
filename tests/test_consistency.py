@@ -1002,8 +1002,23 @@ def test_split_sentence_flags_a_part_written_twice(tmp_path: Path):
     assert got[1].endswith("so each part appears exactly once")
 
 
+def test_two_dots_at_the_end_of_a_line_run_on_too(tmp_path: Path):
+    english = ["If the harbour is closed tonight..", "..we sleep on the boat.", "Is it?"]
+    w = make_work(tmp_path, english, ["x"] * len(english))
+    timing, _ = srt.parse(w / "timing.srt")
+    rows = {r["n"]: r for r in json.loads((w / "cues.json").read_text(encoding="utf-8"))}
+    assert assemble.sentence_groups(timing, rows) == [[1, 2]]
+
+
+def test_split_sentence_lets_a_name_move_to_the_next_cue(tmp_path: Path):
+    """Turkish puts the verb last, so the name comes a cue early here."""
+    english = ["I finally understood", "that Benny had sold the boat."]
+    w = make_work(tmp_path, english, ["Benny'nin tekneyi sattığını", "sonunda anladım."])
+    assert warned(w, "split sentence") == {}
+
+
 def test_split_sentence_flags_an_empty_part_and_a_moved_name(tmp_path: Path):
-    english = ["I told the whole story to everyone at the bar", "and then Benny", "walked out."]
+    english = ["I told the whole story to everyone at the bar", "and then", "Benny walked out."]
     tr = ["Barda herkese bütün hikâyeyi Benny anlattım", "<i></i>-", "sonra da çıkıp gitti."]
     w = make_work(tmp_path, english, tr)
     problems = assemble.split_sentence_problems(
@@ -1012,7 +1027,7 @@ def test_split_sentence_flags_an_empty_part_and_a_moved_name(tmp_path: Path):
         {r["n"]: r for r in json.loads((w / "cues.json").read_text(encoding="utf-8"))},
     )
     assert "cue 2 has no words for its part" in problems
-    assert '"Benny" is said in cue 2 but written in cue 1' in problems
+    assert '"Benny" is said in cue 3 but written in cue 1' in problems
 
 
 def test_split_sentence_is_quiet_when_each_part_is_once(tmp_path: Path):

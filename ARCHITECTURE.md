@@ -504,7 +504,7 @@ wins, and the check shows its reason to the reviewer.
 | `repeat drift` | A line the film says again in the same words is written two ways in Turkish |
 | `bible repeat` | The same, for a line the bible says is said word for word, also when it is cut over other cues each time |
 | `bible echo` | A line the bible says comes back with a word changed does not share its Turkish with the first time |
-| `split sentence` | A sentence that runs over several cues is broken badly |
+| `split sentence` | A sentence that runs over several cues is broken badly: a part twice, a cue with none, or a name more than one cue from where it is said |
 | *Sen* or *siz* | A line uses another form than the bible gives for that pair |
 
 

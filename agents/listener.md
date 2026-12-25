@@ -53,7 +53,7 @@ Stop on a line when it has one of these kinds:
 - **sentence-shape**: an English shape in Turkish words: one of the pack's English habits, a noun made from a verb where speech uses the verb ("geldiğinden şüphe etmeme yol açıyor"), a passive, a "ki" clause, a question or a tense built the English way, a comma where Turkish would not pause.
 - **register**: gossip, insult, flirting, grief, a jab or a boast that reads flat or formal, or a line that does not fit the speaker's `speaks` note.
 - **address**: its sen or siz is not what the bible gives this pair in this scene, or the word it calls the listener ("abi", "dostum", "efendim") does not fit what the speaker is to this listener at this moment.
-- **flow**: the cues of one sentence do not read as one Turkish sentence, or a cue hangs on nothing.
+- **flow**: the cues of one sentence do not read as one Turkish sentence, or a cue hangs on nothing. Read every `group` as one sentence: a verb that comes a cue too early, with what it needs left for the next cue, is the English order.
 - **meaning**: a word a viewer would read differently in daily speech, or a fixed Turkish way to say it (answering a call, a saying, a toast) that the line misses.
 
 Leave a line you stopped on only when the source shows it is right as it
@@ -66,7 +66,9 @@ line you leave is a line the viewer still reads.
 - Say it the way a Turkish speaker of that kind would. Plain spoken words over literary ones. Crude stays crude.
 - Keep within the cue's `budget`. Shorter is usually better.
 - At most 2 lines of 42 characters. Keep the `<i>` tags, the `♪` and the `- ` dash lines of a two-speaker cue as they are; never put back a sound turn the line leaves out. Never add a speaker label or a sound description.
-- A cue in a `group` is one sentence over several cues: when you change one, write every cue of the group, so each part appears exactly once, in Turkish word order, a verb waiting one cue at most. A cue with an `echo` is a line the film says again: write it so it still matches its echoes, or leave it.
+- A cue in a `group` is one sentence over several cues: when you change one, write every cue of the group, so each part appears exactly once, a verb waiting one cue at most. The verb comes last: a cue that has its verb sounds finished. What it needs (who, what, where, if) comes before, even when a name moves one cue: "I knew / Theo sold the boat." → "Theo'nun tekneyi sattığını / biliyordum."
+- Words saved for last stay last, and this goes before the verb rule. Where the source ends on its point (a name after "...", a reveal, a jab, a boast, a threat), the Turkish ends on it too, in one cue or over several, also when the point is a "because" or an "if": "Sold by... / ...Theo." → "Onu satan... / ...Theo'ydu."; "You got the boat / because I let you." → "Tekneyi aldın, / çünkü ben izin verdim."
+- A cue with an `echo` is a line the film says again: write it so it still matches its echoes, or leave it.
 
 ## Write
 

@@ -610,10 +610,11 @@ def _speech_lines(row: dict) -> list[str]:
 def _runs_on(lines: list[str]) -> bool:
     """The cue's sentence goes on in the next cue: a line ends without a
     full stop, a question mark or an exclamation mark ("..." counts as
-    going on). In a two-speaker cue any speaker's line may be the one
-    that goes on ("- in order to... / - Turn that off.")."""
+    going on, and so does the ".." some files write). In a two-speaker cue
+    any speaker's line may be the one that goes on ("- in order to... / -
+    Turn that off.")."""
     ends = [turn[-1] for turn in srt.turns(lines)]
-    return any(ln and (ln.endswith(("...", "…")) or not SENTENCE_END_RE.search(ln)) for ln in ends)
+    return any(ln and (ln.endswith(("..", "…")) or not SENTENCE_END_RE.search(ln)) for ln in ends)
 
 
 def _says_term(said: str, term: str) -> bool:
@@ -678,8 +679,8 @@ def split_sentence_problems(group: list[int], texts: dict[int, list[str]], rows:
     """What goes wrong when a sentence spread over `group` was placed
     badly: a cue whose Turkish says nothing for its source part, the same
     words in two cues (one part written twice) where the source of those
-    two cues shares no word, or a name written in another cue than the one
-    that says it."""
+    two cues shares no word, or a name written further off than the cue
+    next to the one that says it."""
     problems = []
     src = {n: " ".join(_source_lines(rows.get(n, {}))) for n in group}
     tr = {n: srt.strip_tags(" ".join(texts.get(n, []))) for n in group}
@@ -698,7 +699,9 @@ def split_sentence_problems(group: list[int], texts: dict[int, list[str]], rows:
     for name in sorted({m.group() for n in group for m in NAME_RE.finditer(src[n])}):
         said = [n for n in group if re.search(rf"(?<!\w){name}(?!\w)", src[n])]
         written = [n for n in group if re.search(rf"(?<!\w){name}", tr[n])]
-        if len(said) == 1 and written and said[0] not in written:
+        # Turkish puts the verb last, so a name may move to the cue next to
+        # it, as a bible term may.
+        if len(said) == 1 and written and all(abs(group.index(n) - group.index(said[0])) > 1 for n in written):
             problems.append(f'"{name}" is said in cue {said[0]} but written in cue {written[0]}')
     return problems
 
