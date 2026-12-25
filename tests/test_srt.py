@@ -421,6 +421,72 @@ def test_fit_says_why_a_file_fits_no_stretch():
     assert not r["fits"] and r["scale"] == 1.0 and "different cut" in r["reason"]
 
 
+def _without(cues, *scenes):
+    """The cues of a cut that lacks each (start, end) of `scenes`, in ms."""
+    out = []
+    for c in cues:
+        if not any(a - 2_000 < c.start < b for a, b in scenes):
+            gone = sum(b - a for a, b in scenes if b <= c.start)
+            out.append(_cue(c.n, c.start - gone, c.end - gone))
+    return out
+
+
+def test_other_cut_adds_up_the_scenes_one_film_lacks():
+    long = _film(minutes=60)
+    short = _without(long, (900_000, 940_000), (2_100_000, 2_190_000))
+    # Another edition of the short cut starts 7 s later.
+    found = srt.other_cut(long, srt.shift(short, 7_000))
+    assert abs(found["extra_ms"] - 130_000) <= 400 and found["missing_ms"] == 0
+    assert [round(s["ms"], -3) for s in found["steps"]] == [40_000, 90_000]
+    # About where: to the five minutes.
+    assert [s["at"] for s in found["steps"]] == ["00:15:00,000", "00:35:00,000"]
+    # The other way round, this video is the one that lacks them.
+    found = srt.other_cut(short, long)
+    assert found["extra_ms"] == 0 and abs(found["missing_ms"] - 130_000) <= 400
+
+
+def test_other_cut_finds_a_long_scene_and_a_file_that_drifts():
+    long = _film(minutes=60)
+    found = srt.other_cut(long, _without(long, (1_500_000, 2_220_000)))
+    assert abs(found["extra_ms"] - 720_000) <= 400 and len(found["steps"]) == 1
+    # Made for another frame rate too: `scale` takes the drift out.
+    short = _without(long, (900_000, 940_000), (2_100_000, 2_190_000))
+    found = srt.other_cut(long, srt.shift(short, 0, 24 / 25), 25 / 24)
+    assert abs(found["extra_ms"] - 130_000) <= 600
+
+
+def test_other_cut_leaves_small_steps_and_a_slow_drift_out_of_the_sum():
+    long = _film(minutes=60)
+    # 0.1% apart, as 24 and 23.976 frames a second are.
+    found = srt.other_cut(long, srt.shift(_without(long, (900_000, 1_000_000)), 0, 1.001))
+    assert len(found["steps"]) == 1 and abs(found["extra_ms"] - 100_000) <= 1_000
+    found = srt.other_cut(long, _without(long, (900_000, 905_000), (2_100_000, 2_190_000)))
+    assert [round(s["ms"], -3) for s in found["steps"]] == [90_000]
+
+
+def test_other_cut_is_not_seen_in_what_is_none():
+    film = _film(minutes=60)
+    # A lead-in, a drift, a title card, a few seconds more here and there.
+    assert srt.other_cut(film, srt.shift(film, 45_000)) is None
+    assert srt.other_cut(film, srt.shift(film, 0, 1.001)) is None
+    assert srt.other_cut(film, _without(film, (900_000, 920_000), (2_100_000, 2_106_000))) is None
+    # Another film, whose lines agree with this one only by chance.
+    strange = [_cue(i, t, t + 1_000 + (i * 6_133) % 2_900) for i, t in enumerate(range(3_000, 3_600_000, 4_700))]
+    assert srt.other_cut(film, strange) is None
+    assert srt.other_cut(film, []) is None and srt.other_cut(film[:20], film) is None
+
+
+def test_fit_command_says_when_a_file_is_for_another_cut(tmp_path: Path):
+    long, a, b, path = _film(minutes=60), tmp_path / "a.srt", tmp_path / "b.srt", tmp_path / "fit.json"
+    srt.write(a, long)
+    srt.write(b, _without(long, (900_000, 1_000_000)))
+    srt.main(["--result", str(path), "fit", str(a), str(b)])
+    out = json.loads(path.read_text(encoding="utf-8"))
+    assert out["fits"] is False and abs(out["other_cut"]["extra_ms"] - 100_000) <= 400
+    srt.main(["--result", str(path), "fit", str(a), str(a)])
+    assert "other_cut" not in json.loads(path.read_text(encoding="utf-8"))
+
+
 def test_fit_counts_lines_on_the_timing_files_songs_as_speech():
     # The timing file marks every fourth line a song; a translation that
     # subtitles the songs shows them as plain lines. They land on the

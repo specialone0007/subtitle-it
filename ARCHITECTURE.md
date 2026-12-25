@@ -166,6 +166,19 @@ for a file in the film's language, even when the video has an English
 one. The translation starts from the original, and English stays the
 cross-check.
 
+**Another cut of the film.** An extended or TV cut has scenes that other
+releases lack, so a file made for one of those lines up in stretches, each
+at a new offset. `srt.py fit` turns such a file down, and `other_cut` adds
+up the steps between the stretches. The run then tells the user that their
+copy is another cut, before the work starts and again at the end.
+
+It takes stretches of ten minutes or more that agree with the film in
+speech and in silence, and a minute of steps in all. Of 98 saved files
+that did not fit, it names the three made for another cut. It counts only
+between two stretches, so the minutes it gives are the least there can be.
+
+It cannot tell without a file from another release, and it misses a file
+that was also made for another frame rate.
 
 **The work folder.** `prepare.py` writes `cues.json` and `chunks.json`,
 which every later step uses. Sound descriptions and cues that are only a

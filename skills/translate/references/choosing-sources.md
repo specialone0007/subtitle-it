@@ -76,5 +76,15 @@ first run
 and pair the shifted file. When `fits` is false, leave that file out and
 say why in one line, from its `reason`.
 
+When it also gives an `other_cut`, the two files were made for different
+cuts of the film. With timing that is certain, the timing file shows which
+cut the video is, so tell the user now, in one line without spoilers. They
+can still stop and get another copy: "your copy has at least 5 minutes of
+scenes that other releases do not, so it is probably an extended or TV
+cut" (from `extra_ms`), or the other file has at least that much more,
+scenes or advert breaks (`missing_ms`). With any other timing file, say
+only that the two files are for different cuts. Go on without waiting for
+an answer, and keep it for the report and the message at the end.
+
 Every line is translated from the source: a Turkish subtitle that already
 exists is never a source, and the run does not look for one.

@@ -1,6 +1,8 @@
 # The Report
 
-Write `WORK/report.md`: sources and timing confidence (for a file made
+Write `WORK/report.md`: sources and timing confidence (each `other_cut` of
+`srt.py fit`: the file, its `extra_ms` and `missing_ms` in minutes, and the
+`steps` with their times; for a file made
 from the audio, say so and name the model and device; when
 `transcribe.py cover` took another file, each candidate's `left_out` and
 `stretches_left_out`), the check
