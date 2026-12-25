@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.29.0 (2026-12-25)
+
+Fewer spoken lines go missing, and a sentence shown over two subtitles
+reads in Turkish order. The skill now listens to the film's dialogue
+channel, so music and noise hide fewer words. It also tells you when your
+copy of the film is another cut, such as an extended one.
+
+- Whisper hears the centre channel of a surround track, as line timing
+  already did, and the whole track when there is no centre channel or no
+  speech in it. On six films it hears 2 to 8 more of every 100 words in
+  the subtitle file. A `words.json` from an older version is made again.
+- `spoken.py add` also puts in a phrase said while no line is on screen,
+  when every sentence near it has words of its own in the speech. A quick
+  exchange of up to six seconds goes in sentence by sentence. On eight
+  films 32 phrases go in, 9 at most on one film.
+- `srt.py fit` gives `other_cut` for a file that lines up with the film in
+  stretches, each at a new offset: the least number of minutes the film has
+  more or less, and where. The run tells the user before the work starts,
+  and again at the end. Of 98 saved files that did not fit, it names three, all
+  made for another cut; it needs a file from another release to compare.
+- The listeners look for a verb that comes too early in a sentence over
+  several cues. They get the rule they were missing: a cue with its verb
+  sounds finished. Words saved for last, such as a boast, stay last.
+- The translators keep their old rule. On two parts of two films, a blind
+  judge found no gain when they had the new one.
+- The `split sentence` check lets a name move to the next cue. It held each
+  name in the cue that says it, which is the English order, and so it
+  dropped better lines from the listeners.
+- A line that ends in ".." counts as unfinished, like one that ends in
+  "...". On one test film the listeners now see 189 sentences that run
+  over several cues, not 114. The question check reads it the same way.
+- The reviewer no longer moves a name or a verb back to the cue where the
+  English has it, when both cues hold one sentence.
+- On two parts of that film, listeners read the same draft with the old
+  rules and with the new ones. Of 8 sentences with the verb too early, 4
+  were put right and kept with the old rules, and 6 with the new.
+- The message at the end says up to how many phrases are said with no
+  subtitle.
+
 ## 0.28.0 (2026-12-23)
 
 Claude now reads the instructions for a step when it reaches that step,
