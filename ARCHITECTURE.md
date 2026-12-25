@@ -225,17 +225,20 @@ took 1 of 250 said elsewhere for one of them.
 
 **In doubt, a phrase stays out.** A file words much of the speech its own
 way, and counting shared words cannot tell a line said another way from a
-line left out. So a phrase counts only where the file has nothing between two words
-that were heard, and only when the file's sentences on both sides of it
-were heard as they are written. Beside a name it is enough that they were
-heard in part, since a name is no other way to say a line.
+line left out. So a phrase counts only where the file has nothing between
+two words that were heard, and only when the file's sentences on both sides
+of it were heard as they are written. Beside a name it is enough that they
+were heard in part, since a name is no other way to say a line.
 
 A phrase said while no line is on screen counts too, when nothing near it
 seems to be that phrase in other words. So each sentence within four seconds
 must have been heard itself, or its line must have as many words of its own
-in the speech as it lacks. Words a line lacks on the phrase's side always
-count, even when the rest was heard. Anything else stays out, and
-`spoken.json` records it whole.
+in the speech as it lacks. Anything else stays out, and `spoken.json`
+records it whole.
+
+Fillers and repeated words do not count as a line's own. Words a line lacks
+on the phrase's side count even when the rest was heard, and only words said
+on that side can stand for them.
 
 Counting words is no proof. A line shown late, over the speech of a
 sentence the file drops, can still let its own words in a second time.

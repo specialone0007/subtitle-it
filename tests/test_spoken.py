@@ -441,6 +441,31 @@ def test_a_line_that_sums_up_quick_speech_does_not_show_twice():
     assert out and why == [None]
 
 
+def test_fillers_repeats_and_words_elsewhere_do_not_stand_for_the_words_a_line_lacks():
+    def after(line, during):
+        cues = [_cue(1, 10_000, 13_000, line), _cue(2, 17_000, 19_000, "Wait for me.")]
+        said = [*_say(10_100, during), *_say(13_200, "You should leave."), *_say(17_100, "Wait for me.")]
+        return "You should leave." in _lines(_run(cues, said)[1])
+
+    assert not after("The harbour is shut, so go home.", "The harbour is shut, you know, right?")
+    assert not after("The harbour is shut, so go home.", "The harbour is shut, shut, it is shut.")
+    assert not after("The harbour is shut, so go home.", "The harbour is shut, never, never, never.")
+    # Nor do words said before the half that was heard.
+    assert not after("The harbour is shut, so go home.", "Our brother Tobin says the harbour is shut.")
+    assert after("The harbour is shut, so go home.", "The harbour is shut, sober girls roam.")
+    # Each half of the line needs words of its own.
+    two = "Tobin sold our ferry. The harbour is shut, so go home."
+    assert not after(two, "Mara paid. The harbour is shut, nobody sails here.")
+    assert not after("They closed it, go home.", "Oh, well, you know, yeah, right.")
+    assert after("They closed it, go home.", "Oh, well, Tobin shut our ferry again.")
+
+    cues = [_cue(1, 10_000, 12_000, "Wait for me."), _cue(2, 15_000, 18_000, "Now go home, the harbour is shut.")]
+    for during in ("Okay, yeah, look, the harbour is shut.", "The harbour is shut by our brother Tobin."):
+        said = [*_say(10_100, "Wait for me."), *_say(13_600, "You should leave."), *_say(15_100, during)]
+        _, out = _run(cues, said)
+        assert _lines(out) == [c.lines[0] for c in cues]
+
+
 def test_only_the_side_of_a_half_heard_line_that_faces_the_phrase_may_be_the_phrase():
     ferry, ferry_said = "Tobin, fetch our ferryman.", "Toby, vet a fairy man."
 

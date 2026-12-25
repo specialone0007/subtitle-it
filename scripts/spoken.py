@@ -380,7 +380,7 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             bare(w.casefold()) for w in transcribe.WORD_RE.findall("\n".join(c.lines).replace("’", "'")) if w[0].islower()
         )
     ops = difflib.SequenceMatcher(None, texts, [h.token for h in heard], autojunk=False).get_opcodes()
-    matched = {k for op, i1, i2, _, _ in ops if op == "equal" for k in range(i1, i2)}
+    matched = {k: k - i1 + j1 for op, i1, i2, j1, _ in ops if op == "equal" for k in range(i1, i2)}  # and where it was heard
 
     def explained(p: Phrase, around: set[int]) -> bool:
         """Whether nothing in the file near the phrase (`around`) may be the
@@ -389,7 +389,7 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
         Someone's name is no other way to say a line, only to call them
         ("sir" for "Mara"), so beside a name it is enough that a part of each
         stretch between two pauses was heard."""
-        if {texts[k] for k in around - matched} & set(p.tokens) - FILLERS:
+        if {texts[k] for k in around - matched.keys()} & set(p.tokens) - FILLERS:
             return False
         enough = any if is_name([t for t in p.tokens if t not in FILLERS], people) else all
         for step, k in ((-1, p.at - 1), (1, p.at)):
@@ -498,9 +498,11 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
         be no sentence near it in other words: each of those was heard
         itself (half of it beside a whole sentence, all of it beside a
         part), or its line has as many words said in its own time, held by
-        no other line, as it lacks. The words a line lacks on the phrase's
-        side always count, however much of the rest was heard: "so go home"
-        may be the phrase. Only words are counted: a line shown
+        no other line, as it lacks. Fillers said there and words said again
+        stand for nothing and are not counted. The words a line lacks on
+        the phrase's side always count, however much of the rest was heard:
+        "so go home" may be the phrase, and only words said on that side
+        stand for them. This counts words, not what they mean: a line shown
         late, over the speech of a sentence the file drops, still passes."""
         start, end = heard[a].start, heard[b - 1].end
         near = [x for x in lines if start - NEAR_MS <= x[0].end and x[0].start <= end + NEAR_MS]
@@ -513,14 +515,20 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
         share = 2 if (x, y) == (a, b) else 1
 
         def told(c: srt.Cue, parts: list[list[int]], during: set[int]) -> bool:
-            missed = [ks for ks in parts if len(matched.intersection(ks)) * share < len(ks)]
-            line = list(itertools.chain(*parts))
-            beside = itertools.takewhile(lambda k: k not in matched, line[::-1] if start > c.start else line)
-            lacks = len(set(itertools.chain(*missed)) - matched | set(beside))
+            missed = [ks for ks in parts if len(matched.keys() & ks) * share < len(ks)]
+            line = [k for ks in parts for k in ks]
+            after = start > c.start
+            beside = set(itertools.takewhile(lambda k: k not in matched, line[::-1] if after else line))
+            lacks = {k for ks in missed for k in ks if k not in matched} | beside
             # Where nothing of a sentence was heard, it may be the whole one
             # this phrase is part of, in other words.
-            rest = set(range(x, y)) if any(matched.isdisjoint(ks) for ks in missed) else set()
-            return len(during - held - rest) >= lacks
+            rest = set(range(x, y)) if any(matched.keys().isdisjoint(ks) for ks in missed) else set()
+            known = FILLERS | {texts[k] for k in line if k in matched}
+            own = {k for k in during - held - rest if heard[k].token not in known}
+            places = [matched[k] for k in line if k in matched]
+            on_side = {k for k in own if not places or (k > places[-1] if after else k < places[0])}
+            enough = [(own, lacks), (on_side, beside)]
+            return all(len({heard[k].token for k in said}) >= len(missing) for said, missing in enough)
 
         return (
             beside
