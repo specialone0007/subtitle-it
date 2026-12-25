@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.29.1 (2026-12-25)
+
+Subtitles now come on time in a video whose sound starts after its
+picture. Until now every spoken line in such a video came too early, by
+the length of that gap, and the check at the end did not see it. If an
+earlier film's lines all come early by the same amount, translate it again.
+
+- A wav has no clock, so a gap at the start of the audio track, or in the
+  middle of it, was lost when the sound was saved. The transcript, the line
+  timing, the voices and `retime.py check` all counted from the first
+  sound. `speakers.save_audio` now saves the sound for every script and
+  writes silence where the track holds none.
+- On one test film the sound starts 1,072 ms after the picture. The saved
+  sound was 1,072 ms off and is now 0 ms off, at 5 minutes and at 1 hour
+  56 minutes.
+- A `words.json` or `aligned.json` from an older version is made again.
+
 ## 0.29.0 (2026-12-25)
 
 Fewer spoken lines go missing, and a sentence shown over two subtitles
