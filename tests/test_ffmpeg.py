@@ -229,3 +229,96 @@ def test_the_audio_comes_from_the_track_in_the_films_language(tmp_path: Path):
         transcribe.dialogue_audio(video, wavs[1], track)
         transcribe._cut(video, 0, 1_000, wavs[2], track)
         assert [any(w.read_bytes()[1_000:]) for w in wavs] == [loud] * 3
+
+
+def _loud_ms(wav: Path) -> list[tuple[int, int]]:
+    """The (start, end) ms of each loud stretch, in steps of 10 ms."""
+    samples = speakers.read_wav(wav)
+    loud = [bool(abs(samples[i : i + 160]).max() > 0.01) for i in range(0, len(samples), 160)]
+    edges = [i for i in range(len(loud) + 1) if (loud[i - 1] if i else False) != (loud[i] if i < len(loud) else False)]
+    return [(a * 10, b * 10) for a, b in zip(edges[::2], edges[1::2])]
+
+
+@pytest.mark.parametrize(
+    "channels, suffix, codec", [("mono", ".mkv", "pcm_s16le"), ("5.1", ".mkv", "pcm_s16le"), ("mono", ".ts", "mp2")]
+)
+def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: Path, channels: str, suffix: str, codec: str):
+    """The picture starts at 0 and the sound at 1.07 s, and the audio track
+    holds nothing from 2 s to 3 s. A player waits both times. Without the
+    film's clock the wav starts at the first sound, and every line of one
+    test film came 1.07 s early."""
+    video = tmp_path / f"late{suffix}"
+    tone = "sine=frequency=440:sample_rate=48000:samples_per_frame=480:duration=4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x90:r=25:d=4",
+            "-f", "lavfi", "-i", tone,
+            "-map", "0:v", "-map", "1:a", "-c:v", "mpeg4", "-c:a", codec,
+            "-af", f"pan={channels}|{'c0' if channels == 'mono' else 'FC'}=c0",
+            "-bsf:a", "noise=drop='lt(pts*tb,1.07)+between(pts*tb,2,2.995)'",
+            str(video),
+        ],
+        check=True,
+    )  # fmt: skip
+
+    def near(found: list[tuple[int, int]], wanted: list[tuple[int, int]]) -> bool:
+        flat, want = [t for s in found for t in s], [t for s in wanted for t in s]
+        return len(flat) == len(want) and all(abs(a - b) <= 40 for a, b in zip(flat, want))
+
+    wav = tmp_path / "a.wav"
+    whole = [(1_070, 2_000), (3_000, 4_000)]
+    speakers.extract_audio(video, wav)
+    assert near(_loud_ms(wav), whole), _loud_ms(wav)
+    assert transcribe.dialogue_audio(video, wav) == ("mono mix" if channels == "mono" else "centre channel")
+    assert near(_loud_ms(wav), whole), _loud_ms(wav)
+    # A stretch is in its own time: from its first ms, sound or no sound.
+    transcribe._cut(video, 500, 3_500, wav)
+    assert near(_loud_ms(wav), [(570, 1_500), (2_500, 3_000)]), _loud_ms(wav)
+    transcribe._cut(video, 0, 1_500, wav)
+    assert near(_loud_ms(wav), [(1_070, 1_500)]), _loud_ms(wav)
+    transcribe._cut(video, 1_500, 3_500, wav)
+    assert near(_loud_ms(wav), [(0, 500), (1_500, 2_000)]), _loud_ms(wav)
+    transcribe._cut(video, 0, 500, wav)
+    assert _loud_ms(wav) == [] and abs(len(speakers.read_wav(wav)) - 8_000) <= 160
+
+
+def test_a_long_gap_in_a_ts_file_is_kept(tmp_path: Path):
+    """ffmpeg takes a jump of over 10 s in a .ts for a broken clock."""
+    video = tmp_path / "gap.ts"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x90:r=25:d=22",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=22",
+            "-c:v", "mpeg4", "-c:a", "mp2", "-bsf:a", "noise=drop='between(pts*tb,5,19.99)'",
+            str(video),
+        ],
+        check=True,
+    )  # fmt: skip
+    (_, stop), (start, _) = _loud_ms(speakers.extract_audio(video, tmp_path / "a.wav"))
+    assert abs(stop - 5_000) <= 60 and abs(start - 20_000) <= 60
+
+
+def test_a_ts_joined_from_parts_gets_no_false_silence(tmp_path: Path):
+    """Each part starts its own clock at 0, so the times step back."""
+    part, joined = tmp_path / "part.ts", tmp_path / "joined.ts"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x90:r=25:d=40",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=40",
+            "-c:v", "mpeg2video", "-c:a", "ac3", str(part),
+        ],
+        check=True,
+    )  # fmt: skip
+    joined.write_bytes(part.read_bytes() * 2)
+    loud = _loud_ms(speakers.extract_audio(joined, tmp_path / "a.wav"))
+    assert abs(loud[-1][1] - 80_000) <= 150
+    assert all(b[0] - a[1] <= 150 for a, b in zip(loud, loud[1:])), loud
+
+
+def test_a_file_with_sound_and_no_picture_is_read(tmp_path: Path):
+    sound = tmp_path / "sound.mka"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=1", str(sound)], check=True)
+    assert _loud_ms(speakers.extract_audio(sound, tmp_path / "a.wav"))[0][0] == 0

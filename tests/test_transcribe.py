@@ -588,9 +588,9 @@ def test_the_dialogue_comes_from_the_centre_channel_of_a_surround_mix(tmp_path: 
         return type("Done", (), {"stdout": f"{channels}\n"})()
 
     monkeypatch.setattr(transcribe.subprocess, "run", fake_run)
-    assert transcribe.dialogue_input(tmp_path / "v.mkv") == (["-af", "pan=mono|c0=FC"], "centre channel")
+    assert transcribe.dialogue_input(tmp_path / "v.mkv") == ("pan=mono|c0=FC", "centre channel")
     channels = "2"
-    assert transcribe.dialogue_input(tmp_path / "v.mkv") == (["-ac", "1"], "mono mix")
+    assert transcribe.dialogue_input(tmp_path / "v.mkv") == (None, "mono mix")
     # A cut takes one track, with every channel mixed down.
     transcribe._cut(tmp_path / "v.mkv", 1_000, 3_500, tmp_path / "c.wav", 1)
     assert calls[-1][calls[-1].index("-map") + 1] == "0:a:1" and calls[-1][calls[-1].index("-ac") + 1] == "1"
@@ -610,6 +610,11 @@ def test_a_transcript_of_another_audio_track_or_of_every_channel_is_made_again(t
     (w / "words.json").write_text(json.dumps(old), encoding="utf-8")
     assert transcribe.words_command(video, w, "fr", "small")["cached"] is False
     assert transcribe.words_command(video, w, "fr", "small")["cached"] is True and len(calls) == 3
+    # An older file counts its times from the first sound.
+    old = json.loads((w / "words.json").read_text(encoding="utf-8"))
+    del old["clock"]
+    (w / "words.json").write_text(json.dumps(old), encoding="utf-8")
+    assert transcribe.words_command(video, w, "fr", "small")["cached"] is False and len(calls) == 4
 
 
 def test_a_silent_centre_channel_gives_way_to_every_channel(tmp_path: Path, monkeypatch):

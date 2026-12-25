@@ -330,6 +330,9 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         "video": str(video.resolve()),
         "size": video.stat().st_size,
         "audio_track": sources.audio_track(video, language),
+        # A file without this has times from the first sound, not from the
+        # film's start.
+        "clock": "film",
         "timing_sha1": hashlib.sha1(timing_path.read_bytes()).hexdigest(),
         "models": list(names),
         "words_sha1": hashlib.sha1(words_path.read_bytes()).hexdigest() if words_path and len(names) > 1 else None,
