@@ -50,10 +50,10 @@ CALL_WORDS = 3
 # "What the hell?" and the like: this many words at most.
 WHAT_THE_WORDS = 4
 # The Turkish runs on into the next cue, or the next cue goes on from it.
-RUNS_ON_RE = re.compile(r"(?:,|\.\.\.|…|:|-)$")
-GOES_ON_RE = re.compile(r"^(?:\.\.\.|…|[a-zçğıöşü])")
+RUNS_ON_RE = re.compile(r"(?:,|\.\.|…|:|-)$")
+GOES_ON_RE = re.compile(r"^(?:\.\.|…|[a-zçğıöşü])")
 # The source sentence goes on from the cue before.
-CONTINUES_RE = re.compile(r"^[\-–\s]*(?:\.\.\.|…|[a-z])")
+CONTINUES_RE = re.compile(r"^[\-–\s]*(?:\.\.|…|[a-z])")
 ENDS_RE = re.compile(r"[.!?？\"”]$")
 
 
@@ -140,7 +140,7 @@ def moved(n: int, order: list[int], texts: dict[int, list[str]], sources: dict[i
         cur, prev = _plain(sources[order[j]]), _plain(sources[order[j - 1]])
         if not prev:
             break
-        if not (CONTINUES_RE.match(cur) or not ENDS_RE.search(prev) or prev.endswith(("...", "…"))):
+        if not (CONTINUES_RE.match(cur) or not ENDS_RE.search(prev) or prev.endswith(("..", "…"))):
             break
         group.append(order[j - 1])
         j -= 1

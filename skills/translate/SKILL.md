@@ -221,5 +221,9 @@ below is sent.
 Tell the user, in a few lines and without spoilers: where the file is,
 where the old one went, how many items are in "Check after watching" and
 that `report.md` (give its path) lists them for after watching.
+Two things never hide in that number. Say that the film still says up to
+so many phrases with no subtitle (`said_with_no_line`; some are misheard),
+when there are any. When `srt.py fit` found an `other_cut`, say it again as
+`references/choosing-sources.md` words it, with the least number of minutes.
 End with: after watching, they can fix lines in the file and run
 `/subtitle-it:learn <film>` so the next film gets it right.

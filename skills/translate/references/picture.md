@@ -21,7 +21,8 @@ subtitle file. In this order:
    it fits it joins `build` as one more `--track`. Any failure
    (no site set up, a failed download, no result, a file
    that fails validation or does not fit) skips it: no setup flow, one
-   line in the report. A `download` of null needs nothing.
+   line in the report. An `other_cut` is told as
+   `references/choosing-sources.md` says. A `download` of null needs nothing.
 2. `prepare.py build` as in `references/building.md`, with `--timing-language <the timing file's language>` added.
    Right after it, start
    `uv run 'SCRIPTS/burned.py' scan --work 'WORK' --video 'V'` in the

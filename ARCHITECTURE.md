@@ -166,6 +166,19 @@ for a file in the film's language, even when the video has an English
 one. The translation starts from the original, and English stays the
 cross-check.
 
+**Another cut of the film.** An extended or TV cut has scenes that other
+releases lack, so a file made for one of those lines up in stretches, each
+at a new offset. `srt.py fit` turns such a file down, and `other_cut` adds
+up the steps between the stretches. The run then tells the user that their
+copy is another cut, before the work starts and again at the end.
+
+It takes stretches of ten minutes or more that agree with the film in
+speech and in silence, and a minute of steps in all. Of 98 saved files
+that did not fit, it names the three made for another cut. It counts only
+between two stretches, so the minutes it gives are the least there can be.
+
+It cannot tell without a file from another release, and it misses a file
+that was also made for another frame rate.
 
 **The work folder.** `prepare.py` writes `cues.json` and `chunks.json`,
 which every later step uses. Sound descriptions and cues that are only a
@@ -196,6 +209,13 @@ shown while the name is said. Line timing would then start the line at
 lacks is never translated. So `spoken.py add` runs first, and every later
 step gets the fuller file.
 
+**The dialogue channel.** A surround track keeps the speech in its centre
+channel, so that is what the speech models hear. In the full mix, music and
+noise hide some of it: on one test film the share of the file's words that
+were heard went from 72% to 80%. A track with no centre channel is heard
+with all its channels. So is one with hardly any speech in its centre, when
+that gives more words.
+
 **Two listeners.** Whisper's words are laid beside the file's words, and
 a run only the film has counts when it is a whole phrase. Whisper also
 mishears, so a second speech model writes down the same seconds without
@@ -203,18 +223,27 @@ being told what to expect. It hears each phrase alone, in its own place
 in the film. On one test film it knew 96% of 250 phrases said there, and
 took 1 of 250 said elsewhere for one of them.
 
-**It never guesses.** A file words much of the speech its own way, and
-counting shared words cannot tell a line said another way from a line left
-out. So a phrase counts only where the file has nothing between two words
-that were heard, and only when the file's sentences on both sides of it
-were heard as they are written. Beside a name it is enough that they were
-heard in part, since a name is no other way to say a line. Anything else
-may be the file's line in other words: it stays out, and `spoken.json`
-records it whole. A line shown twice reads worse than a phrase missed. The
-file's own words always stay as they are.
+**In doubt, a phrase stays out.** A file words much of the speech its own
+way, and counting shared words cannot tell a line said another way from a
+line left out. So a phrase counts only where the file has nothing between
+two words that were heard, and only when the file's sentences on both sides
+of it were heard as they are written. Beside a name it is enough that they
+were heard in part, since a name is no other way to say a line.
+
+A phrase said while no line is on screen counts too, when nothing near it
+is that phrase in other words. So every word of the lines within four
+seconds must have been heard, or what was said at its place must sound like
+it, as with a misheard name. Anything else stays out, and `spoken.json`
+records it whole.
+
+Sound is compared by letters, in any language. On words taken at random
+from two films, about 1 in 100 pairs came out alike by chance.
+
+A line shown twice reads worse than a phrase missed. The file's own words
+always stay as they are.
 
 **Little is added when little is missing.** On one test film with a
-shortened track it put back 28 phrases; on six other films, 12 in all.
+shortened track it put back 28 phrases; on eight others, 30 in all.
 Bare sounds, fillers and repeats stay out, and so does a phrase that
 would make its line too long or too fast to read. The second listener
 knows the letters a to z only, so a phrase with a number in it, or a
@@ -479,7 +508,7 @@ wins, and the check shows its reason to the reviewer.
 | `repeat drift` | A line the film says again in the same words is written two ways in Turkish |
 | `bible repeat` | The same, for a line the bible says is said word for word, also when it is cut over other cues each time |
 | `bible echo` | A line the bible says comes back with a word changed does not share its Turkish with the first time |
-| `split sentence` | A sentence that runs over several cues is broken badly |
+| `split sentence` | A sentence that runs over several cues is broken badly: a part twice, a cue with none, or a name more than one cue from where it is said |
 | *Sen* or *siz* | A line uses another form than the bible gives for that pair |
 
 

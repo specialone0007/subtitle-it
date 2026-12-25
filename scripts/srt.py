@@ -1874,6 +1874,103 @@ def _fit_at(t: list[Cue], heard: list[Cue], o: list[Cue], scale: float, search_m
     }
 
 
+# --- another cut: does the offset move in steps through the film? ---------
+
+CUT_GRID_MS = 200
+CUT_WINDOW_MS = 300_000
+CUT_SEARCH_MS = 1_800_000  # an extended cut can be 25 minutes longer
+# How much better a window must agree somewhere else before the path goes
+# there, and how well a stretch must agree to count. Of 98 saved files that
+# did not fit, the ones for a film's other cut agree by 0.5 to 0.8 between
+# two steps, and the ones that line up nowhere by 0.1 to 0.4.
+CUT_JUMP = 0.6
+CUT_MIN_AGREE = 0.5
+CUT_MIN_STEP_MS = 10_000  # less is a title card, or a scene that starts sooner
+CUT_MIN_MS = 60_000  # less is nothing a viewer would notice
+
+
+def _speech_bits(cues: list[Cue]) -> int:
+    """The film as one number with a bit for every CUT_GRID_MS, 1 while a
+    line is on screen."""
+    bits = 0
+    for c in cues:
+        a, b = round(c.start / CUT_GRID_MS), round(c.end / CUT_GRID_MS)
+        if b > a:
+            bits |= ((1 << (b - a)) - 1) << a
+    return bits
+
+
+def _agreement(timing: list[Cue], other: list[Cue]) -> list[tuple[int, list[float]]]:
+    """For each window of the film, its place and how well speech and silence
+    in `other` agree with `timing` at every offset within CUT_SEARCH_MS (the
+    phi coefficient: 1 is the same everywhere, 0 is chance)."""
+    reach, size = CUT_SEARCH_MS // CUT_GRID_MS, CUT_WINDOW_MS // CUT_GRID_MS
+    full = (1 << size) - 1
+    # Room before 0:00, so that every offset reads the same way.
+    film, moved = _speech_bits(timing), _speech_bits(other) << 2 * reach
+    out = []
+    for k in range(film.bit_length() // size + 1):
+        here = film >> k * size & full
+        on = here.bit_count()
+        if on * 10 < size:
+            continue
+        scores = []
+        for step in range(-reach, reach + 1):
+            there = moved >> k * size + 2 * reach - step & full
+            count = there.bit_count()
+            spread = (on * (size - on) * count * (size - count)) ** 0.5
+            scores.append(((here & there).bit_count() * size - on * count) / spread if spread else 0.0)
+        out.append((k, scores))
+    return out
+
+
+def other_cut(timing: list[Cue], other: list[Cue], scale: float = 1.0) -> dict | None:
+    """What another cut of the film `other` was made for, or None when it
+    does not look like one. An extended cut has scenes the first one lacks,
+    so between two of them the files line up, each time at a new offset.
+
+    The offset of every window is picked together: the best path through
+    the film, where a move costs CUT_JUMP. A stretch counts when it holds
+    two windows or more. `extra_ms` is how much the film of `timing` has
+    and the other lacks, `missing_ms` the other way round, and `steps` says
+    about where (to CUT_WINDOW_MS) and by how much. All are the least it can
+    be: a scene before the first stretch or after the last is not counted."""
+    if scale != 1.0:
+        other = shift(other, 0, scale)
+    said = [[c for c in cues if not is_sound(c) or is_sung(c)] for cues in (timing, other)]
+    windows = _agreement(*said)
+    if len(windows) < 4:
+        return None
+    best, back = windows[0][1], []
+    for _, scores in windows[1:]:
+        top = max(range(len(best)), key=best.__getitem__)
+        came, now = [], []
+        for i, score in enumerate(scores):
+            # Moving by one step of the grid is free: a slow drift is no cut.
+            near = max((j for j in (i, i - 1, i + 1) if 0 <= j < len(best)), key=best.__getitem__)
+            stays = best[near] >= best[top] - CUT_JUMP
+            came.append(near if stays else top)
+            now.append(score + (best[near] if stays else best[top] - CUT_JUMP))
+        back.append(came)
+        best = now
+    path = [max(range(len(best)), key=best.__getitem__)]
+    for came in reversed(back):
+        path.append(came[path[-1]])
+    stretches: list[list[tuple[int, int, float]]] = []
+    for (k, scores), i in zip(windows, reversed(path)):
+        if stretches and abs(i - stretches[-1][-1][1]) <= 1:
+            stretches[-1].append((k, i, scores[i]))
+        else:
+            stretches.append([(k, i, scores[i])])
+    solid = [s for s in stretches if len(s) > 1 and sum(x for *_, x in s) >= CUT_MIN_AGREE * len(s)]
+    steps = [(b[0][0] * CUT_WINDOW_MS, (b[0][1] - a[-1][1]) * CUT_GRID_MS) for a, b in zip(solid, solid[1:])]
+    steps = [(at, ms) for at, ms in steps if abs(ms) >= CUT_MIN_STEP_MS]
+    extra, missing = sum(ms for _, ms in steps if ms > 0), -sum(ms for _, ms in steps if ms < 0)
+    if max(extra, missing) < CUT_MIN_MS:
+        return None
+    return {"extra_ms": extra, "missing_ms": missing, "steps": [{"at": fmt_ms(at), "ms": ms} for at, ms in steps]}
+
+
 # --- chunking ------------------------------------------------------------
 
 
@@ -1979,7 +2076,10 @@ def _cmd_compare(a) -> None:
 def _cmd_fit(a) -> None:
     timing, _ = parse(a.timing)
     other, _ = parse(a.other)
-    result.emit({"timing": str(a.timing), "other": str(a.other), **fit(timing, other)}, a.result)
+    found = fit(timing, other)
+    if not found["fits"]:
+        found["other_cut"] = other_cut(timing, other, found["scale"])
+    result.emit({"timing": str(a.timing), "other": str(a.other), **found}, a.result)
 
 
 def _cmd_shift(a) -> None:

@@ -129,6 +129,25 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     assert rules != pack and len(rules) <= 15_590
 
 
+def test_listeners_put_a_split_sentence_in_the_turkish_order():
+    # On one test film a viewer lost the thread where a sentence over two
+    # cues had its verb in the first one. The listeners get the rule. The
+    # translators do not: on two films a blind judge found no gain there.
+    # They keep each name in its cue, and no one else may ask for that.
+    listener, reviewer, translator = (
+        (AGENTS / f"{name}.md").read_text(encoding="utf-8") for name in ("listener", "reviewer", "translator")
+    )
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
+    assert "The verb comes last: a cue that has its verb sounds finished." in listener
+    # Without a stated order between the two, a boast that ended on its
+    # "if" or its "because" had that part moved before the verb.
+    assert "Words saved for last stay last, and this goes before the verb rule." in listener
+    assert "a name or a verb may stand one cue from where the English has it" in reviewer
+    assert "each name in the cue where it is said" in translator
+    for text in (pack, listener, reviewer):
+        assert "name in the cue where it is said" not in text
+
+
 def test_measures_are_written_in_metric():
     # Netflix Turkish style guide I.13. A Turkish viewer has no feel for
     # feet or Fahrenheit, and reads a Fahrenheit "derece" as Celsius.

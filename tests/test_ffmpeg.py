@@ -14,7 +14,6 @@ from pathlib import Path
 
 import pytest
 
-import align
 import prepare
 import screen
 import sources
@@ -227,6 +226,6 @@ def test_the_audio_comes_from_the_track_in_the_films_language(tmp_path: Path):
         track = sources.audio_track(video, language)
         wavs = [tmp_path / f"{language}{i}.wav" for i in range(3)]
         speakers.extract_audio(video, wavs[0], track)
-        align.dialogue_audio(video, wavs[1], track)
+        transcribe.dialogue_audio(video, wavs[1], track)
         transcribe._cut(video, 0, 1_000, wavs[2], track)
         assert [any(w.read_bytes()[1_000:]) for w in wavs] == [loud] * 3

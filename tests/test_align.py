@@ -7,6 +7,7 @@ import pytest
 
 import align
 import srt
+import transcribe
 
 # A toy alphabet in the models' form: column 0 is "no letter", the last
 # column fits any sound.
@@ -126,14 +127,14 @@ def test_a_surround_mix_gives_its_centre_channel_and_anything_else_a_mix(tmp_pat
         calls.append(cmd)
         return type("Done", (), {"stdout": f"{channels}\n"})()
 
-    monkeypatch.setattr(align.subprocess, "run", fake_run)
+    monkeypatch.setattr(transcribe.subprocess, "run", fake_run)
     channels = 6
-    assert align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "centre channel"
+    assert transcribe.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "centre channel"
     assert "pan=mono|c0=FC" in calls[-1] and "-ac" not in calls[-1] and "0:a:0" in calls[-1]
     channels = 2
-    assert align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "mono mix"
+    assert transcribe.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav") == "mono mix"
     assert calls[-1][calls[-1].index("-ac") + 1] == "1" and "-af" not in calls[-1]
-    align.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav", 1)
+    transcribe.dialogue_audio(tmp_path / "film.mkv", tmp_path / "a.wav", 1)
     assert "a:1" in calls[-2] and "0:a:1" in calls[-1]
 
 
@@ -154,7 +155,7 @@ def _film(tmp_path: Path, monkeypatch) -> tuple[Path, Path, list]:
         return _sound(30_000, {10_300 + 40 * len(calls) - 40: "go now"}), LABELS
 
     monkeypatch.setattr(align.sources, "audio_track", lambda video, language: 1)
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: heard.append(track) or "centre channel")
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: heard.append(track) or "centre channel")
     monkeypatch.setattr(align.speakers, "read_wav", lambda wav: np.zeros(16, dtype=np.float32))
     monkeypatch.setattr(align.speakers, "_device", lambda: "cpu")
     monkeypatch.setattr(align, "emissions", fake_emissions)
@@ -196,6 +197,29 @@ def test_readings_of_another_audio_track_are_made_again(tmp_path: Path, monkeypa
     saved.write_text(json.dumps(old), encoding="utf-8")
     monkeypatch.setattr(align.sources, "audio_track", lambda video, language: 0)
     assert align.read(video, tmp_path / "w", timing, "en")["cached"] is True
+
+
+@pytest.mark.parametrize("language", ["en", "fr"])
+def test_the_lines_are_read_in_the_sound_the_transcript_was_heard_in(tmp_path: Path, monkeypatch, language):
+    video, timing, _ = _film(tmp_path, monkeypatch)
+    mixed, words = [], tmp_path / "words.json"
+    monkeypatch.setattr(align.speakers, "extract_audio", lambda video, dest, track: mixed.append(track))
+
+    def read(heard_from):
+        words.write_text(json.dumps({"words": [], **heard_from}), encoding="utf-8")
+        out = align.read(video, tmp_path / "w", timing, language, words)
+        return out["cached"], out["audio"]
+
+    # An older transcript does not say, and its readings are of the centre.
+    assert read({}) == (False, "centre channel")
+    assert (align.tracks_heard, mixed) == ([1], [])
+    # Now the dialogue turns out to be in the other channels.
+    align.tracks_heard.clear()
+    assert read({"heard_from": transcribe.MIX}) == (False, transcribe.MIX)
+    assert (align.tracks_heard, mixed) == ([], [1])
+    assert read({"heard_from": transcribe.MIX}) == (True, transcribe.MIX)
+    # And back, with a model that hears more in the centre.
+    assert read({"heard_from": "centre channel"}) == (False, "centre channel")
 
 
 def test_two_models_read_as_one_find_a_line_each_hears_only_in_part():

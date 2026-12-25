@@ -98,6 +98,8 @@ def test_a_mark_moved_to_the_next_cue_is_left_out():
     assert lost(("Did you see her?", "Onu gördün,"), ("In the harbour.", "limanda mı?")) == []
     # The Turkish runs on into a next cue that asks.
     assert lost(("You staying?", "Kalıyorsun,"), ("Or going?", "yoksa gidiyor musun?")) == []
+    # Some files write an unfinished sentence with two dots.
+    assert lost(("You staying?", "Kalıyorsun.."), ("Or going?", "Yoksa gidiyor musun?")) == []
 
 
 def make_work(tmp_path: Path, english: list[str], tr: list[str]) -> Path:
