@@ -279,6 +279,23 @@ def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: P
     assert near(_loud_ms(wav), [(1_070, 1_500)]), _loud_ms(wav)
 
 
+def test_a_long_gap_in_a_ts_file_is_kept(tmp_path: Path):
+    """ffmpeg takes a jump of over 10 s in a .ts for a broken clock."""
+    video = tmp_path / "gap.ts"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x90:r=25:d=22",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=22",
+            "-c:v", "mpeg4", "-c:a", "mp2", "-bsf:a", "noise=drop='between(pts*tb,5,19.99)'",
+            str(video),
+        ],
+        check=True,
+    )  # fmt: skip
+    (_, stop), (start, _) = _loud_ms(speakers.extract_audio(video, tmp_path / "a.wav"))
+    assert abs(stop - 5_000) <= 60 and abs(start - 20_000) <= 60
+
+
 def test_a_file_with_sound_and_no_picture_is_read(tmp_path: Path):
     sound = tmp_path / "sound.mka"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=1", str(sound)], check=True)

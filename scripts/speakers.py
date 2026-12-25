@@ -380,8 +380,10 @@ def save_audio(video: Path, dest: Path, track: int = 0, pick: str | None = None,
     through here. Seeking before -i is fast, and exact since the audio is
     decoded."""
     seek = ["-ss", f"{span[0] / 1000:.3f}", "-t", f"{(span[1] - span[0]) / 1000:.3f}"] if span else []
-    cmd = ["ffmpeg", "-v", "error", "-y", *seek, "-i", str(video), "-map", f"0:a:{track}", "-vn"]
-    cmd += ["-af", ",".join(f for f in (pick, FILM_CLOCK) if f)]
+    # In a .ts, ffmpeg closes a gap longer than this many seconds; its own
+    # limit is 10. A jump of hours in a joined recording is still closed.
+    cmd = ["ffmpeg", "-v", "error", "-y", "-dts_delta_threshold", "600", *seek, "-i", str(video)]
+    cmd += ["-map", f"0:a:{track}", "-vn", "-af", ",".join(f for f in (pick, FILM_CLOCK) if f)]
     cmd += ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)]
     # In a .ts, ffmpeg takes the first stream in use as 0, so the picture is
     # kept in use too: copied to nowhere, and left out when there is none.
