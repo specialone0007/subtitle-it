@@ -442,6 +442,9 @@ def film_words(video: Path, work: Path, language: str | None, model_name: str) -
     # An older file has no such key: it was made from every channel mixed
     # down, where music and noise hide some of the speech.
     key["sound"] = "dialogue"
+    # Nor this one: its times count from the first sound, not from the
+    # film's start.
+    key["clock"] = "film"
     if dest.exists():
         try:
             old = json.loads(dest.read_text(encoding="utf-8"))
@@ -525,9 +528,9 @@ def sync_spans(duration_ms: int, count: int = SYNC_WINDOWS, seconds: int = SYNC_
 MIX = "mono mix"
 
 
-def dialogue_input(video: Path, track: int = 0) -> tuple[list[str], str]:
-    """The ffmpeg options that take the film's dialogue as mono from
-    one audio track, and what they take it from. A surround mix keeps
+def dialogue_input(video: Path, track: int = 0) -> tuple[str | None, str]:
+    """The ffmpeg filter that takes the film's dialogue from one audio
+    track (None: no filter), and what it is taken from. A surround mix keeps
     speech in its centre channel, apart from most of the music and noise;
     anything else is mixed down."""
     cmd = ["ffprobe", "-v", "error", "-select_streams", f"a:{track}", "-show_entries", "stream=channels"]
@@ -539,15 +542,14 @@ def dialogue_input(video: Path, track: int = 0) -> tuple[list[str], str]:
     )
     found = probe.stdout.strip().split(",")[0]
     centre = found.isdigit() and int(found) >= 6
-    return (["-af", "pan=mono|c0=FC"] if centre else ["-ac", "1"]), ("centre channel" if centre else MIX)
+    return ("pan=mono|c0=FC", "centre channel") if centre else (None, MIX)
 
 
 def dialogue_audio(video: Path, dest: Path, track: int = 0) -> str:
     """Write the dialogue of one audio track as 16 kHz mono to `dest` and
     say what it was taken from (dialogue_input)."""
-    how, said = dialogue_input(video, track)
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", f"0:a:{track}", "-vn", *how]
-    subprocess.run([*cmd, "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
+    pick, said = dialogue_input(video, track)
+    speakers.save_audio(video, dest, track, pick)
     return said
 
 
@@ -567,11 +569,8 @@ def words_audio(video: Path, words_path: Path | None, dest: Path, track: int = 0
 
 
 def _cut(video: Path, a: int, b: int, dest: Path, track: int = 0) -> Path:
-    """The audio from a to b ms as 16 kHz mono wav, every channel mixed down.
-    Seeking before -i is fast, and exact since the audio is decoded."""
-    cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{a / 1000:.3f}", "-t", f"{(b - a) / 1000:.3f}", "-i", str(video)]
-    subprocess.run([*cmd, "-map", f"0:a:{track}", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
-    return dest
+    """The audio from a to b ms as 16 kHz mono wav, every channel mixed down."""
+    return speakers.save_audio(video, dest, track, span=(a, b))
 
 
 def span_words(video: Path, spans: list[tuple[int, int]], model_name: str, language: str | None) -> tuple[list[list[Word]], str]:

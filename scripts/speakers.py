@@ -366,11 +366,29 @@ def _device() -> str:
     return "cuda" if torch.cuda.is_available() else "cpu"
 
 
-def extract_audio(video: Path, dest: Path, track: int = 0) -> Path:
-    """One audio track (sources.audio_track) as 16 kHz mono wav."""
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", f"0:a:{track}"]
-    subprocess.run([*cmd, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
+# A wav has no clock: its first sample is 0 ms. A track whose sound starts
+# after the picture, or that holds nothing for a while, says so only in its
+# timestamps, which a player follows. This writes silence there, so a time in
+# the wav is a time in the film.
+FILM_CLOCK = "aresample=async=1:first_pts=0"
+
+
+def save_audio(video: Path, dest: Path, track: int = 0, pick: str | None = None, span: tuple[int, int] | None = None) -> Path:
+    """One audio track (sources.audio_track) as 16 kHz mono wav, on the
+    film's clock: every channel mixed down, or what the filter `pick` takes;
+    the whole film, or `span` of it, in ms. All the film's sound is read
+    through here. Seeking before -i is fast, and exact since the audio is
+    decoded."""
+    seek = ["-ss", f"{span[0] / 1000:.3f}", "-t", f"{(span[1] - span[0]) / 1000:.3f}"] if span else []
+    cmd = ["ffmpeg", "-v", "error", "-y", *seek, "-i", str(video), "-map", f"0:a:{track}", "-vn"]
+    cmd += ["-af", ",".join(f for f in (pick, FILM_CLOCK) if f)]
+    subprocess.run([*cmd, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
     return dest
+
+
+def extract_audio(video: Path, dest: Path, track: int = 0) -> Path:
+    """The whole film's sound, every channel mixed down."""
+    return save_audio(video, dest, track)
 
 
 def _say(msg: str) -> None:
