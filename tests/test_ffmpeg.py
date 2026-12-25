@@ -277,6 +277,8 @@ def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: P
     assert near(_loud_ms(wav), [(570, 1_500), (2_500, 3_000)]), _loud_ms(wav)
     transcribe._cut(video, 0, 1_500, wav)
     assert near(_loud_ms(wav), [(1_070, 1_500)]), _loud_ms(wav)
+    transcribe._cut(video, 1_500, 3_500, wav)
+    assert near(_loud_ms(wav), [(0, 500), (1_500, 2_000)]), _loud_ms(wav)
     transcribe._cut(video, 0, 500, wav)
     assert _loud_ms(wav) == [] and abs(len(speakers.read_wav(wav)) - 8_000) <= 160
 
