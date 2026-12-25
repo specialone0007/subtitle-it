@@ -482,6 +482,34 @@ def test_nor_does_one_that_opens_with_the_phrase(line, during):
     assert not _leave_before(line, during)
 
 
+@pytest.mark.parametrize(
+    "phrase, song",
+    [
+        ("Oh, well.", ""),
+        ("The harbour is shut.", ""),
+        ("We have 40 boats.", ""),
+        ("Then Marlow Quist left Vandermeer.", ""),
+        ("He sold the boat.", "Every lamp."),
+        ("Every lamp.", "Every lamp."),
+    ],
+)
+def test_a_filler_a_repeat_noise_and_a_song_stay_out_with_no_line_on_screen_too(phrase, song):
+    # The place takes a new phrase: the line before it was heard, and the
+    # one after it misheard.
+    cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(3, 15_000, 17_000, FERRY)]
+    if song:
+        cues.insert(1, _cue(2, 12_100, 12_800, f"♪ {song} ♪"))
+
+    def put_in(text):
+        said = [*_say(10_100, "The harbour is shut."), *_say(12_150, song), *_say(12_850, text), *_say(15_100, FERRY_SAID)]
+        found, out = _run(cues, said)
+        assert any(text in p.text for p in found)
+        return _lines(out) != [c.lines[0] for c in cues]
+
+    assert put_in("He sold the boat.") is not bool(song)
+    assert not put_in(phrase)
+
+
 def test_a_line_in_its_own_words_is_known_in_any_language():
     line, leave = "Le port est fermé, alors rentre.", "Vous devriez partir."
     assert not _leave_after(line, "Le port est fermé, tu vois, quoi.", "fr", leave)
