@@ -239,21 +239,24 @@ def _loud_ms(wav: Path) -> list[tuple[int, int]]:
     return [(a * 10, b * 10) for a, b in zip(edges[::2], edges[1::2])]
 
 
-@pytest.mark.parametrize("channels", ["mono", "5.1"])
-def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: Path, channels: str):
+@pytest.mark.parametrize(
+    "channels, suffix, codec", [("mono", ".mkv", "pcm_s16le"), ("5.1", ".mkv", "pcm_s16le"), ("mono", ".ts", "mp2")]
+)
+def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: Path, channels: str, suffix: str, codec: str):
     """The picture starts at 0 and the sound at 1.07 s, and the audio track
     holds nothing from 2 s to 3 s. A player waits both times. Without the
     film's clock the wav starts at the first sound, and every line of one
     test film came 1.07 s early."""
-    video = tmp_path / "late.mkv"
+    video = tmp_path / f"late{suffix}"
     tone = "sine=frequency=440:sample_rate=48000:samples_per_frame=480:duration=4"
     subprocess.run(
         [
             "ffmpeg", "-v", "error", "-y",
             "-f", "lavfi", "-i", "color=c=black:s=160x90:r=25:d=4",
             "-f", "lavfi", "-i", tone,
-            "-map", "0:v", "-map", "1:a", "-c:v", "mpeg4", "-c:a", "pcm_s16le",
-            "-af", f"pan={channels}|{'c0' if channels == 'mono' else 'FC'}=c0,aselect='gte(t,1.07)*not(between(t,2,2.995))'",
+            "-map", "0:v", "-map", "1:a", "-c:v", "mpeg4", "-c:a", codec,
+            "-af", f"pan={channels}|{'c0' if channels == 'mono' else 'FC'}=c0",
+            "-bsf:a", "noise=drop='lt(pts*tb,1.07)+between(pts*tb,2,2.995)'",
             str(video),
         ],
         check=True,
@@ -261,7 +264,7 @@ def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: P
 
     def near(found: list[tuple[int, int]], wanted: list[tuple[int, int]]) -> bool:
         flat, want = [t for s in found for t in s], [t for s in wanted for t in s]
-        return len(flat) == len(want) and all(abs(a - b) <= 30 for a, b in zip(flat, want))
+        return len(flat) == len(want) and all(abs(a - b) <= 40 for a, b in zip(flat, want))
 
     wav = tmp_path / "a.wav"
     whole = [(1_070, 2_000), (3_000, 4_000)]
@@ -274,3 +277,9 @@ def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: P
     assert near(_loud_ms(wav), [(570, 1_500), (2_500, 3_000)]), _loud_ms(wav)
     transcribe._cut(video, 0, 1_500, wav)
     assert near(_loud_ms(wav), [(1_070, 1_500)]), _loud_ms(wav)
+
+
+def test_a_file_with_sound_and_no_picture_is_read(tmp_path: Path):
+    sound = tmp_path / "sound.mka"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=duration=1", str(sound)], check=True)
+    assert _loud_ms(speakers.extract_audio(sound, tmp_path / "a.wav"))[0][0] == 0

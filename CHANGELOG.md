@@ -11,7 +11,7 @@ earlier film's lines all come early by the same amount, translate it again.
   middle of it, was lost when the sound was saved. The transcript, the line
   timing, the voices and `retime.py check` all counted from the first
   sound. `speakers.save_audio` now saves the sound for every script and
-  writes silence where the track holds none.
+  writes silence where the track holds none, in a `.ts` file too.
 - On one test film the sound starts 1,072 ms after the picture. The saved
   sound was 1,072 ms off and is now 0 ms off, at 5 minutes and at 1 hour
   56 minutes.

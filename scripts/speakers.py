@@ -382,7 +382,10 @@ def save_audio(video: Path, dest: Path, track: int = 0, pick: str | None = None,
     seek = ["-ss", f"{span[0] / 1000:.3f}", "-t", f"{(span[1] - span[0]) / 1000:.3f}"] if span else []
     cmd = ["ffmpeg", "-v", "error", "-y", *seek, "-i", str(video), "-map", f"0:a:{track}", "-vn"]
     cmd += ["-af", ",".join(f for f in (pick, FILM_CLOCK) if f)]
-    subprocess.run([*cmd, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
+    cmd += ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)]
+    # In a .ts, ffmpeg takes the first stream in use as 0, so the picture is
+    # kept in use too: copied to nowhere, and left out when there is none.
+    subprocess.run([*cmd, "-map", "0:v:0?", "-c", "copy", "-f", "null", "-"], check=True)
     return dest
 
 
