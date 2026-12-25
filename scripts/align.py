@@ -60,7 +60,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
 import sys
 import tempfile
 import time
@@ -253,33 +252,6 @@ def as_one(first, first_labels: dict[str, int], second, second_labels: dict[str,
     return np.stack(columns, axis=1), letter_columns(["-", *known])
 
 
-def dialogue_audio(video: Path, dest: Path, track: int = 0) -> str:
-    """Write the dialogue of one audio track as 16 kHz mono to `dest` and say what it
-    was taken from (transcribe.dialogue_input)."""
-    how, said = transcribe.dialogue_input(video, track)
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            str(video),
-            "-map",
-            f"0:a:{track}",
-            "-vn",
-            *how,
-            "-ar",
-            str(SAMPLE_RATE),
-            "-c:a",
-            "pcm_s16le",
-            str(dest),
-        ],
-        check=True,
-    )
-    return said
-
-
 def piece(first: int, keep: int, context: int, samples: int) -> tuple[int, int, int, int]:
     """The sound a model hears for `keep` frames from frame `first`, with
     `context` frames on either side, as `pieces` gives it."""
@@ -386,7 +358,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
     began = time.time()
     with tempfile.TemporaryDirectory() as tmp:
         speakers._say("align: extracting the dialogue")
-        audio = dialogue_audio(video, Path(tmp) / "dialogue.wav", key["audio_track"])
+        audio = transcribe.words_audio(video, words_path, Path(tmp) / "dialogue.wav", key["audio_track"])
         samples = speakers.read_wav(Path(tmp) / "dialogue.wav")
     lines: dict[int, list] = {}
     sounds = {}

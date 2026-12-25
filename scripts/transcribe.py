@@ -23,7 +23,9 @@ subtitle file exists on disk or on the subtitle sites.
     uv run transcribe.py sync  --timing T (--video V | --words W/words.json) [--language xx] [--model NAME]
     uv run transcribe.py cover --words W/words.json --timing A [--timing B ...]
 
-`run` extracts the audio with ffmpeg and transcribes it with faster-whisper
+`run` extracts the dialogue with ffmpeg (the centre channel of a surround
+track, where music and noise hide less of it; every channel mixed down
+when there is none, or no speech in it) and transcribes it with faster-whisper
 (default model large-v3-turbo) on the GPU when there is one, else on the
 CPU. Words are grouped into cues of at most two lines, split at pauses and
 sentence ends, and written to W/sources/asr.<language>.srt in the film's
@@ -36,8 +38,8 @@ the one-time model download from Hugging Face, which needs no token.
 Progress goes to stderr.
 
 `words` transcribes the whole film once and saves every word with its
-times as W/words.json. The file is kept for the same video, model and
-language, so a second call, `run` and `retime.py` all read it instead of
+times as W/words.json. The file is kept for the same video, model, audio
+track and language, so a second call, `run` and `retime.py` all read it instead of
 transcribing again.
 
 `sync` measures how far the timing file T sits from the film's speech. It
@@ -424,30 +426,37 @@ WORDS_FILE = "words.json"
 def film_words(video: Path, work: Path, language: str | None, model_name: str) -> dict:
     """Every word of the film with its times, as W/words.json holds them:
     read from that file when it was made from this video (same path and
-    size) with this model and language, else transcribed and saved.
-    `cached` says which."""
+    size) with this model and language, from the dialogue of the same audio
+    track, else transcribed and saved. `cached` says which."""
     dest = work / WORDS_FILE
     key = {"video": str(video.resolve()), "size": video.stat().st_size, "model": model_name, "language_asked": language}
     key["audio_track"] = sources.audio_track(video, language)
+    # An older file has no such key: it was made from every channel mixed
+    # down, where music and noise hide some of the speech.
+    key["sound"] = "dialogue"
     if dest.exists():
         try:
             old = json.loads(dest.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             old = {}
-        # A file from before the track was picked was made from the first.
-        old = {"audio_track": 0, **old}
         if all(old.get(k) == v for k, v in key.items()) and isinstance(old.get("words"), list):
             return {**old, "cached": True}
     with tempfile.TemporaryDirectory() as tmp:
-        speakers._say("transcribe: extracting the audio")
-        wav = speakers.extract_audio(video, Path(tmp) / "audio.wav", key["audio_track"])
+        speakers._say("transcribe: extracting the dialogue")
+        wav = Path(tmp) / "audio.wav"
+        heard_from = dialogue_audio(video, wav, key["audio_track"])
         speakers._say("transcribe: transcribing (a few minutes on a GPU, about the film's length or more on a CPU)")
         words, lang, prob, device = transcribe(wav, model_name, language)
+        if not words and heard_from != MIX:
+            speakers._say(f"transcribe: no speech in the {heard_from}; transcribing every channel mixed down")
+            heard_from = MIX
+            words, lang, prob, device = transcribe(speakers.extract_audio(video, wav, key["audio_track"]), model_name, language)
     out = {
         **key,
         "language": lang,
         "language_probability": round(prob, 3),
         "device": device,
+        "heard_from": heard_from,
         "words": [[round(w.start, 3), round(w.end, 3), w.text] for w in words],
     }
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -502,6 +511,9 @@ def sync_spans(duration_ms: int, count: int = SYNC_WINDOWS, seconds: int = SYNC_
     return [(mid - size // 2, mid + size // 2) for mid in mids]
 
 
+MIX = "mono mix"
+
+
 def dialogue_input(video: Path, track: int = 0) -> tuple[list[str], str]:
     """The ffmpeg options that take the film's dialogue as mono from
     one audio track, and what they take it from. A surround mix keeps
@@ -516,7 +528,26 @@ def dialogue_input(video: Path, track: int = 0) -> tuple[list[str], str]:
     )
     found = probe.stdout.strip().split(",")[0]
     centre = found.isdigit() and int(found) >= 6
-    return (["-af", "pan=mono|c0=FC"] if centre else ["-ac", "1"]), ("centre channel" if centre else "mono mix")
+    return (["-af", "pan=mono|c0=FC"] if centre else ["-ac", "1"]), ("centre channel" if centre else MIX)
+
+
+def dialogue_audio(video: Path, dest: Path, track: int = 0) -> str:
+    """Write the dialogue of one audio track as 16 kHz mono to `dest` and
+    say what it was taken from (dialogue_input)."""
+    how, said = dialogue_input(video, track)
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", f"0:a:{track}", "-vn", *how]
+    subprocess.run([*cmd, "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
+    return said
+
+
+def words_audio(video: Path, words_path: Path | None, dest: Path, track: int = 0) -> str:
+    """dialogue_audio for a second listen: when the centre channel had no
+    speech, and the words in `words_path` come from every channel mixed
+    down, so does this."""
+    if words_path and json.loads(Path(words_path).read_text(encoding="utf-8")).get("heard_from") == MIX:
+        speakers.extract_audio(video, dest, track)
+        return MIX
+    return dialogue_audio(video, dest, track)
 
 
 def _cut(video: Path, a: int, b: int, dest: Path, track: int = 0) -> Path:

@@ -94,14 +94,14 @@ def test_run_writes_the_srt_in_the_detected_language(tmp_path: Path, monkeypatch
 
     def fake_extract(video, dest, track):
         seen["video"] = video
-        return dest
+        return transcribe.MIX
 
     def fake_transcribe(wav, model_name, language):
         seen["model"], seen["language"] = model_name, language
         return _words((1.0, 1.5, " Bonjour."), (3.0, 3.6, " Ça va?")), "fr", 0.97, "cpu"
 
     monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
-    monkeypatch.setattr(transcribe.speakers, "extract_audio", fake_extract)
+    monkeypatch.setattr(transcribe, "dialogue_audio", fake_extract)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     (tmp_path / "film.mkv").write_bytes(b"film")
     out_path = tmp_path / "out.json"
@@ -130,7 +130,7 @@ def test_run_passes_a_given_language_and_model(tmp_path: Path, monkeypatch):
         return [], language, 1.0, "cuda"
 
     monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
-    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: dest)
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: transcribe.MIX)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     (tmp_path / "film.mkv").write_bytes(b"film")
     out = transcribe.run(tmp_path / "film.mkv", tmp_path / "w", "ja", "small")
@@ -146,7 +146,7 @@ def _count_transcribing(monkeypatch) -> list:
         return _words((1.0, 1.5, " Bonjour."), (3.0, 3.6, " Ça va?")), "fr", 0.97, "cpu"
 
     monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
-    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: dest)
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: transcribe.MIX)
     monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
     return calls
 
@@ -596,19 +596,41 @@ def test_the_dialogue_comes_from_the_centre_channel_of_a_surround_mix(tmp_path: 
     assert calls[-1][calls[-1].index("-map") + 1] == "0:a:1" and calls[-1][calls[-1].index("-ac") + 1] == "1"
 
 
-def test_a_transcript_of_another_audio_track_is_made_again(tmp_path: Path, monkeypatch):
+def test_a_transcript_of_another_audio_track_or_of_every_channel_is_made_again(tmp_path: Path, monkeypatch):
     calls = _count_transcribing(monkeypatch)
     video, w = tmp_path / "film.mkv", tmp_path / "w"
     video.write_bytes(b"film")
     transcribe.words_command(video, w, "fr", "small")
-    # One from before the track was picked came from the first track.
-    old = json.loads((w / "words.json").read_text(encoding="utf-8"))
-    del old["audio_track"]
-    (w / "words.json").write_text(json.dumps(old), encoding="utf-8")
-    assert transcribe.words_command(video, w, "fr", "small")["cached"] is True
     monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 1)
     again = transcribe.words_command(video, w, "fr", "small")
     assert again["cached"] is False and again["audio_track"] == 1 and len(calls) == 2
+    # An older file heard every channel mixed down, music and all.
+    old = json.loads((w / "words.json").read_text(encoding="utf-8"))
+    del old["sound"]
+    (w / "words.json").write_text(json.dumps(old), encoding="utf-8")
+    assert transcribe.words_command(video, w, "fr", "small")["cached"] is False
+    assert transcribe.words_command(video, w, "fr", "small")["cached"] is True and len(calls) == 3
+
+
+def test_a_silent_centre_channel_gives_way_to_every_channel(tmp_path: Path, monkeypatch):
+    video, w, heard = tmp_path / "film.mkv", tmp_path / "w", []
+
+    def fake_transcribe(wav, model_name, language):
+        heard.append(wav.read_text())
+        return (_words((1.0, 1.5, " Ahoy.")) if heard[-1] == "all of it" else []), "en", 0.9, "cpu"
+
+    video.write_bytes(b"film")
+    monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: dest.write_text("centre") and "centre channel")
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: dest.write_text("all of it") and dest)
+    monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
+    found = transcribe.words_command(video, w, "en", "small")
+    assert heard == ["centre", "all of it"]
+    assert (found["words"], found["heard_from"]) == (1, "mono mix")
+    # One with speech in it is the only one heard.
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda *a: pytest.fail("the centre has speech"))
+    monkeypatch.setattr(transcribe, "transcribe", lambda *a: (_words((1.0, 1.5, " Ahoy.")), "en", 0.9, "cpu"))
+    assert transcribe.words_command(video, w, "en", "tiny")["heard_from"] == "centre channel"
 
 
 def test_is_speech_leaves_out_what_whisper_writes_for_a_sound():

@@ -337,6 +337,110 @@ def test_a_line_still_on_screen_is_not_said_again():
     assert _lines(out)[2] == "Mara, where is the boat?"
 
 
+def test_a_sentence_said_with_no_line_on_screen_goes_in():
+    # Whisper also heard the line after it otherwise than the file has it,
+    # so the two versions share no word there.
+    cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman.")]
+    said = [*_say(10_100, "The harbour is shut."), *_say(12_600, "He sold the boat."), *_say(15_100, "Toby, vet a fairy man.")]
+    found, out = _run(cues, said)
+    assert _lines(out) == ["The harbour is shut.", "He sold the boat.", "Tobin, fetch our ferryman."]
+    assert [(p.text, p.reason) for p in found] == [("He sold the boat.", None), ("Toby, vet a fairy man.", spoken.REWORDED)]
+    # Two sentences in one breath are one phrase.
+    said[4:8] = _say(12_300, "He lied. We lost the boat.")
+    found, out = _run(cues, said)
+    assert found[0].text == "He lied. We lost the boat." and found[0].reason is None
+    assert _lines(out)[1] == "He lied. We lost the boat."
+
+
+def test_a_sentence_with_no_line_on_screen_may_still_be_the_line_beside_it():
+    said = [*_say(10_100, "The harbour is shut."), *_say(12_600, "He sold the boat."), *_say(20_000, "Wait for me.")]
+    shut, wait = _cue(1, 10_000, 12_000, "The harbour is shut."), _cue(3, 20_000, 22_000, "Wait for me.")
+    # Nothing was heard in the time of the second line, so it may be the
+    # sentence, shown late.
+    cues = [shut, _cue(2, 15_000, 17_000, "It went to his brother."), wait]
+    found, out = _run(cues, said)
+    assert _lines(out) == [c.lines[0] for c in cues]
+    assert [p.reason for p in found] == [spoken.REWORDED]
+    # No line of the file is close to it: a scene the file leaves out whole.
+    cues = [_cue(1, 6_000, 8_000, "The harbour is shut."), wait]
+    found, _ = _run(cues, [*_say(6_100, "They closed it."), *said[4:]])
+    assert ("He sold the boat.", spoken.REWORDED) in [(p.text, p.reason) for p in found]
+
+
+def test_only_a_whole_part_of_a_sentence_with_no_line_on_screen_goes_in():
+    # Each line near a part must have been heard in full: here the file
+    # spells the name in its own way, and the part is that name.
+    line = _cue(1, 12_000, 14_000, "Tobin, fetch the lamp.")
+    found, out = _run([line], [*_say(11_000, "Toban, my friend,"), *_say(12_100, "fetch the lamp.")])
+    assert _lines(out) == ["Tobin, fetch the lamp."]
+    # Whisper stopped in the middle of what is said there.
+    cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman.")]
+    end = _say(15_100, "Toby, vet a fairy man.")
+    found, out = _run(cues, [*_say(10_100, "The harbour is shut."), *_say(12_600, "He sold the boat to"), *end])
+    assert _lines(out) == [c.lines[0] for c in cues]
+    # A sentence that takes this long is one Whisper timed wrong, or sung.
+    cues[1] = _cue(2, 17_000, 19_000, "Tobin, fetch our ferryman.")
+    slow = _say(12_300, "He sold the boat.", 900)
+    assert slow[-1].end * 1000 - 12_300 > spoken.UNSHOWN_MAX_MS
+    _, out = _run(cues, [*_say(10_100, "The harbour is shut."), *slow, *_say(17_100, "Toby, vet a fairy man.")])
+    assert _lines(out) == [c.lines[0] for c in cues]
+    # Two sentences with a pause between them are two phrases, and not too long.
+    pause = [*_say(12_300, "He sold the boat."), *_say(15_600, "We are lost.")]
+    _, out = _run(cues, [*_say(10_100, "The harbour is shut."), *pause, *_say(17_100, "Toby, vet a fairy man.")])
+    assert _lines(out) == ["The harbour is shut.", "He sold the boat.", "We are lost.", "Tobin, fetch our ferryman."]
+
+
+def test_a_line_said_in_other_words_with_no_line_on_screen_stays_out():
+    shut, shut_said = _cue(1, 10_000, 12_000, "The harbour is shut."), _say(10_100, "The harbour is shut.")
+    wait, wait_said = _cue(3, 20_000, 22_000, "Wait for me."), _say(20_100, "Wait for me.")
+
+    def put_in(line, *said):
+        cues = [shut, *line, wait]
+        _, out = _run(cues, [*shut_said, *itertools.chain(*said), *wait_said])
+        return [x for x in _lines(out) if x not in {c.lines[0] for c in cues}]
+
+    sold = _say(12_700, "The boat was sold.")
+    # Half of a late line was heard, and the phrase is its other half.
+    late = _cue(2, 14_300, 17_000, "He let it go. Forget it, my friend.")
+    assert put_in([late], sold, _say(14_350, "Forget it, my friend.")) == []
+    # One stray word in the time of the line is not the line.
+    late = _cue(2, 15_000, 17_000, "It went to his brother.")
+    assert put_in([late], sold, _say(15_200, "Oh.")) == []
+    # The phrase is a part, and the line holds the rest in other words.
+    late = _cue(2, 14_000, 17_000, "Now don't touch it.")
+    assert put_in([late], _say(12_600, "You heard me already,"), _say(14_050, "leave that thing alone.")) == []
+    # A pause cuts a sentence in two: its end alone is no phrase.
+    late, heard = _cue(2, 17_000, 19_000, "Tobin, fetch our ferryman."), _say(17_100, "Toby, vet a fairy man.")
+    assert put_in([late], _say(12_300, "He sold the boat"), _say(14_200, "to his brother in town."), heard) == []
+    # The phrase is far from any line.
+    late, heard = _cue(2, 16_500, 18_000, "Tobin, fetch our ferryman."), _say(16_600, "Toby, vet a fairy man.")
+    assert put_in([late], _say(13_700, "He sold it."), heard) == []
+    # A line that Whisper wrote otherwise has its own speech, so the phrase is new.
+    late, heard = _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman."), _say(15_100, "Toby, vet a fairy man.")
+    assert put_in([late], sold, heard) == ["The boat was sold."]
+    # So it is beside a line that was heard to the half.
+    late, heard = _cue(2, 15_000, 17_000, "Tobin, fetch our good old ferryman."), _say(15_100, "Toby, fetch our ferryman.")
+    assert put_in([late], sold, heard) == ["The boat was sold."]
+
+
+def test_a_quick_exchange_the_file_leaves_out_goes_in_a_sentence_at_a_time():
+    cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 19_000, 21_000, "Wait for me.")]
+    exchange = "He sold the boat. You are lying. How could he do it? Ask your brother, then."
+    assert len(exchange.split()) > spoken.MAX_WORDS
+
+    def run(each):
+        said = _say(12_200, exchange, each)
+        return _run(cues, [*_say(10_100, "The harbour is shut."), *said, *_say(19_100, "Wait for me.")])
+
+    found, out = run(350)
+    assert [p.text for p in found] == ["He sold the boat.", "You are lying.", "How could he do it?", "Ask your brother, then."]
+    assert " ".join(_lines(out)).replace(" / ", " ") == f"The harbour is shut. {exchange} Wait for me."
+    assert all(a.end <= b.start for a, b in zip(out, out[1:]))
+    # A longer one is a scene, a song or a crowd, and stays out as one.
+    found, out = run(420)
+    assert [(p.text, p.reason) for p in found] == [(exchange, spoken.TOO_LONG)]
+
+
 def test_fillers_sounds_and_repeats_stay_out():
     cues = [_cue(1, 10_000, 14_000, "The tide is late."), _cue(2, 15_000, 18_000, "Wait for me!")]
     words = [*_say(10_100, "Oh, I mean, the tide is late."), *_say(15_100, "Wait for me! Wait for me!")]
@@ -584,7 +688,7 @@ def test_a_phrase_in_another_script_is_left_out_with_its_reason(tmp_path, monkey
     srt.write(timing, [_cue(1, 10_000, 14_000, "кто открыл ворота?")])
     words = _say(10_100, "Послушай меня, кто открыл ворота?")
     (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: pytest.fail("no phrase to listen for"))
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: pytest.fail("no phrase to listen for"))
     out = spoken.add(tmp_path / "v.mkv", tmp_path, timing, tmp_path / "words.json", "ru")
     assert not out["changed"] and out["left_out"] == {spoken.UNREAD: 1}
 
@@ -690,7 +794,7 @@ def test_add_writes_the_fuller_file(tmp_path, monkeypatch):
     words = [*CALLS_SAID, *_say(120_100, "Mara, who left the gate open?")]
     (tmp_path / "words.json").write_text(json.dumps({"words": [[w.start, w.end, w.text] for w in words]}), encoding="utf-8")
     tracks = []
-    monkeypatch.setattr(align, "dialogue_audio", lambda video, dest, track: tracks.append(track) or "centre")
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: tracks.append(track) or "centre")
     monkeypatch.setattr(spoken.sources, "audio_track", lambda video, language: {"en": 1}[language])
     monkeypatch.setattr(spoken.speakers, "read_wav", lambda path: np.zeros(16, dtype=np.float32))
     monkeypatch.setattr(spoken, "listen", lambda samples, spans, name: ["marawho"] * len(spans))
@@ -702,6 +806,19 @@ def test_add_writes_the_fuller_file(tmp_path, monkeypatch):
     # Nothing to add: the timing file stays the timing file.
     out = spoken.add(tmp_path / "v.mkv", tmp_path, tmp_path / "sources" / "harbour_spoken.srt", tmp_path / "words.json", "en")
     assert not out["changed"] and out["file"].endswith("harbour_spoken.srt")
+
+
+def test_a_second_listen_hears_what_the_words_were_heard_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: f"centre of {track}")
+    mixed = []
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: mixed.append(track))
+    words, video, wav = tmp_path / "words.json", tmp_path / "v.mkv", tmp_path / "a.wav"
+    assert transcribe.words_audio(video, None, wav, 1) == "centre of 1"
+    words.write_text(json.dumps({"heard_from": "centre channel"}), encoding="utf-8")
+    assert transcribe.words_audio(video, words, wav, 1) == "centre of 1" and not mixed
+    # The centre channel had no speech in it.
+    words.write_text(json.dumps({"heard_from": transcribe.MIX}), encoding="utf-8")
+    assert transcribe.words_audio(video, words, wav, 1) == transcribe.MIX and mixed == [1]
 
 
 def test_check_lists_speech_with_no_line():

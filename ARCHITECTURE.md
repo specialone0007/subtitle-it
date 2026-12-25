@@ -196,6 +196,12 @@ shown while the name is said. Line timing would then start the line at
 lacks is never translated. So `spoken.py add` runs first, and every later
 step gets the fuller file.
 
+**The dialogue channel.** A surround track keeps the speech in its centre
+channel, so that is what the speech models hear. In the full mix, music and
+noise hide some of it: on one test film the share of the file's words that
+were heard went from 72% to 80%. A track with no centre channel, or with no
+speech in it, is heard with all its channels.
+
 **Two listeners.** Whisper's words are laid beside the file's words, and
 a run only the film has counts when it is a whole phrase. Whisper also
 mishears, so a second speech model writes down the same seconds without
@@ -208,13 +214,19 @@ counting shared words cannot tell a line said another way from a line left
 out. So a phrase counts only where the file has nothing between two words
 that were heard, and only when the file's sentences on both sides of it
 were heard as they are written. Beside a name it is enough that they were
-heard in part, since a name is no other way to say a line. Anything else
-may be the file's line in other words: it stays out, and `spoken.json`
-records it whole. A line shown twice reads worse than a phrase missed. The
-file's own words always stay as they are.
+heard in part, since a name is no other way to say a line.
+
+A phrase said while no line is on screen counts too, when nothing near it
+can be that phrase in other words. So each sentence within four seconds
+must have been heard itself, or its line must have enough speech of its own
+that no other line holds. Anything else may be the file's line in other
+words: it stays out, and `spoken.json` records it whole.
+
+A line shown twice reads worse than a phrase missed. The file's own words
+always stay as they are.
 
 **Little is added when little is missing.** On one test film with a
-shortened track it put back 28 phrases; on six other films, 12 in all.
+shortened track it put back 28 phrases; on eight others, 32 in all.
 Bare sounds, fillers and repeats stay out, and so does a phrase that
 would make its line too long or too fast to read. The second listener
 knows the letters a to z only, so a phrase with a number in it, or a

@@ -67,10 +67,10 @@ When line timing runs and the check's
 in the background (the Bash tool's `run_in_background`) and, in the
 same message, run
 `usage.py wait --work 'WORK' --done-file '<the --result file you gave it>'`
-("Time And Usage"). T is the shifted file after a shift. A subtitle file often drops a
-name or a short phrase from quick speech; line timing then starts the
-line at its own words, and the dropped ones are said with nothing on
-screen. `add` finds the phrases the film says and the file lacks, has
+("Time And Usage"). T is the shifted file after a shift. A subtitle file
+often drops a name or a short phrase from quick speech, or a line or two
+of a quarrel; line timing then starts the line at its own words, and the
+dropped ones are said with nothing on screen. `add` finds the phrases the film says and the file lacks, has
 a second speech model listen for each one, and puts the ones it hears
 back: about a minute on a GPU, far longer on a CPU, and the first time
 it downloads up to two speech models of about 1.2 GB each. That model
