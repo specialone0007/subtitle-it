@@ -423,6 +423,21 @@ def test_a_line_said_in_other_words_with_no_line_on_screen_stays_out():
     assert put_in([late], sold, heard) == ["The boat was sold."]
 
 
+def test_a_line_that_sums_up_quick_speech_does_not_show_twice():
+    def put_in(line, during):
+        cues = [_cue(1, 10_000, 12_000, line), _cue(2, 16_000, 18_000, "Wait for me.")]
+        said = [*_say(10_100, during), *_say(12_200, "You should leave."), *_say(16_100, "Wait for me.")]
+        found, out = _run(cues, said)
+        return "You should leave." in _lines(out), [p.reason for p in found if p.text == "You should leave."]
+
+    # The file has the sentence in its own words, "so go home".
+    out, why = put_in("They closed the harbour, so go home.", "The harbour is shut. Nobody sails.")
+    assert not out and why == [spoken.REWORDED]
+    # With as many words said in its time as it lacks, the sentence is new.
+    out, why = put_in("They closed the harbour today.", "Tobin shut our ferry again.")
+    assert out and why == [None]
+
+
 def test_a_quick_exchange_the_file_leaves_out_goes_in_a_sentence_at_a_time():
     cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 19_000, 21_000, "Wait for me.")]
     exchange = "He sold the boat. You are lying. How could he do it? Ask your brother, then."
@@ -819,6 +834,20 @@ def test_a_second_listen_hears_what_the_words_were_heard_in(tmp_path, monkeypatc
     # The centre channel had no speech in it.
     words.write_text(json.dumps({"heard_from": transcribe.MIX}), encoding="utf-8")
     assert transcribe.words_audio(video, words, wav, 1) == transcribe.MIX and mixed == [1]
+
+
+def test_add_listens_where_the_words_were_heard(tmp_path, monkeypatch):
+    timing, words = tmp_path / "harbour.srt", tmp_path / "words.json"
+    srt.write(timing, [*CALLS, _cue(5, 120_000, 123_000, "Who left the gate open?")])
+    said = [[w.start, w.end, w.text] for w in [*CALLS_SAID, *_say(120_100, "Mara, who left the gate open?")]]
+    words.write_text(json.dumps({"heard_from": transcribe.MIX, "words": said}), encoding="utf-8")
+    mixed = []
+    monkeypatch.setattr(transcribe, "dialogue_audio", lambda *a: pytest.fail("the centre has no speech"))
+    monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: mixed.append(track))
+    monkeypatch.setattr(spoken.sources, "audio_track", lambda video, language: 1)
+    monkeypatch.setattr(spoken.speakers, "read_wav", lambda path: np.zeros(16, dtype=np.float32))
+    monkeypatch.setattr(spoken, "listen", lambda samples, spans, name: ["marawho"] * len(spans))
+    assert spoken.add(tmp_path / "v.mkv", tmp_path, timing, words, "en")["added"] == 1 and mixed == [1]
 
 
 def test_check_lists_speech_with_no_line():

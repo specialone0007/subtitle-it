@@ -49,7 +49,8 @@ this adds a minute or two.
 The result is W/aligned.json: for each spoken line the (start ms, end ms,
 score) each model found, the model to trust first coming first, and under
 `again` the second listen by the reader's name. It is
-kept for the same video, timing file, transcript and models. Both models are
+kept for the same video, timing file, transcript and models, and for the
+sound the transcript was heard in. Both models are
 downloaded the first time (about 1.2 GB each). A film takes about five
 minutes on a GPU; on a CPU about a quarter of its length for each model.
 Nothing leaves the machine. Progress goes to stderr.
@@ -319,9 +320,11 @@ def models_for(language: str | None) -> tuple[str, ...]:
 def read(video: Path, work: Path, timing_path: Path, language: str | None, words_path: Path | None = None) -> dict:
     """Read every spoken line of the timing file in the film's sound, and
     save the readings as W/aligned.json; or read that file again when it
-    was made for this video, timing file, transcript and models. With the
-    transcript, a film two models read is listened to twice."""
+    was made for this video, timing file, transcript and models, from the
+    sound the transcript was heard in. With the transcript, a film two
+    models read is listened to twice."""
     names = models_for(language)
+    heard_from = transcribe.words_heard_from(words_path)
     dest = work / ALIGNED_FILE
     key = {
         "video": str(video.resolve()),
@@ -353,7 +356,9 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
             old = {}
         # A file from before the track was picked was made from the first.
         old = {"audio_track": 0, **old}
-        if all(old.get(k) == v for k, v in key.items()) and isinstance(old.get("lines"), dict):
+        # The transcript says which sound has the dialogue, in any language.
+        same_sound = heard_from in (None, old.get("audio"))
+        if same_sound and all(old.get(k) == v for k, v in key.items()) and isinstance(old.get("lines"), dict):
             return summary(old, True)
     began = time.time()
     with tempfile.TemporaryDirectory() as tmp:

@@ -199,6 +199,29 @@ def test_readings_of_another_audio_track_are_made_again(tmp_path: Path, monkeypa
     assert align.read(video, tmp_path / "w", timing, "en")["cached"] is True
 
 
+@pytest.mark.parametrize("language", ["en", "fr"])
+def test_the_lines_are_read_in_the_sound_the_transcript_was_heard_in(tmp_path: Path, monkeypatch, language):
+    video, timing, _ = _film(tmp_path, monkeypatch)
+    mixed, words = [], tmp_path / "words.json"
+    monkeypatch.setattr(align.speakers, "extract_audio", lambda video, dest, track: mixed.append(track))
+
+    def read(heard_from):
+        words.write_text(json.dumps({"words": [], **heard_from}), encoding="utf-8")
+        out = align.read(video, tmp_path / "w", timing, language, words)
+        return out["cached"], out["audio"]
+
+    # An older transcript does not say, and its readings are of the centre.
+    assert read({}) == (False, "centre channel")
+    assert (align.tracks_heard, mixed) == ([1], [])
+    # Now the dialogue turns out to be in the other channels.
+    align.tracks_heard.clear()
+    assert read({"heard_from": transcribe.MIX}) == (False, transcribe.MIX)
+    assert (align.tracks_heard, mixed) == ([], [1])
+    assert read({"heard_from": transcribe.MIX}) == (True, transcribe.MIX)
+    # And back, with a model that hears more in the centre.
+    assert read({"heard_from": "centre channel"}) == (False, "centre channel")
+
+
 def test_two_models_read_as_one_find_a_line_each_hears_only_in_part():
     # One model hears the first word, the other the second; the letter
     # columns stand in another order in the second model.

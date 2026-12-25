@@ -25,7 +25,7 @@ subtitle file exists on disk or on the subtitle sites.
 
 `run` extracts the dialogue with ffmpeg (the centre channel of a surround
 track, where music and noise hide less of it; every channel mixed down
-when there is none, or no speech in it) and transcribes it with faster-whisper
+when there is none, or hardly any speech in it) and transcribes it with faster-whisper
 (default model large-v3-turbo) on the GPU when there is one, else on the
 CPU. Words are grouped into cues of at most two lines, split at pauses and
 sentence ends, and written to W/sources/asr.<language>.srt in the film's
@@ -421,6 +421,14 @@ def transcribe(wav: Path, model_name: str, language: str | None) -> tuple[list[W
 
 
 WORDS_FILE = "words.json"
+# With fewer words a minute than this, the centre channel may not be where
+# the dialogue is. The quietest film measured has 25.
+FEW_WORDS = 15
+
+
+def _minutes(wav: Path) -> float:
+    """The length of a 16 kHz, 16-bit mono wav."""
+    return wav.stat().st_size / (2 * 16_000 * 60)
 
 
 def film_words(video: Path, work: Path, language: str | None, model_name: str) -> dict:
@@ -447,10 +455,13 @@ def film_words(video: Path, work: Path, language: str | None, model_name: str) -
         heard_from = dialogue_audio(video, wav, key["audio_track"])
         speakers._say("transcribe: transcribing (a few minutes on a GPU, about the film's length or more on a CPU)")
         words, lang, prob, device = transcribe(wav, model_name, language)
-        if not words and heard_from != MIX:
-            speakers._say(f"transcribe: no speech in the {heard_from}; transcribing every channel mixed down")
-            heard_from = MIX
-            words, lang, prob, device = transcribe(speakers.extract_audio(video, wav, key["audio_track"]), model_name, language)
+        if heard_from != MIX and len(words) <= FEW_WORDS * _minutes(wav):
+            speakers._say(f"transcribe: hardly any speech in the {heard_from}; transcribing every channel mixed down")
+            whole = transcribe(speakers.extract_audio(video, wav, key["audio_track"]), model_name, language)
+            # In a quiet film the centre may still hold the most.
+            if len(whole[0]) > len(words) or not words:
+                heard_from = MIX
+                words, lang, prob, device = whole
     out = {
         **key,
         "language": lang,
@@ -540,11 +551,16 @@ def dialogue_audio(video: Path, dest: Path, track: int = 0) -> str:
     return said
 
 
+def words_heard_from(words_path: Path | None) -> str | None:
+    """The sound the words in `words_path` were heard in, where it says."""
+    return json.loads(Path(words_path).read_text(encoding="utf-8")).get("heard_from") if words_path else None
+
+
 def words_audio(video: Path, words_path: Path | None, dest: Path, track: int = 0) -> str:
-    """dialogue_audio for a second listen: when the centre channel had no
-    speech, and the words in `words_path` come from every channel mixed
-    down, so does this."""
-    if words_path and json.loads(Path(words_path).read_text(encoding="utf-8")).get("heard_from") == MIX:
+    """dialogue_audio for a second listen: when the centre channel had
+    hardly any speech, and the words in `words_path` come from every channel
+    mixed down, so does this."""
+    if words_heard_from(words_path) == MIX:
         speakers.extract_audio(video, dest, track)
         return MIX
     return dialogue_audio(video, dest, track)

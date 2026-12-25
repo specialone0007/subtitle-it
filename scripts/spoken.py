@@ -34,8 +34,8 @@ Bare sounds, fillers ("I mean", "well") and words said again are left
 alone. A file words much of the speech its own way, so a phrase counts only
 where the file has nothing, between sentences that were heard as it writes
 them, or for a name in part. It also counts when it is said while no line
-is on screen, and every line near it has words of its own in the speech
-(left_out). Anything else may be the file's line in other words, and is
+is on screen, and every line near it has enough words of its own in the
+speech (left_out). Anything else may be the file's line in other words, and is
 only recorded. Whisper also mishears, so a second speech model,
 trained apart, listens to the same seconds of the soundtrack without being
 told what to expect, and a phrase counts only when it hears the same
@@ -351,11 +351,12 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
     with a `reason` on the ones that are not a phrase to add.
 
     The file words much of what is said its own way, and no count of shared
-    words tells a line said another way from a line left out. So this never
-    guesses. A phrase counts where the file has nothing between two words
+    words tells a line said another way from a line left out. So in doubt a
+    phrase stays out. It counts where the file has nothing between two words
     that were heard, and nothing the file says beside it could be that
     phrase in other words (`explained`). Said with no line on screen, it
-    counts when each line near it is accounted for (`left_out`)."""
+    counts when each line near it is accounted for (`left_out`): by the
+    number of words, which is likely right and no proof."""
     heard = heard_words(words)
     track = track_words(cues)
     names, pauses = names_in(cues), pauses_in(cues)
@@ -493,11 +494,12 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
     silent = sorted(set(range(len(heard))) - held - set().union(*(during for *_, during in lines)))
 
     def left_out(a: int, b: int) -> bool:
-        """Whether heard[a:b] is said next to a line of the file and is no
-        sentence near it in other words: each of those was heard itself, or
-        its line has speech in its own time that no other line holds, as
-        long as what it lacks. Half the words will do beside a whole
-        sentence, and all of them beside a part."""
+        """Whether heard[a:b] is said next to a line of the file and seems to
+        be no sentence near it in other words: each of those was heard
+        itself (half of it beside a whole sentence, all of it beside a
+        part), or its line has as many words said in its own time, held by
+        no other line, as it lacks. Only words are counted: a line shown
+        late, over the speech of a sentence the file drops, still passes."""
         start, end = heard[a].start, heard[b - 1].end
         near = [x for x in lines if start - NEAR_MS <= x[0].end and x[0].start <= end + NEAR_MS]
         beside = any(start - JOIN_MS <= c.end and c.start <= end + JOIN_MS for c, *_ in near)
@@ -514,7 +516,7 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             # Where nothing of a sentence was heard, it may be the whole one
             # this phrase is part of, in other words.
             rest = set(range(x, y)) if any(matched.isdisjoint(ks) for ks in missed) else set()
-            return len(during - held - rest) * share >= lacks
+            return len(during - held - rest) >= lacks
 
         return (
             beside

@@ -633,6 +633,41 @@ def test_a_silent_centre_channel_gives_way_to_every_channel(tmp_path: Path, monk
     assert transcribe.words_command(video, w, "en", "tiny")["heard_from"] == "centre channel"
 
 
+def test_a_centre_channel_with_a_few_stray_words_gives_way_to_a_track_with_more(tmp_path: Path, monkeypatch):
+    video, heard = tmp_path / "film.mkv", []
+    video.write_bytes(b"film")
+
+    def run(centre: int, whole: int) -> tuple[int, str]:
+        """Two minutes of film with this many words in each sound."""
+        said = {"centre channel": centre, "mono mix": whole}
+
+        def extract(name, dest):
+            heard.append(name)
+            with dest.open("wb") as f:
+                f.truncate(2 * 60 * 32_000)
+            return name
+
+        def fake_transcribe(wav, model_name, language):
+            return _words(*((i, i + 0.5, " Ahoy.") for i in range(said[heard[-1]]))), "en", 0.9, "cpu"
+
+        heard.clear()
+        monkeypatch.setattr(transcribe.sources, "audio_track", lambda video, language: 0)
+        monkeypatch.setattr(transcribe, "dialogue_audio", lambda video, dest, track: extract("centre channel", dest))
+        monkeypatch.setattr(transcribe.speakers, "extract_audio", lambda video, dest, track: extract("mono mix", dest))
+        monkeypatch.setattr(transcribe, "transcribe", fake_transcribe)
+        found = transcribe.words_command(video, tmp_path / f"{centre}-{whole}", "en", "small")
+        return found["words"], found["heard_from"]
+
+    few = 2 * transcribe.FEW_WORDS
+    assert run(1, 100) == (100, "mono mix")
+    assert run(few, 100) == (100, "mono mix")
+    # A quiet film keeps its centre when the whole track gives no more words.
+    assert run(few, few) == (few, "centre channel") and heard == ["centre channel", "mono mix"]
+    assert run(few, 0) == (few, "centre channel")
+    # With enough speech in the centre nothing else is heard.
+    assert run(few + 1, 100) == (few + 1, "centre channel") and heard == ["centre channel"]
+
+
 def test_is_speech_leaves_out_what_whisper_writes_for_a_sound():
     assert all(transcribe.is_speech(w) for w in (" boat", "don't", " 1985", "sail?"))
     assert not any(transcribe.is_speech(w) for w in (" [Music]", "(laughs)", "(laughs).", " ♪", "#", "..."))

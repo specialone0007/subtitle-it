@@ -8,13 +8,16 @@ channel, so music and noise hide fewer words. It also tells you when your
 copy of the film is another cut, such as an extended one.
 
 - Whisper hears the centre channel of a surround track, as line timing
-  already did, and the whole track when there is no centre channel or no
-  speech in it. On six films it hears 2 to 8 more of every 100 words in
-  the subtitle file. A `words.json` from an older version is made again.
+  already did. It hears the whole track when there is no centre channel, or
+  when the centre has hardly any speech and the whole track gives more
+  words. On six films it hears 2 to 8 more of every 100 words in the
+  subtitle file. A `words.json` from an older version is made again.
+- Line timing reads the film again when the transcript was heard in another
+  sound than the saved readings.
 - `spoken.py add` also puts in a phrase said while no line is on screen,
-  when every sentence near it has words of its own in the speech. A quick
-  exchange of up to six seconds goes in sentence by sentence. On eight
-  films 32 phrases go in, 9 at most on one film.
+  when every line near it was heard or has enough words of its own in the
+  speech. A quick exchange of up to six seconds goes in sentence by
+  sentence. On eight films 32 phrases go in, 9 at most on one film.
 - `srt.py fit` gives `other_cut` for a file that lines up with the film in
   stretches, each at a new offset: the least number of minutes the film has
   more or less, and where. The run tells the user before the work starts,
