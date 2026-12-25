@@ -233,8 +233,9 @@ heard in part, since a name is no other way to say a line.
 A phrase said while no line is on screen counts too, when nothing near it
 seems to be that phrase in other words. So each sentence within four seconds
 must have been heard itself, or its line must have as many words of its own
-in the speech as it lacks. Anything else stays out, and `spoken.json`
-records it whole.
+in the speech as it lacks. Words a line lacks on the phrase's side always
+count, even when the rest was heard. Anything else stays out, and
+`spoken.json` records it whole.
 
 Counting words is no proof. A line shown late, over the speech of a
 sentence the file drops, can still let its own words in a second time.

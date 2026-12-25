@@ -498,7 +498,9 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
         be no sentence near it in other words: each of those was heard
         itself (half of it beside a whole sentence, all of it beside a
         part), or its line has as many words said in its own time, held by
-        no other line, as it lacks. Only words are counted: a line shown
+        no other line, as it lacks. The words a line lacks on the phrase's
+        side always count, however much of the rest was heard: "so go home"
+        may be the phrase. Only words are counted: a line shown
         late, over the speech of a sentence the file drops, still passes."""
         start, end = heard[a].start, heard[b - 1].end
         near = [x for x in lines if start - NEAR_MS <= x[0].end and x[0].start <= end + NEAR_MS]
@@ -510,9 +512,11 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             y += 1
         share = 2 if (x, y) == (a, b) else 1
 
-        def told(parts: list[list[int]], during: set[int]) -> bool:
+        def told(c: srt.Cue, parts: list[list[int]], during: set[int]) -> bool:
             missed = [ks for ks in parts if len(matched.intersection(ks)) * share < len(ks)]
-            lacks = sum(len(ks) - len(matched.intersection(ks)) for ks in missed)
+            line = list(itertools.chain(*parts))
+            beside = itertools.takewhile(lambda k: k not in matched, line[::-1] if start > c.start else line)
+            lacks = len(set(itertools.chain(*missed)) - matched | set(beside))
             # Where nothing of a sentence was heard, it may be the whole one
             # this phrase is part of, in other words.
             rest = set(range(x, y)) if any(matched.isdisjoint(ks) for ks in missed) else set()
@@ -523,7 +527,7 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             and end - start <= UNSHOWN_MAX_MS
             and _marked(heard[b - 1].text)
             and (a == 0 or _marked(heard[a - 1].text))
-            and all(told(parts, during) for _, parts, during in near)
+            and all(told(*x) for x in near)
         )
 
     for a, b in _breaths(heard, silent):

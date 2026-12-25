@@ -433,9 +433,30 @@ def test_a_line_that_sums_up_quick_speech_does_not_show_twice():
     # The file has the sentence in its own words, "so go home".
     out, why = put_in("They closed the harbour, so go home.", "The harbour is shut. Nobody sails.")
     assert not out and why == [spoken.REWORDED]
+    # So it is when the first half of the line was heard as it is written.
+    out, why = put_in("The harbour is shut, so go home.", "The harbour is shut.")
+    assert not out and why == [spoken.REWORDED]
     # With as many words said in its time as it lacks, the sentence is new.
     out, why = put_in("They closed the harbour today.", "Tobin shut our ferry again.")
     assert out and why == [None]
+
+
+def test_only_the_side_of_a_half_heard_line_that_faces_the_phrase_may_be_the_phrase():
+    ferry, ferry_said = "Tobin, fetch our ferryman.", "Toby, vet a fairy man."
+
+    def after(line):
+        cues = [_cue(1, 10_000, 12_000, line), _cue(2, 15_000, 17_000, ferry)]
+        said = [*_say(10_100, "The harbour is shut."), *_say(12_800, "You should leave."), *_say(15_100, ferry_said)]
+        return "You should leave." in _lines(_run(cues, said)[1])
+
+    def before(line):
+        cues = [_cue(1, 10_000, 12_000, ferry), _cue(2, 15_000, 17_000, line)]
+        said = [*_say(10_100, ferry_said), *_say(13_600, "You should leave."), *_say(15_100, "The harbour is shut.")]
+        return "You should leave." in _lines(_run(cues, said)[1])
+
+    first, last = "Now go home, the harbour is shut.", "The harbour is shut, so go home."
+    assert after(first) and not after(last)
+    assert before(last) and not before(first)
 
 
 def test_a_quick_exchange_the_file_leaves_out_goes_in_a_sentence_at_a_time():
