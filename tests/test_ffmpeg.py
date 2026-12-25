@@ -277,6 +277,8 @@ def test_sound_that_starts_late_or_stops_keeps_its_place_in_the_film(tmp_path: P
     assert near(_loud_ms(wav), [(570, 1_500), (2_500, 3_000)]), _loud_ms(wav)
     transcribe._cut(video, 0, 1_500, wav)
     assert near(_loud_ms(wav), [(1_070, 1_500)]), _loud_ms(wav)
+    transcribe._cut(video, 0, 500, wav)
+    assert _loud_ms(wav) == [] and abs(len(speakers.read_wav(wav)) - 8_000) <= 160
 
 
 def test_a_long_gap_in_a_ts_file_is_kept(tmp_path: Path):
@@ -294,6 +296,24 @@ def test_a_long_gap_in_a_ts_file_is_kept(tmp_path: Path):
     )  # fmt: skip
     (_, stop), (start, _) = _loud_ms(speakers.extract_audio(video, tmp_path / "a.wav"))
     assert abs(stop - 5_000) <= 60 and abs(start - 20_000) <= 60
+
+
+def test_a_ts_joined_from_parts_gets_no_false_silence(tmp_path: Path):
+    """Each part starts its own clock at 0, so the times step back."""
+    part, joined = tmp_path / "part.ts", tmp_path / "joined.ts"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=black:s=160x90:r=25:d=40",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=40",
+            "-c:v", "mpeg2video", "-c:a", "ac3", str(part),
+        ],
+        check=True,
+    )  # fmt: skip
+    joined.write_bytes(part.read_bytes() * 2)
+    loud = _loud_ms(speakers.extract_audio(joined, tmp_path / "a.wav"))
+    assert abs(loud[-1][1] - 80_000) <= 150
+    assert all(b[0] - a[1] <= 150 for a, b in zip(loud, loud[1:])), loud
 
 
 def test_a_file_with_sound_and_no_picture_is_read(tmp_path: Path):

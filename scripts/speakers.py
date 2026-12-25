@@ -373,21 +373,34 @@ def _device() -> str:
 FILM_CLOCK = "aresample=async=1:first_pts=0"
 
 
+def _ts_late(video: Path, track: int) -> int:
+    """How many ms after the film's start the track starts in a .ts. ffmpeg
+    counts a .ts from the first stream it uses, here the sound itself."""
+    cmd = ["ffprobe", "-v", "error", "-select_streams", f"a:{track}", "-show_entries", "stream=start_time:format=start_time"]
+    data = json.loads(subprocess.run([*cmd, "-of", "json", str(video)], check=True, capture_output=True).stdout)
+    try:
+        return max(0, round((float(data["streams"][0]["start_time"]) - float(data["format"]["start_time"])) * 1000))
+    except (KeyError, IndexError, ValueError):
+        return 0
+
+
 def save_audio(video: Path, dest: Path, track: int = 0, pick: str | None = None, span: tuple[int, int] | None = None) -> Path:
     """One audio track (sources.audio_track) as 16 kHz mono wav, on the
     film's clock: every channel mixed down, or what the filter `pick` takes;
     the whole film, or `span` of it, in ms. All the film's sound is read
     through here. Seeking before -i is fast, and exact since the audio is
     decoded."""
-    seek = ["-ss", f"{span[0] / 1000:.3f}", "-t", f"{(span[1] - span[0]) / 1000:.3f}"] if span else []
+    late = _ts_late(video, track) if video.suffix.lower() == ".ts" else 0
+    start, end = span or (0, 0)
+    lead = max(0, late - start)
+    seek = ["-ss", f"{max(0, start - late) / 1000:.3f}"] if span else []
+    length = ["-t", f"{(end - start) / 1000:.3f}"] if span else []
     # In a .ts, ffmpeg closes a gap longer than this many seconds; its own
     # limit is 10. A jump of hours in a joined recording is still closed.
     cmd = ["ffmpeg", "-v", "error", "-y", "-dts_delta_threshold", "600", *seek, "-i", str(video)]
-    cmd += ["-map", f"0:a:{track}", "-vn", "-af", ",".join(f for f in (pick, FILM_CLOCK) if f)]
-    cmd += ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)]
-    # In a .ts, ffmpeg takes the first stream in use as 0, so the picture is
-    # kept in use too: copied to nowhere, and left out when there is none.
-    subprocess.run([*cmd, "-map", "0:v:0?", "-c", "copy", "-f", "null", "-"], check=True)
+    filters = [pick, FILM_CLOCK, f"adelay={lead}:all=1" if lead else None]
+    cmd += ["-map", f"0:a:{track}", "-vn", "-af", ",".join(f for f in filters if f)]
+    subprocess.run([*cmd, *length, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dest)], check=True)
     return dest
 
 
