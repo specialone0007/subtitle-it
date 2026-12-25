@@ -237,13 +237,13 @@ it, as with a misheard name. Anything else stays out, and `spoken.json`
 records it whole.
 
 Sound is compared by letters, in any language. On words taken at random
-from two films, at most 4 in 100 pairs came out alike by chance.
+from two films, about 1 in 100 pairs came out alike by chance.
 
 A line shown twice reads worse than a phrase missed. The file's own words
 always stay as they are.
 
 **Little is added when little is missing.** On one test film with a
-shortened track it put back 28 phrases; on eight others, 31 in all.
+shortened track it put back 28 phrases; on eight others, 30 in all.
 Bare sounds, fillers and repeats stay out, and so does a phrase that
 would make its line too long or too fast to read. The second listener
 knows the letters a to z only, so a phrase with a number in it, or a

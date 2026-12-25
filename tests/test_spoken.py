@@ -460,6 +460,9 @@ def _leave_before(line, during):
         ("The harbour is shut, so go home, okay?", "The harbour is shut, okay?"),
         ("They closed it, go home.", "Oh, well, you know, yeah, right."),
         ("Go.", "Nobody sails out of here now."),
+        ("Go.", "No."),
+        ("The harbour is shut, go away.", "The harbour is shut, okay."),
+        ("The harbour is shut, so go home.", "The harbour is shut, oh, come on."),
     ],
 )
 def test_a_line_with_the_phrase_in_its_own_words_does_not_show_twice(line, during):
@@ -489,6 +492,16 @@ def test_a_phrase_goes_in_beside_a_line_that_was_heard_or_misheard():
     for beside in (_leave_after, _leave_before):
         assert beside("The harbour is shut, Mara.", "The harbour is shut, Mara.")
         assert beside("Selby harbour is shut, Mara.", "Shelby harbour is shut, Marla.")
+
+
+def test_a_misheard_word_is_looked_for_only_at_its_own_place():
+    # What else is said in the line's time is no part of the name.
+    assert _leave_after("Selby, the harbour is shut.", "Shelby, the old harbour is shut now, right?")
+    # Nor is the rest of the phrase's own sentence, which may be the whole
+    # line in other words.
+    cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 14_000, 16_000, "Fetch our ferryman.")]
+    said = [*_say(10_100, "The harbour is shut."), *_say(12_850, "You must go now, fetched a ferry man.")]
+    assert "You must go now," not in " ".join(_lines(_run(cues, said)[1]))
 
 
 def test_alike_counts_the_letters_either_side_has_more():

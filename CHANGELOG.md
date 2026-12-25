@@ -16,7 +16,7 @@ copy of the film is another cut, such as an extended one.
   sound than the saved readings.
 - `spoken.py add` also puts in a phrase said while no line is on screen,
   when every line near it was heard, or only misheard. A quick exchange of
-  up to six seconds goes in sentence by sentence. On eight films 31 phrases
+  up to six seconds goes in sentence by sentence. On eight films 30 phrases
   go in, 9 at most on one film.
 - `srt.py fit` gives `other_cut` for a file that lines up with the film in
   stretches, each at a new offset: the least number of minutes the film has

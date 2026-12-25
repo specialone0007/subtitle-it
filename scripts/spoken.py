@@ -132,8 +132,9 @@ FILLERS = set(
     "oh ok okay or right say see so then the uh um well yeah yep yes you".split()
 )
 
-# How much alike, in letters, the words a line lacks and those said at their
-# place must be to be the same words, misheard.
+# The words a line lacks and those said at their place are the same words,
+# misheard, when they are more alike than this, in letters. At just half,
+# "no" would pass for "go".
 SOUNDS_ALIKE = 0.5
 
 FILLER = "a sound, a filler or a single word"
@@ -521,7 +522,7 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             gaps = {bisect.bisect_left(here, k) for k in lacks}
             places = [matched[k] for k in here]
             own = [heard[k].token for k in sorted(during - held - rest) if bisect.bisect_left(places, k) in gaps]
-            return not lacks or alike("".join(texts[k] for k in lacks), "".join(own)) >= SOUNDS_ALIKE
+            return not lacks or alike("".join(texts[k] for k in lacks), "".join(own)) > SOUNDS_ALIKE
 
         return (
             beside
