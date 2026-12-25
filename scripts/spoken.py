@@ -34,8 +34,8 @@ Bare sounds, fillers ("I mean", "well") and words said again are left
 alone. A file words much of the speech its own way, so a phrase counts only
 where the file has nothing, between sentences that were heard as it writes
 them, or for a name in part. It also counts when it is said while no line
-is on screen, and every line near it has enough words of its own in the
-speech (left_out). Anything else may be the file's line in other words, and is
+is on screen, and every line near it was heard, or only misheard
+(left_out). Anything else may be the file's line in other words, and is
 only recorded. Whisper also mishears, so a second speech model,
 trained apart, listens to the same seconds of the soundtrack without being
 told what to expect, and a phrase counts only when it hears the same
@@ -131,6 +131,10 @@ FILLERS = set(
     "a actually ah alright and anyway but er eh hey hm hmm huh i just kay know like listen look mean mm no now "
     "oh ok okay or right say see so then the uh um well yeah yep yes you".split()
 )
+
+# How much alike, in letters, the words a line lacks and those said at their
+# place must be to be the same words, misheard.
+SOUNDS_ALIKE = 0.5
 
 FILLER = "a sound, a filler or a single word"
 AGAIN = "said again in a line near it"
@@ -355,8 +359,8 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
     phrase stays out. It counts where the file has nothing between two words
     that were heard, and nothing the file says beside it could be that
     phrase in other words (`explained`). Said with no line on screen, it
-    counts when each line near it is accounted for (`left_out`): by the
-    number of words, which is likely right and no proof."""
+    counts when each line near it was heard, or only misheard
+    (`left_out`)."""
     heard = heard_words(words)
     track = track_words(cues)
     names, pauses = names_in(cues), pauses_in(cues)
@@ -485,25 +489,19 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
         held.update(range(min(a, j1), max(b, j2)) if b - a == j2 - j1 else range(a, b))
     # Where the file seems to have other words, what is said while no line is
     # on screen is still a phrase to add, one breath at a time.
-    begins, stops = [h.start for h in heard], sorted(full_stops)
-    lines = []  # each line's cue, the words of each of its sentences and the ones heard in its time
+    begins = [h.start for h in heard]
+    lines = []  # each line's cue, its words and the ones heard in its time
     for i, ks in itertools.groupby(range(len(track)), key=lambda k: track[k][1]):
         c = cues[i]
-        parts = [list(g) for _, g in itertools.groupby(ks, key=lambda k: bisect.bisect_right(stops, k))]
-        lines.append((c, parts, set(range(bisect.bisect_left(begins, c.start), bisect.bisect_right(begins, c.end)))))
+        lines.append((c, list(ks), set(range(bisect.bisect_left(begins, c.start), bisect.bisect_right(begins, c.end)))))
     silent = sorted(set(range(len(heard))) - held - set().union(*(during for *_, during in lines)))
 
     def left_out(a: int, b: int) -> bool:
-        """Whether heard[a:b] is said next to a line of the file and seems to
-        be no sentence near it in other words: each of those was heard
-        itself (half of it beside a whole sentence, all of it beside a
-        part), or its line has as many words said in its own time, held by
-        no other line, as it lacks. Fillers said there and words said again
-        stand for nothing and are not counted. The words a line lacks on
-        the phrase's side always count, however much of the rest was heard:
-        "so go home" may be the phrase, and only words said on that side
-        stand for them. This counts words, not what they mean: a line shown
-        late, over the speech of a sentence the file drops, still passes."""
+        """Whether heard[a:b] is said next to a line of the file and is no
+        line near it in other words. Each word of those lines was heard
+        itself, or what was said at its place sounds like it: Whisper only
+        misheard it. Nothing there sounds like "so go home" when that is the
+        file's way to say this very phrase, "You should leave."."""
         start, end = heard[a].start, heard[b - 1].end
         near = [x for x in lines if start - NEAR_MS <= x[0].end and x[0].start <= end + NEAR_MS]
         beside = any(start - JOIN_MS <= c.end and c.start <= end + JOIN_MS for c, *_ in near)
@@ -512,30 +510,25 @@ def find(cues: list[srt.Cue], words: list[transcribe.Word], language: str) -> li
             x -= 1
         while y < len(heard) and not ends_sentence(heard[y - 1].text):
             y += 1
-        share = 2 if (x, y) == (a, b) else 1
 
-        def told(c: srt.Cue, parts: list[list[int]], during: set[int]) -> bool:
-            missed = [ks for ks in parts if len(matched.keys() & ks) * share < len(ks)]
-            line = [k for ks in parts for k in ks]
-            after = start > c.start
-            beside = set(itertools.takewhile(lambda k: k not in matched, line[::-1] if after else line))
-            lacks = {k for ks in missed for k in ks if k not in matched} | beside
-            # Where nothing of a sentence was heard, it may be the whole one
-            # this phrase is part of, in other words.
-            rest = set(range(x, y)) if any(matched.keys().isdisjoint(ks) for ks in missed) else set()
-            known = FILLERS | {texts[k] for k in line if k in matched}
-            own = {k for k in during - held - rest if heard[k].token not in known}
-            places = [matched[k] for k in line if k in matched]
-            on_side = {k for k in own if not places or (k > places[-1] if after else k < places[0])}
-            enough = [(own, lacks), (on_side, beside)]
-            return all(len({heard[k].token for k in said}) >= len(missing) for said, missing in enough)
+        def told(ks: list[int], during: set[int]) -> bool:
+            lacks = [k for k in ks if k not in matched]
+            # Where nothing of the line was heard, it may be the whole
+            # sentence this phrase is part of, in other words.
+            rest = set(range(x, y)) if len(lacks) == len(ks) else set()
+            # A missing word was said between the words heard around it.
+            here = [k for k in ks if k in matched]
+            gaps = {bisect.bisect_left(here, k) for k in lacks}
+            places = [matched[k] for k in here]
+            own = [heard[k].token for k in sorted(during - held - rest) if bisect.bisect_left(places, k) in gaps]
+            return not lacks or alike("".join(texts[k] for k in lacks), "".join(own)) >= SOUNDS_ALIKE
 
         return (
             beside
             and end - start <= UNSHOWN_MAX_MS
             and _marked(heard[b - 1].text)
             and (a == 0 or _marked(heard[a - 1].text))
-            and all(told(*x) for x in near)
+            and all(told(ks, during) for _, ks, during in near)
         )
 
     for a, b in _breaths(heard, silent):
@@ -567,6 +560,11 @@ def share_heard(said: str, wrote: str) -> float:
         for j, other in enumerate(wrote, 1):
             prev, row[j] = row[j], min(prev + (ch != other), row[j] + 1, row[j - 1] + 1)
     return max(0.0, 1 - min(row) / len(said))
+
+
+def alike(a: str, b: str) -> float:
+    """How much of each the other holds, in letters: extra ones count too."""
+    return min(share_heard(a, b), share_heard(b, a))
 
 
 def written(em, labels: dict[str, int]) -> str:

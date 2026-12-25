@@ -341,10 +341,14 @@ def test_a_sentence_said_with_no_line_on_screen_goes_in():
     # Whisper also heard the line after it otherwise than the file has it,
     # so the two versions share no word there.
     cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman.")]
-    said = [*_say(10_100, "The harbour is shut."), *_say(12_600, "He sold the boat."), *_say(15_100, "Toby, vet a fairy man.")]
+    said = [
+        *_say(10_100, "The harbour is shut."),
+        *_say(12_600, "He sold the boat."),
+        *_say(15_100, "Toby, fetched a ferry man."),
+    ]
     found, out = _run(cues, said)
     assert _lines(out) == ["The harbour is shut.", "He sold the boat.", "Tobin, fetch our ferryman."]
-    assert [(p.text, p.reason) for p in found] == [("He sold the boat.", None), ("Toby, vet a fairy man.", spoken.REWORDED)]
+    assert [(p.text, p.reason) for p in found] == [("He sold the boat.", None), ("Toby, fetched a ferry man.", spoken.REWORDED)]
     # Two sentences in one breath are one phrase.
     said[4:8] = _say(12_300, "He lied. We lost the boat.")
     found, out = _run(cues, said)
@@ -375,18 +379,18 @@ def test_only_a_whole_part_of_a_sentence_with_no_line_on_screen_goes_in():
     assert _lines(out) == ["Tobin, fetch the lamp."]
     # Whisper stopped in the middle of what is said there.
     cues = [_cue(1, 10_000, 12_000, "The harbour is shut."), _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman.")]
-    end = _say(15_100, "Toby, vet a fairy man.")
+    end = _say(15_100, "Toby, fetched a ferry man.")
     found, out = _run(cues, [*_say(10_100, "The harbour is shut."), *_say(12_600, "He sold the boat to"), *end])
     assert _lines(out) == [c.lines[0] for c in cues]
     # A sentence that takes this long is one Whisper timed wrong, or sung.
     cues[1] = _cue(2, 17_000, 19_000, "Tobin, fetch our ferryman.")
     slow = _say(12_300, "He sold the boat.", 900)
     assert slow[-1].end * 1000 - 12_300 > spoken.UNSHOWN_MAX_MS
-    _, out = _run(cues, [*_say(10_100, "The harbour is shut."), *slow, *_say(17_100, "Toby, vet a fairy man.")])
+    _, out = _run(cues, [*_say(10_100, "The harbour is shut."), *slow, *_say(17_100, "Toby, fetched a ferry man.")])
     assert _lines(out) == [c.lines[0] for c in cues]
     # Two sentences with a pause between them are two phrases, and not too long.
     pause = [*_say(12_300, "He sold the boat."), *_say(15_600, "We are lost.")]
-    _, out = _run(cues, [*_say(10_100, "The harbour is shut."), *pause, *_say(17_100, "Toby, vet a fairy man.")])
+    _, out = _run(cues, [*_say(10_100, "The harbour is shut."), *pause, *_say(17_100, "Toby, fetched a ferry man.")])
     assert _lines(out) == ["The harbour is shut.", "He sold the boat.", "We are lost.", "Tobin, fetch our ferryman."]
 
 
@@ -410,78 +414,87 @@ def test_a_line_said_in_other_words_with_no_line_on_screen_stays_out():
     late = _cue(2, 14_000, 17_000, "Now don't touch it.")
     assert put_in([late], _say(12_600, "You heard me already,"), _say(14_050, "leave that thing alone.")) == []
     # A pause cuts a sentence in two: its end alone is no phrase.
-    late, heard = _cue(2, 17_000, 19_000, "Tobin, fetch our ferryman."), _say(17_100, "Toby, vet a fairy man.")
+    late, heard = _cue(2, 17_000, 19_000, "Tobin, fetch our ferryman."), _say(17_100, "Toby, fetched a ferry man.")
     assert put_in([late], _say(12_300, "He sold the boat"), _say(14_200, "to his brother in town."), heard) == []
     # The phrase is far from any line.
-    late, heard = _cue(2, 16_500, 18_000, "Tobin, fetch our ferryman."), _say(16_600, "Toby, vet a fairy man.")
+    late, heard = _cue(2, 16_500, 18_000, "Tobin, fetch our ferryman."), _say(16_600, "Toby, fetched a ferry man.")
     assert put_in([late], _say(13_700, "He sold it."), heard) == []
     # A line that Whisper wrote otherwise has its own speech, so the phrase is new.
-    late, heard = _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman."), _say(15_100, "Toby, vet a fairy man.")
+    late, heard = _cue(2, 15_000, 17_000, "Tobin, fetch our ferryman."), _say(15_100, "Toby, fetched a ferry man.")
     assert put_in([late], sold, heard) == ["The boat was sold."]
-    # So it is beside a line that was heard to the half.
-    late, heard = _cue(2, 15_000, 17_000, "Tobin, fetch our good old ferryman."), _say(15_100, "Toby, fetch our ferryman.")
-    assert put_in([late], sold, heard) == ["The boat was sold."]
+    # So it is beside a line with one word misheard, but not when nothing was
+    # said for the words that are missing.
+    late = _cue(2, 15_000, 17_000, "Tobin, fetch our good old ferryman.")
+    assert put_in([late], sold, _say(15_100, "Toby, fetch our good old ferryman.")) == ["The boat was sold."]
+    assert put_in([late], sold, _say(15_100, "Toby, fetch our ferryman.")) == []
 
 
-def test_a_line_that_sums_up_quick_speech_does_not_show_twice():
-    def put_in(line, during):
-        cues = [_cue(1, 10_000, 12_000, line), _cue(2, 16_000, 18_000, "Wait for me.")]
-        said = [*_say(10_100, during), *_say(12_200, "You should leave."), *_say(16_100, "Wait for me.")]
-        found, out = _run(cues, said)
-        return "You should leave." in _lines(out), [p.reason for p in found if p.text == "You should leave."]
-
-    # The file has the sentence in its own words, "so go home".
-    out, why = put_in("They closed the harbour, so go home.", "The harbour is shut. Nobody sails.")
-    assert not out and why == [spoken.REWORDED]
-    # So it is when the first half of the line was heard as it is written.
-    out, why = put_in("The harbour is shut, so go home.", "The harbour is shut.")
-    assert not out and why == [spoken.REWORDED]
-    # With as many words said in its time as it lacks, the sentence is new.
-    out, why = put_in("They closed the harbour today.", "Tobin shut our ferry again.")
-    assert out and why == [None]
+FERRY, FERRY_SAID = "Tobin, fetch our ferryman.", "Toby, fetched a ferry man."
 
 
-def test_fillers_repeats_and_words_elsewhere_do_not_stand_for_the_words_a_line_lacks():
-    def after(line, during):
-        cues = [_cue(1, 10_000, 13_000, line), _cue(2, 17_000, 19_000, "Wait for me.")]
-        said = [*_say(10_100, during), *_say(13_200, "You should leave."), *_say(17_100, "Wait for me.")]
-        return "You should leave." in _lines(_run(cues, said)[1])
-
-    assert not after("The harbour is shut, so go home.", "The harbour is shut, you know, right?")
-    assert not after("The harbour is shut, so go home.", "The harbour is shut, shut, it is shut.")
-    assert not after("The harbour is shut, so go home.", "The harbour is shut, never, never, never.")
-    # Nor do words said before the half that was heard.
-    assert not after("The harbour is shut, so go home.", "Our brother Tobin says the harbour is shut.")
-    assert after("The harbour is shut, so go home.", "The harbour is shut, sober girls roam.")
-    # Each half of the line needs words of its own.
-    two = "Tobin sold our ferry. The harbour is shut, so go home."
-    assert not after(two, "Mara paid. The harbour is shut, nobody sails here.")
-    assert not after("They closed it, go home.", "Oh, well, you know, yeah, right.")
-    assert after("They closed it, go home.", "Oh, well, Tobin shut our ferry again.")
-
-    cues = [_cue(1, 10_000, 12_000, "Wait for me."), _cue(2, 15_000, 18_000, "Now go home, the harbour is shut.")]
-    for during in ("Okay, yeah, look, the harbour is shut.", "The harbour is shut by our brother Tobin."):
-        said = [*_say(10_100, "Wait for me."), *_say(13_600, "You should leave."), *_say(15_100, during)]
-        _, out = _run(cues, said)
-        assert _lines(out) == [c.lines[0] for c in cues]
+def _leave_after(line, during, language="en", leave="You should leave."):
+    """Whether `leave`, said once `line` has gone, is put in. `during` is
+    what was said while the line was shown."""
+    cues = [_cue(1, 10_000, 13_000, line), _cue(2, 17_000, 19_000, FERRY)]
+    said = [*_say(10_100, during), *_say(13_300, leave), *_say(17_100, FERRY_SAID)]
+    return leave in _lines(_run(cues, said, language)[1])
 
 
-def test_only_the_side_of_a_half_heard_line_that_faces_the_phrase_may_be_the_phrase():
-    ferry, ferry_said = "Tobin, fetch our ferryman.", "Toby, vet a fairy man."
+def _leave_before(line, during):
+    cues = [_cue(1, 10_000, 12_000, FERRY), _cue(2, 15_000, 18_000, line)]
+    said = [*_say(10_100, FERRY_SAID), *_say(13_600, "You should leave."), *_say(15_100, during)]
+    return "You should leave." in _lines(_run(cues, said)[1])
 
-    def after(line):
-        cues = [_cue(1, 10_000, 12_000, line), _cue(2, 15_000, 17_000, ferry)]
-        said = [*_say(10_100, "The harbour is shut."), *_say(12_800, "You should leave."), *_say(15_100, ferry_said)]
-        return "You should leave." in _lines(_run(cues, said)[1])
 
-    def before(line):
-        cues = [_cue(1, 10_000, 12_000, ferry), _cue(2, 15_000, 17_000, line)]
-        said = [*_say(10_100, ferry_said), *_say(13_600, "You should leave."), *_say(15_100, "The harbour is shut.")]
-        return "You should leave." in _lines(_run(cues, said)[1])
+@pytest.mark.parametrize(
+    "line, during",
+    [
+        ("They closed the harbour, so go home.", "The harbour is shut. Nobody sails."),
+        ("They closed the harbour, so go home.", "The harbour is shut today. Nobody sails out again."),
+        ("The harbour is shut, so go home.", "The harbour is shut."),
+        ("The harbour is shut, so go home.", "The harbour is shut, you know, right?"),
+        ("The harbour is shut, so go home.", "The harbour is shut, ooh, whoa, aah."),
+        ("The harbour is shut, so go home.", "The harbour is shut, shut, it is shut."),
+        ("The harbour is shut, so go home.", "Our brother Tobin says the harbour is shut."),
+        ("The harbour is shut, so go home, Mara.", "The harbour is shut, Mara."),
+        ("The harbour is shut, so go home, okay?", "The harbour is shut, okay?"),
+        ("They closed it, go home.", "Oh, well, you know, yeah, right."),
+        ("Go.", "Nobody sails out of here now."),
+    ],
+)
+def test_a_line_with_the_phrase_in_its_own_words_does_not_show_twice(line, during):
+    assert not _leave_after(line, during)
 
-    first, last = "Now go home, the harbour is shut.", "The harbour is shut, so go home."
-    assert after(first) and not after(last)
-    assert before(last) and not before(first)
+
+@pytest.mark.parametrize(
+    "line, during",
+    [
+        ("Now go home, the harbour is shut.", "The harbour is shut."),
+        ("Now go home, the harbour is shut.", "Okay, yeah, look, the harbour is shut."),
+        ("Now go home, the harbour is shut.", "The harbour is shut by our brother Tobin."),
+        ("Mara, go home, the harbour is shut.", "Mara, the harbour is shut."),
+    ],
+)
+def test_nor_does_one_that_opens_with_the_phrase(line, during):
+    assert not _leave_before(line, during)
+
+
+def test_a_line_in_its_own_words_is_known_in_any_language():
+    line, leave = "Le port est fermé, alors rentre.", "Vous devriez partir."
+    assert not _leave_after(line, "Le port est fermé, tu vois, quoi.", "fr", leave)
+    assert _leave_after(line, "Le port est fermé, à l'heure entre.", "fr", leave)
+
+
+def test_a_phrase_goes_in_beside_a_line_that_was_heard_or_misheard():
+    for beside in (_leave_after, _leave_before):
+        assert beside("The harbour is shut, Mara.", "The harbour is shut, Mara.")
+        assert beside("Selby harbour is shut, Mara.", "Shelby harbour is shut, Marla.")
+
+
+def test_alike_counts_the_letters_either_side_has_more():
+    assert spoken.alike("ferryman", "ferryman") == 1.0
+    assert spoken.alike("go", "nowhere to go now") == spoken.alike("nowhere to go now", "go") < 0.2
+    assert spoken.alike("", "go") == spoken.alike("go", "") == 0.0
 
 
 def test_a_quick_exchange_the_file_leaves_out_goes_in_a_sentence_at_a_time():
