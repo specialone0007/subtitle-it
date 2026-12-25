@@ -122,10 +122,11 @@ speech says the line's own words, and a start that the tracks in
 other languages share. Such a line moves when both agree on a new time, or
 when the speech alone is clear; it stays when the tracks share a start
 at its own time, since a subtitler may show a line early on purpose.
-A line also stays on screen until its last word is said. Times change;
+A line also stays on screen until its last word is said, and one the file
+keeps up long after that, over an empty screen, ends sooner. Times change;
 text and cue numbers never do. Keep `plan`'s `verdict`, `sound`, `read`,
 `spoken`, `habit_ms`, `languages`, `moved`, `moved_over_ms`, `kept`,
-`given_up_for_room`, `ends_held` and `disputed` for the report, and
+`given_up_for_room`, `ends_held`, `ends_trimmed` and `disputed` for the report, and
 the `retimed_cues` and `sentences_joined` of item 8's build. `disputed` lists the lines the speech clearly
 puts elsewhere while other languages share a start at the line's own
 time: they stayed. Each has its `start` time, and the report cites it

@@ -235,6 +235,24 @@ REPEAT_MIN_WORDS = 3
 # A heard line stays until this long after its last sound, where the next
 # line leaves room.
 HEARD_END_HOLD_MS = 200
+# A speech model may place a line's last letters on a sound seconds after
+# the line, and the later of two ends then keeps the line up in silence. So
+# a line's end needs a second witness within END_AGREE_MS (`backed_ends`).
+# On 32 films this takes the lines held over a second longer than the file
+# holds them from 466 to 90. 14 of the 976 lines it shortens now leave
+# before their own last word, at most 1.4 s too soon.
+END_AGREE_MS = 300
+# Some files keep a line up for seconds after it was said, with nothing
+# after it. Only an obvious one ends sooner: LINGER_MS or more too long,
+# before LINGER_GAP_MS or more of empty screen, with no word in the
+# transcript meanwhile. It then ends LINGER_HOLD_MS after its last sound,
+# and stays LINGER_SHOWN_MS and long enough to read at LINGER_CPS characters
+# a second, a slow pace, since the translation may be the longer text.
+LINGER_MS = 1_500
+LINGER_GAP_MS = 1_000
+LINGER_HOLD_MS = 500
+LINGER_SHOWN_MS = 1_200
+LINGER_CPS = 12
 # `check` lists a heard line that starts more than this after its sound,
 # and counts one from EARLY_OK_MS before to ON_TIME_LATE_MS after as on time.
 LATE_MS = 150
@@ -743,15 +761,22 @@ def carry(
     return added
 
 
-def settle(cues: list[srt.Cue], moves: dict[int, tuple[int, str]], readings: dict[int, Reading]) -> tuple[dict, int, int]:
+def settle(
+    cues: list[srt.Cue],
+    moves: dict[int, tuple[int, str]],
+    readings: dict[int, Reading],
+    latest: dict[int, int] | None = None,
+) -> tuple[dict, int, int]:
     """The new (start, end) of every cue whose times change, the count of
     moves given up for want of room, and the count of lines held to their
     last word. A move is given up when it would pass a neighbour's start,
     leave the line or the one before it under MIN_SHOWN_MS, or cut the
-    line before while it is still being said. Ends never pass the next
-    line's start."""
+    line before while it is still being said. `latest` is the last end any
+    reading gives a heard line: until then it may still be said. Ends never
+    pass the next line's start."""
     order = sorted(cues, key=lambda c: (c.start, c.n))
     moves = dict(moves)
+    latest = latest or {}
     given_up = 0
 
     def start(c: srt.Cue) -> int:
@@ -781,7 +806,8 @@ def settle(cues: list[srt.Cue], moves: dict[int, tuple[int, str]], readings: dic
                 drop = c
             elif p is not None and s < p.end:
                 r = readings.get(p.n)
-                if s - 1 - start(p) < min(MIN_SHOWN_MS, p.duration) or (r and r.end is not None and r.end > s + STILL_SPOKEN_MS):
+                said = latest.get(p.n, r.end if r else None)
+                if s - 1 - start(p) < min(MIN_SHOWN_MS, p.duration) or (said is not None and said > s + STILL_SPOKEN_MS):
                     drop = c
             if drop is not None:
                 del moves[drop.n]
@@ -952,6 +978,59 @@ def vote(
     return out
 
 
+def backed_ends(
+    cues: list[srt.Cue],
+    heard: dict[int, tuple[int, int]],
+    lines: dict[int, list[tuple[int, int, float]]],
+    again: dict[int, dict[str, tuple[int, int, float]]],
+    flat: list[tuple[int, int, str]],
+    ahead: int,
+) -> dict[int, tuple[int, int]]:
+    """`heard` with each line's end where a second witness backs one of its
+    readings (END_AGREE_MS): the last such end where the transcript has the
+    line's own last word, else the first end that two readings share, else
+    the earliest. Only readings that start where the line was heard count,
+    from both listens. `ahead` is Whisper's lead over the sound. No end
+    gets later."""
+    said: dict[str, list[tuple[int, int]]] = {}
+    for s, e, word in flat:
+        said.setdefault(word, []).append((s + ahead, e + ahead))
+    last = {c.n: words[-1] for c in cues if c.n in heard and (words := transcribe.cue_words(c))}
+    out: dict[int, tuple[int, int]] = {}
+    for n, (start, end) in heard.items():
+        read = [*lines.get(n, []), *again.get(n, {}).values()]
+        ends = sorted(e for s, e, _ in read if abs(s - start) <= VOTE_NEAR_MS and e > start)
+        words = [e for s, e in said.get(last.get(n, ""), []) if s >= start - VOTE_NEAR_MS]
+        spoken = [e for e in ends if any(abs(e - w) <= END_AGREE_MS for w in words)]
+        shared = [b for a, b in itertools.pairwise(ends) if b - a <= END_AGREE_MS]
+        out[n] = (start, min(end, (spoken[-1:] or shared[:1] or ends[:1] or [end])[0]))
+    return out
+
+
+def lingering(
+    cues: list[srt.Cue],
+    shown: dict[int, tuple[int, int]],
+    heard: dict[int, tuple[int, int]],
+    flat: list[tuple[int, int, str]],
+    ahead: int,
+) -> dict[int, tuple[int, int]]:
+    """The (start, end) of each heard line that `shown` keeps up long after
+    its speech, before an empty screen, ending sooner (LINGER_MS). `ahead`
+    is Whisper's lead over the sound."""
+    order = sorted(cues, key=lambda c: shown[c.n])
+    out: dict[int, tuple[int, int]] = {}
+    for i, c in enumerate(order):
+        start, end = shown[c.n]
+        if c.n not in heard or (i + 1 < len(order) and shown[order[i + 1].n][0] - end < LINGER_GAP_MS):
+            continue
+        said = heard[c.n][1]
+        read = round(len(c.plain) * 1000 / LINGER_CPS)
+        to = max(said + LINGER_HOLD_MS, start + LINGER_SHOWN_MS, start + read)
+        if end - to >= LINGER_MS and not any(said < f[0] + ahead < end for f in flat):
+            out[c.n] = (start, to)
+    return out
+
+
 def _said_again(flat: list[tuple[int, int, str]], i: int, words: list[str], theirs: list[str]) -> int | None:
     """Where a line of these `words` starts again right after its opening is
     said from flat[i] on; None when that is no repeat, or when the line
@@ -1088,11 +1167,14 @@ def plan(
     readings = read_speech(base, flat)
     spoken = len(readings)
     heard, sound = hear(base, aligned, readings) if aligned else ({}, None)
+    latest: dict[int, int] = {}
     if aligned and again:
         voted = vote(base, aligned, again, heard, readings, sound["whisper_ahead_ms"])
         heard |= voted
         sound |= {"lines": len(heard), "voted": len(voted)}
     if heard:
+        latest = {n: end for n, (_, end) in heard.items()}
+        heard = backed_ends(base, heard, aligned, again or {}, flat, sound["whisper_ahead_ms"])
         repeats = said_twice(base, flat, heard, sound["whisper_ahead_ms"])
         heard |= repeats
         sound["said_twice"] = len(repeats)
@@ -1118,6 +1200,7 @@ def plan(
         "kept": {},
         "given_up_for_room": 0,
         "ends_held": 0,
+        "ends_trimmed": 0,
         "sound": sound,
         "drift": runs,
         "heard": [{"n": c.n, "words": said[c.n], "start": heard[c.n][0], "end": heard[c.n][1]} for c in timing if c.n in heard],
@@ -1136,15 +1219,19 @@ def plan(
         shared, info = shared_starts(tracks, targets, timing)
         moves, kept, disputed = decide(after, rest, lead, shared)
         carry(after, moves, rest, shared, set(heard))
-    new, given_up, _ = settle(after, moves, rest)
+    new, given_up, _ = settle(after, moves, rest, latest)
     by_n = {c.n: c for c in timing}
+    final = {c.n: new.get(c.n, placed[c.n]) for c in timing}
+    trimmed = lingering(timing, final, heard, flat, sound["whisper_ahead_ms"]) if heard else {}
+    final |= trimmed
 
     def why(n: int, s: int, e: int) -> str:
         if s != by_n[n].start:
             return HEARD if n in heard else moves[n][1] if n in moves else DRIFT
+        if n in trimmed:
+            return "ends soon after its speech"
         return "held to its last word" if e > by_n[n].end else "ends before the next line"
 
-    final = {c.n: new.get(c.n, placed[c.n]) for c in timing}
     cues = [
         {
             "n": c.n,
@@ -1172,8 +1259,12 @@ def plan(
         "kept": kept,
         "given_up_for_room": given_up,
         "ends_held": held,
+        "ends_trimmed": len(trimmed),
     }
-    return {**out, "verdict": f"{len(started)} lines get a new start, {held} are held to their last word"}
+    return {
+        **out,
+        "verdict": f"{len(started)} lines get a new start, {held} are held to their last word, {len(trimmed)} end sooner",
+    }
 
 
 def measure_heard(shown: dict[int, tuple[int, int]], heard: dict[int, tuple[int, int]]) -> dict:

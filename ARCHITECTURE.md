@@ -294,6 +294,12 @@ subtitle writes one "No". The models then often find the second one, which
 would show the line late. So when the transcript hears the line's opening
 just before that, the line starts there (`retime.said_twice`).
 
+**When a line ends.** A model may place a line's last letters on a sound
+seconds later, which would keep the line up in silence. So an end needs a
+second witness too: the line's own last word in the transcript, or another
+reading (`retime.backed_ends`). A line the file itself keeps up long after
+its speech, over an empty screen, also ends sooner (`retime.lingering`).
+
 **Two witnesses for every other line.** `retime.py plan` asks where
 Whisper heard the line's own words, and which start the subtitle files
 in other languages share. A subtitler may show a line early on purpose,

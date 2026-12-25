@@ -17,7 +17,7 @@ its `verdict`, how many of the `spoken` lines the soundtrack placed
 (`sound.lines`; or why `align.py read` did not run), how many of the rest the speech could `read`, the
 `languages` whose tracks were used, the `moved` counts with their reasons and
 how many moved by more than 600 ms (`moved_over_ms`), the `kept` counts with
-their reasons, `given_up_for_room` and `ends_held`, and each `disputed` line
+their reasons, `given_up_for_room`, `ends_held` and `ends_trimmed`, and each `disputed` line
 by its `start` time, never by its `n` (a number in the timing file, so
 `assemble.py where` is not used for it), with how far the speech puts it
 from the line (`speech_ms` minus `start`; a plus means the speech comes

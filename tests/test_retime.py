@@ -688,6 +688,78 @@ def test_a_heard_line_stays_until_its_last_sound_and_never_into_the_next_line():
     assert retime.place([a, b], {1: (10_000, 10_850)})[1] == (10_000, 11_000)
 
 
+@pytest.mark.parametrize(
+    "ends, again, last_word, want",
+    [
+        # One model puts the last letters on a sound seconds later.
+        ((1000, 5000), (), None, 1000),
+        # Two readings share an end: the first such end, not the later pair.
+        ((1000, 5000), (1200, 5100), None, 1200),
+        # The transcript has the line's own last word at the later end.
+        ((1000, 1700), (), 1600, 1700),
+        # It has that word, but where no reading ends.
+        ((1000, 5000), (), 3000, 1000),
+        # No reading but the longest one.
+        ((5000,), (), None, 5000),
+    ],
+)
+def test_a_lines_end_needs_a_second_witness(ends, again, last_word, want):
+    at = 10_000
+    lines = {1: [(at + 20 * k, at + e, 0.9) for k, e in enumerate(ends)]}
+    second = {1: {f"m{k}": (at, at + e, 0.9) for k, e in enumerate(again)}}
+    # A reading that starts elsewhere is of other words.
+    second.setdefault(1, {})["far"] = (at + 900, at + 1050, 0.9)
+    flat = [(at + last_word - WORD, at + last_word, "harbour")] if last_word else []
+    cue = _cue(1, at, at + 900, "Meet me at the harbour.")
+    heard = {1: (at, at + max(ends + again))}
+    assert retime.backed_ends([cue], heard, lines, second, flat, 0) == {1: (at, at + want)}
+
+
+def test_a_reading_that_ends_seconds_late_holds_no_line_in_silence():
+    said = _film(gap=12_000)
+    sound = _sound(said)
+    at = said[9].start
+    sound[10] = [(at, at + 1700, 0.9), (at + 20, at + 6200, 0.9)]
+    plan = retime.plan(said, _speech(said), [], sound)
+    assert _changed(plan) == {} and plan["ends_held"] == 0
+    assert plan["heard"][9]["end"] == at + 1700
+
+
+def _long(shown, gap=12_000, words=(), heard=True):
+    """What the plan does with line 10, said in 1.7 s and shown for `shown`
+    ms, with `words` of no line said at those ms after its start."""
+    said = _film(gap=gap)
+    at = said[9].start
+    said[9] = _cue(10, at, at + shown, said[9].plain)
+    sound = _sound(said)
+    if not heard:
+        del sound[10]
+    speech = _speech(said)
+    speech[70:70] = [Word((at + ms) / 1000, (at + ms + WORD) / 1000, " Hm") for ms in words]
+    plan = retime.plan(said, speech, [], sound)
+    got = _changed(plan).get(10)
+    return got and got[1] - at, plan["ends_trimmed"]
+
+
+def test_a_line_kept_up_long_after_its_speech_ends_sooner():
+    read = round(len(_film()[9].plain) * 1000 / retime.LINGER_CPS)
+    assert read > 1700 + retime.LINGER_HOLD_MS
+    assert _long(6000) == (read, 1)
+    # Only an obvious one: this is under LINGER_MS too long.
+    assert _long(read + retime.LINGER_MS - 100) == (None, 0)
+    # The next line follows at once, somebody is still talking, or the
+    # soundtrack never placed the line.
+    assert _long(6000, gap=6500) == (None, 0)
+    assert _long(6000, words=[4000]) == (None, 0)
+    assert _long(6000, heard=False) == (None, 0)
+
+
+def test_a_move_waits_for_the_latest_end_any_reading_gives_the_line_before():
+    read = {2: Reading(end=2500)}
+    assert retime.settle(_three(), {3: (3000, ALONE)}, read)[0][3] == (3000, 6000)
+    assert retime.settle(_three(), {3: (3000, ALONE)}, read, {2: 3400})[1] == 1
+
+
 def test_a_move_later_leaves_the_line_long_enough_to_read():
     a = _cue(1, 10_000, 11_000, "One.")
     assert retime.place([a], {1: (10_900, 11_000)}) == {1: (10_820, 11_520)}
