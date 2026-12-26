@@ -28,9 +28,9 @@
 - Docs: `README.md` is for someone new to the plugin, `docs/guide.md` for
   someone using it, and `ARCHITECTURE.md` says how it works inside. The
   README stays short and its pictures never move. No paragraph over three
-  sentences, and each number in one place only. Text under a picture
-  never repeats the picture. The full list of rules and thresholds stays
-  in the scripts and `skills/translate/`.
+  sentences, and each number in one place only, but the README may sum
+  it up. Text under a picture never repeats the picture. The full list
+  of rules and thresholds stays in the scripts and `skills/translate/`.
 
 ## Gotchas
 

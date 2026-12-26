@@ -16,17 +16,17 @@ Subtitle It turns a film's subtitles, from any language, into Turkish, the only 
 
 Subtitle It reads the whole film first, so it knows who each person is, how they talk to each other and what they mean.
 
-<p id="what-you-get">
+<h3 id="what-you-get">
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/section-what-you-get-narrow.svg"><img src="docs/assets/section-what-you-get-wide.svg" width="100%" alt="What You Get"></picture>
-</p>
+</h3>
 
 <p>
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/what-you-get-narrow.svg"><img src="docs/assets/what-you-get-wide.svg" width="100%" alt="What you get. Polite or Casual: Turkish has two words for “you”. It works out which fits. Easy to Read: Short lines, timed so that you can read them. Signs Too: Signs and title cards that the story needs. No Spoilers: The chat never tells you what happens. Learns from You: Lines you keep fixing can become your rules. The Film Stays Home: Claude gets the text and some stills, not the film."></picture>
 </p>
 
-<p id="install">
+<h3 id="install">
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/section-install-narrow.svg"><img src="docs/assets/section-install-wide.svg" width="100%" alt="Install"></picture>
-</p>
+</h3>
 
 **Before you start**, check that you have:
 
@@ -73,9 +73,9 @@ When it is done, an `.srt` with the video's own name is next to the video, and y
 
 Did you fix some lines yourself? `/subtitle-it:learn Harbour Lights` finds what you keep changing and asks which fixes to keep as rules.
 
-<p id="how-it-works">
+<h3 id="how-it-works">
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/section-how-it-works-narrow.svg"><img src="docs/assets/section-how-it-works-wide.svg" width="100%" alt="How It Works"></picture>
-</p>
+</h3>
 
 <p>
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/how-it-works-narrow.svg"><img src="docs/assets/how-it-works-wide.svg" width="100%" alt="A run in four acts. Find: Subtitles inside the video, next to it or online. Understand: Who is who, how they talk, and what they mean. Translate: Every line, with those notes in hand. Check: Against the source, then as a Turkish viewer reads it."></picture>
@@ -85,9 +85,9 @@ The subtitle text and up to about 600 small still pictures from the film go to C
 
 The film's title and year go to web search and to the subtitle sites. OpenSubtitles also gets a fingerprint of the video file, a short code that helps it find subtitles with the right timing. The Privacy and Security page, at the end, lists everything that is sent.
 
-<p id="by-the-numbers">
+<h3 id="by-the-numbers">
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/section-by-the-numbers-narrow.svg"><img src="docs/assets/section-by-the-numbers-wide.svg" width="100%" alt="By the Numbers"></picture>
-</p>
+</h3>
 
 <p>
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/numbers-narrow.svg"><img src="docs/assets/numbers-wide.svg" width="100%" alt="By the numbers: ≈ 39 min for one film, ≈ 19M tokens for one film, 62 films subtitled, 15,471 subtitle downloads"></picture>
@@ -101,9 +101,9 @@ The 62 films are the ones whose finished subtitles were shared on 6 public subti
 
 Some of those subtitles came from older versions, which could also polish an existing Turkish subtitle. Today every line is translated from scratch.
 
-<p id="read-more">
+<h3 id="read-more">
   <picture><source media="(max-width: 1100px)" srcset="docs/assets/section-read-more-narrow.svg"><img src="docs/assets/section-read-more-wide.svg" width="100%" alt="Read More"></picture>
-</p>
+</h3>
 
 <p align="center">
   <a href="docs/guide.md"><picture><source media="(max-width: 1260px)" srcset="docs/assets/card-guide-narrow.svg"><img src="docs/assets/card-guide-wide.svg" alt="Guide: Extras, settings, the report, and fixing a run"></picture></a><!--

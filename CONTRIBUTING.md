@@ -83,6 +83,9 @@ fails on a title followed by its year in brackets.
   `SECURITY.md`.
 - The Guide is the only doc page under `docs/`. `docs/assets/` holds the
   pictures.
+- A section title on the README is a picture inside an `h3`, so that
+  screen readers still find it as a heading. GitHub draws a line under an
+  `h1` or `h2`, and none under an `h3`.
 - A picture on the README never moves, because a moving picture is hard to
   read. Each one but the buttons has a wide and a narrow version, so that
   its words stay readable on a phone.
@@ -95,9 +98,9 @@ fails on a title followed by its year in brackets.
 - A doc says what a step does and why. The full list of rules and
   thresholds lives in the scripts and in `skills/translate/`.
 - A measurement that explains a choice stays beside that choice. The
-  measured run figures live in
-  Measurements in `ARCHITECTURE.md`, and four of them on the
-  ticket in the README.
+  measured run figures live in Measurements in `ARCHITECTURE.md`. The
+  ticket in the README repeats the time and the tokens, and is the one
+  home of the film and download counts.
 - What a run uses is given in tokens, never in money.
 - Each fact has one home. Other sections point to it, and only the README
   may sum it up.
