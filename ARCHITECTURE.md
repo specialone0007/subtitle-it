@@ -62,7 +62,7 @@ The second reader answers the same questions without seeing the film bible. Wher
 
 A part is about 250 lines, cut at the longest pause. Each translator gets the Turkish language rules, the film bible, your settings, and a few lines before and after its own part for context.
 
-In this check a line can go back three times, the third time always to Claude Opus. If it still fails, it is delivered as it is and the report lists it.
+In this check a line can go back three times, the third time always to Claude Opus. If it still fails, it is delivered as it is and the report lists it. The exception is a line that is still missing, or a translator's file that still cannot be read: then the run stops with no subtitle.
 
 ### Act Four: Check
 

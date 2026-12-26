@@ -52,6 +52,7 @@ The run checks that `uv` and `ffprobe` are installed and reads your preferences.
 | The text of a track is read, not only its label. Turkish text is left out whatever the label says | One video's Turkish track was labelled as another language |
 | Among downloads, an exact OpenSubtitles match comes first. Then SubSource and SubDL, the release name closest to the video's file name first. The rest of OpenSubtitles comes last | OpenSubtitles allows 20 downloads a day with a free login, and only it can match the exact video |
 | The run looks for a file in the film's own language, even when the video has an English one | The translation starts from the original, and English stays the cross-check |
+| When the files hold fewer than two languages besides the timing file's, the run makes one search for one more file, in French or else in Spanish. If that fails, it goes on without it | Files in other languages show on-screen text and cue starts that the timing file lacks |
 | When line timing runs, a file that leaves out much more of the speech gives way to one in the film's language that holds it | A line that the timing file lacks is never translated |
 | A file made for another cut than your video is turned down (`srt.py fit`). You are told that your copy is probably another cut, before the work starts and again at the end | An extended or TV cut has scenes that other releases lack. After each such scene, every line of the other file is early or late by a new amount, called the offset |
 
@@ -121,7 +122,8 @@ A file can fit the film as a whole while single cues start a second or more befo
 | --- | --- |
 | `align.py read` takes each cue's words and asks a speech model where in the film they are said. A film in English is read by two models that were trained apart. A cue counts as *heard* when they agree, or when Whisper backs one of them. The rows on the second and the first listen add two more ways | One model alone is sometimes wrong and sure of itself |
 | Every script that listens takes the audio track marked with the language it was given. With none marked, it takes the video's default track, or else the first (`sources.audio_track`) | A video can hold a dub, and often lists it first |
-| In an English film, a scene that runs late is moved back first. Then both models listen again, only close to each cue. Each gives its own answer, and the two together give a third. The cues that the first listen left unsure go to a vote (`retime.vote`) | Where people talk over each other, the first listen often lands on someone else's words |
+| In a film in any language, a scene that runs late is moved back first (`retime.scene_times`) | Every later step then looks close to where the words are said |
+| In an English film, both models then listen again, only close to each cue. Each gives its own answer, and the two together give a third. The cues that the first listen left unsure go to a vote (`retime.vote`) | Where people talk over each other, the first listen often lands on someone else's words |
 | For a cue shown a second or two after its words, the first listen counts alone, when both models are sure and the line is long enough | Its words are out of the second listen's reach |
 | When the transcript hears a cue's opening just before the place the models found, the cue starts there (`retime.said_twice`) | An actor may say "No, no, we can't" where the subtitle writes one "No", and the models often find the second one |
 | The end of a cue needs a second witness: its own last word in the transcript, or another reading (`retime.backed_ends`) | A model may place the last letters on a sound seconds later, and the cue would stay up in silence |
@@ -226,7 +228,8 @@ One translator per chunk, and all of them start at once. Each gets the Turkish l
 | Rule | Why |
 | --- | --- |
 | A failing cue goes back with its checks, its source and its Turkish. Every round starts a new translator, which gets the chunk, its neighbour chunks and the film bible. Rounds 1 and 2 use your "Translator model" setting, and round 3 uses Claude Opus | After two failed rounds, a stronger model may find what the first did not |
-| A cue that still fails after round 3 is delivered as it is, and the report lists it. A cue that fails after step 10, 11 or 11b gets one more round | One cue never stops a film |
+| A cue that still fails after round 3 is delivered as it is, and the report lists it. A cue that fails after step 10, 11 or 11b gets one more round | One weak cue is no reason to hold back a whole film |
+| When a cue is still missing after the last round, or a translator's file still cannot be read, the run stops and delivers nothing, and names the missing cues | Without them there is no whole subtitle to write |
 | A cue that is only fast to read is a warning. It fails only when it holds more than its limit after a cut, or when it must be split and a part would be too fast | Shortening it needs judgment |
 | Dialogue dashes count speakers. They are not copied from the source | Many files hide a change of speaker |
 | `build` puts back a turn that the file hid: two speaker labels, a second name inside a line, a dash on the second speaker only, an en dash, or the same English cue with dashes. Where the text still shows none, it marks the cue `speakers: two`, or `speakers: maybe two` when it is less sure | The agents then see who speaks |
@@ -256,6 +259,7 @@ One translator per chunk, and all of them start at once. Each gets the Turkish l
 | `overlap cut` | A cue that ended where another starts holds more than its limit |
 | `overlap close` | A cue whose sentence is cut off by another does not end with "..." |
 | `file format` | An output file is malformed, so its cues cannot be read |
+| `timestamps` | The joined subtitle, read back from the disk, has other times than the ones written |
 
 **Warnings about text that should not be there**
 
