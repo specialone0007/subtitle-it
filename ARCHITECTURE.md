@@ -1,9 +1,10 @@
 # Architecture
 
 This page says how the plugin works inside: the ideas it rests on, how
-it is built, and what each step of a run does. [README.md](README.md) is
-the manual for using the plugin, and [CONTRIBUTING.md](CONTRIBUTING.md)
-says how to send a change.
+it is built, and what each step of a run does. The
+[Guide](docs/guide.md) is the manual for using the plugin, and
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change.
+[Measurements](#measurements) has the time and the tokens of real runs.
 
 <!-- The eight frames join into one film strip, so nothing may stand between one link and the next. -->
 <p align="center"><a
@@ -58,7 +59,7 @@ Three things follow from that split:
 | `agents/` | The ten agent types: their instructions and allowed tools |
 | `scripts/` | The Python scripts, one job each |
 | `tests/` | The pytest suite |
-| `docs/assets/` | The pictures in the README and on this page |
+| `docs/` | The guide for using the plugin, and in `docs/assets/` the pictures of every page |
 
 Learn mode, `/subtitle-it:learn`, is a separate skill, so a translate
 run does not carry its steps. It reads the Turkish language rules and
@@ -261,7 +262,7 @@ line: words that are mostly the song's own are passed over as sung.
 A file can fit the film as a whole while single lines start a second or
 more before or after their words. Line timing gives such a line its own
 time, and never changes its text or its number. It runs for a video when
-the [Line timing](README.md#settings) setting allows it.
+the [Line timing](docs/guide.md#settings) setting allows it.
 
 ![Three lines of an invented film on a timeline, under the speech as it is heard. Line 2 starts late, after its words have begun. Two witnesses, the speech and the other tracks, give the same start for it. Line 2 moves back under its words, and line 1 ends a little sooner to make room. The text and the number never change, only the time.](docs/assets/act1-line-timing.svg)
 
@@ -672,15 +673,56 @@ starts more than 90 seconds after the end cards start does not hold the
 goodbye back.
 
 **The report.** `report.md` is written to the work folder, and
-[After the run](README.md#after-the-run) says how to read it. "Check
+[The Report](docs/guide.md#the-report) says how to read it. "Check
 after watching" is kept out of the chat, so nothing is spoiled.
 
-The report gives no cost in money, because a run does not know the main
-session's own tokens. [Numbers](README.md#numbers) has figures measured
-from full session records.
+The report leaves out the main conversation's own tokens, because a run
+does not know them. [Measurements](#measurements) has figures from full
+session records.
 
 **Finding a cue again.** `assemble.py where` turns a work folder cue
 number into its delivered number and time.
+
+## Measurements
+
+These are the figures behind the ticket on the front page. Times and
+tokens are medians: half the runs were below them and half above.
+
+| Part of a run | Steps | Minutes |
+| --- | --- | --- |
+| Find the film and its subtitles | 0–2 | 12 |
+| Audio hints, the film bible and its check | 3–5 | 12 |
+| Translate | 6–7 | 5 |
+| Assemble and check | 8–9 | 1 |
+| Review | 10 | 3 |
+| Listen, and fast lines | 11–11b | 4 |
+| Deliver and write the report | 12 | Under 1 |
+
+The medians of the parts do not add up to the median of the whole run,
+39 minutes. A part holds far more agents' work than its own minutes,
+because agents run side by side.
+
+| Tokens of a run | Million |
+| --- | --- |
+| Read back from the cache | 16.2 |
+| Written to the cache | 2.2 |
+| Written by Claude | 0.45 |
+| All together, median of the sums | 18.9 |
+
+- **The runs.** 20 runs of 19 films, from 14 to 25 December 2026, on one
+  Windows PC with an NVIDIA GPU. No film is named, on purpose. Half of
+  them took 34 to 46 minutes, the shortest 27 and the longest 58.
+- **Tokens** were counted from the saved sessions, the main conversation
+  and every agent, between the start and the end of the run. Half the
+  runs used 17 to 21 million, the smallest 14 and the largest 45.
+- **Your own report shows less.** `report.md` records each agent's size
+  when it finished, not every token it read on the way.
+- **Downloads** add up the sites' own counters. The totals name no film,
+  no site and no uploader, and a subtitle that a site later removed still
+  counts with its last count.
+- **Limits.** One machine and a small set of films: your run will differ.
+  16 of the runs used Claude Opus 5.5 and the last 4 Claude Opus 5.6.
+  Those 4 took longer, 46 to 58 minutes, with slightly fewer tokens.
 
 ## Words used on this page
 
@@ -693,4 +735,4 @@ number into its delivered number and time.
 | Chunk | The stretch of the film that one translator gets, about 250 cues |
 | Timing file | The one subtitle file that gives every cue its time. [Step 2](#step-2-source-subtitles) says how it is picked |
 | Ceiling | The reading speed above which no viewer can follow a line. [Every check, by name](#steps-89-assemble-and-check) gives the number |
-| Work folder | The folder a run keeps for one film, outside your film folders. [Where files go](README.md#where-files-go) says where it is |
+| Work folder | The folder a run keeps for one film, outside your film folders. [Where Files Go](docs/guide.md#where-files-go) says where it is |
