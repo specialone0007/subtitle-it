@@ -2,9 +2,12 @@
 
 ## Reporting a problem
 
-Please report a security problem privately through GitHub's
-[private vulnerability reporting](https://github.com/specialone0007/subtitle-it/security/advisories/new),
-not in a public issue.
+Please report a security problem privately on GitHub, not in a public
+issue.
+
+<p>
+  <a href="https://github.com/specialone0007/subtitle-it/security/advisories/new"><img src="docs/assets/button-report-privately.svg" height="46" alt="Report Privately"></a>
+</p>
 
 ## Your credentials
 
@@ -82,8 +85,10 @@ The frames come from the film's opening, its last minutes and around
 each unsure on-screen text; the sheet's from anywhere text was found at
 the bottom of the picture. The last row has one exception, a Hugging
 Face login already set up on your machine, which
-[the section above](#the-speech-model-and-your-hugging-face-login)
-explains.
+the section on the speech model above explains.
 
-[Where Files Go](docs/guide.md#where-files-go) says what stays on your
-machine, and where.
+The Guide says what stays on your machine, and where.
+
+<p>
+  <a href="docs/guide.md#where-files-go"><img src="docs/assets/button-guide.svg" height="46" alt="Guide"></a>
+</p>

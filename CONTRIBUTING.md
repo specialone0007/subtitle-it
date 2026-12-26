@@ -1,8 +1,14 @@
 # Contributing
 
 Issues and pull requests are welcome. This page says how to send a
-change. [ARCHITECTURE.md](ARCHITECTURE.md) says how the plugin works
-inside, and is worth reading before you change a script or an agent.
+change. The architecture page says how the plugin works inside, and is
+worth reading before you change a script or an agent.
+
+<p>
+  <a href="ARCHITECTURE.md"><img src="docs/assets/button-architecture.svg" height="46" alt="Architecture"></a>
+  <a href="docs/guide.md"><img src="docs/assets/button-guide.svg" height="46" alt="Guide"></a>
+  <a href="SECURITY.md"><img src="docs/assets/button-privacy-and-security.svg" height="46" alt="Privacy and Security"></a>
+</p>
 
 ## Reporting a bug
 
@@ -13,13 +19,17 @@ A good bug report gives:
 - the part of the film's `report.md` about it
 
 Never attach videos, subtitle files you may not share, or credentials.
-The issue forms ask for exactly this. Security problems go to
-[SECURITY.md](SECURITY.md).
+The issue forms ask for exactly this. For a security
+problem, follow `SECURITY.md`.
 
 ## Set up
 
-You need [uv](https://docs.astral.sh/uv/). The scripts declare their own
-packages at the top of each file, so there is nothing else to install.
+You need uv. The scripts declare their own packages at the top of each
+file, so there is nothing else to install.
+
+<p>
+  <a href="https://docs.astral.sh/uv/"><img src="docs/assets/button-get-uv.svg" height="46" alt="Get uv"></a>
+</p>
 
 ```
 uv run --group dev pytest
@@ -30,7 +40,7 @@ uv run --group dev ruff format --check .
 CI runs the same three commands on Linux, macOS and Windows, with ffmpeg
 installed. To try a change in Claude Code, start a session from the
 repository folder with `claude --plugin-dir .`.
-[AGENTS.md](AGENTS.md) is the short brief for coding agents.
+`AGENTS.md` is the short brief for coding agents.
 
 ## Never name a film
 
@@ -54,36 +64,41 @@ fails on a title followed by its year in brackets.
   `fix(srt): keep italics across line breaks`.
 - Never commit subtitles, video or credentials. `.gitignore` blocks the
   common file types.
-- A skill keeps the layout in
-  [Skill Structure](https://github.com/specialone0007/skills/blob/main/docs/skill-structure.md):
-  `SKILL.md` is the map and the rules, and `references/` holds the detail
-  of each step. `tests/<skill>/tasks.md` lists the runs that test it.
+- A skill keeps the layout of the Skill Structure page: `SKILL.md` is the
+  map and the rules, and `references/` holds the detail of each step.
+  `tests/<skill>/tasks.md` lists the runs that test it.
+
+<p>
+  <a href="https://github.com/specialone0007/skills/blob/main/docs/skill-structure.md"><img src="docs/assets/button-skill-structure.svg" height="46" alt="Skill Structure"></a>
+</p>
 
 ## Writing docs
 
 - One reader per page. `README.md` is for someone who has never seen the
   plugin: what it does and how to install it. The
-  [Guide](docs/guide.md) is for someone using it, this page for someone
-  sending a change, and [ARCHITECTURE.md](ARCHITECTURE.md) for how the
-  plugin works inside.
+  Guide is for someone using it, this page for someone sending a change,
+  and `ARCHITECTURE.md` for how the plugin works inside.
 - Keep the README short. A setting, a rare case or a fix goes in the
   Guide, and what leaves the user's computer in
-  [SECURITY.md](SECURITY.md).
+  `SECURITY.md`.
 - The Guide is the only doc page under `docs/`. `docs/assets/` holds the
   pictures.
 - A picture on the README never moves, because a moving picture is hard to
   read. Each one but the buttons has a wide and a narrow version, so that
   its words stay readable on a phone.
-- The Guide and SECURITY.md use tables and text, not pictures, because
-  readers look things up there and copy from them.
+- The Guide and SECURITY.md use tables and text, and no pictures but the
+  buttons, because readers look things up there and copy from them.
+- No blue links. GitHub makes every text link and every written-out web
+  address blue, so a link is a button. Name a part of the same page in
+  words, and a file by its name in code style.
 - A doc says what a step does and why. The full list of rules and
   thresholds lives in the scripts and in `skills/translate/`.
 - A measurement that explains a choice stays beside that choice. The
   measured run figures live in
-  [Measurements](ARCHITECTURE.md#measurements), and four of them on the
+  Measurements in `ARCHITECTURE.md`, and four of them on the
   ticket in the README.
 - What a run uses is given in tokens, never in money.
-- Each fact has one home. Other sections link to it, and only the README
+- Each fact has one home. Other sections point to it, and only the README
   may sum it up.
 - A picture and the text under it never say the same thing. The text
   adds only what the picture cannot hold: a command to copy, a link, an
