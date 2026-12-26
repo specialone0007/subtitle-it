@@ -86,8 +86,9 @@ fails on a title followed by its year in brackets.
 - A picture on the README never moves, because a moving picture is hard to
   read. Each one but the buttons has a wide and a narrow version, so that
   its words stay readable on a phone.
-- The Guide and SECURITY.md use tables and text, and no pictures but the
-  buttons, because readers look things up there and copy from them.
+- Only `README.md` and `ARCHITECTURE.md` have pictures, because people read
+  them to understand something. Every other page uses text, tables and
+  buttons, because people look things up there and copy from it.
 - No blue links. GitHub makes every text link and every written-out web
   address blue, so a link is a button. Name a part of the same page in
   words, and a file by its name in code style.
