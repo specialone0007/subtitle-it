@@ -26,11 +26,13 @@
 - Every script prints a JSON result and saves it with `--result <file>`.
 - Never commit subtitles, video or credentials.
 - Docs: `README.md` is for someone new to the plugin, `docs/guide.md` for
-  someone using it, and `ARCHITECTURE.md` says how it works inside. The
-  README stays short and its pictures never move. No paragraph over three
-  sentences, and each number in one place only, but the README may sum
-  it up. Text under a picture never repeats the picture. The full list
-  of rules and thresholds stays in the scripts and `skills/translate/`.
+  someone using it, `ARCHITECTURE.md` shows how it works inside, and
+  `docs/steps.md` has every step with its rules and reasons. The README
+  stays short. Only `README.md` and `ARCHITECTURE.md` have pictures, and
+  they never move. No paragraph over three sentences, and each number in
+  one place only, but those two pages may sum it up. Text under a picture
+  never repeats the picture. The full list of rules and thresholds stays
+  in the scripts and `skills/translate/`.
 
 ## Gotchas
 
@@ -50,9 +52,11 @@
   files go.
 - [SECURITY.md](SECURITY.md) - how credentials are kept, and everything
   that leaves the user's machine.
-- [ARCHITECTURE.md](ARCHITECTURE.md) - how the plugin is built, how a run
-  works, step by step, and the measured figures. Read it before changing
-  a script or an agent.
+- [ARCHITECTURE.md](ARCHITECTURE.md) - how a run works, in pictures, and
+  what was tried and dropped.
+- [docs/steps.md](docs/steps.md) - every step with its rules and reasons,
+  every check, script and agent, and the measured figures. Read the step
+  before changing its script or agent.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - how to send a change: set up,
   pull requests, the docs rules and releases.
 - `docs/assets/` holds only the pictures of those pages.
