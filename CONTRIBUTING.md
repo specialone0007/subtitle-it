@@ -76,17 +76,19 @@ fails on a title followed by its year in brackets.
 
 - One reader per page. `README.md` is for someone who has never seen the
   plugin: what it does and how to install it. The
-  Guide is for someone using it, this page for someone sending a change,
-  and `ARCHITECTURE.md` for how the plugin works inside.
+  Guide is for someone using it, and this page for someone sending a change.
+- `ARCHITECTURE.md` shows how the plugin works inside, in a few minutes.
+  `docs/steps.md` has every step in detail, for someone changing one: each
+  rule stands beside its reason.
 - Keep the README short. A setting, a rare case or a fix goes in the
   Guide, and what leaves the user's computer in
   `SECURITY.md`.
-- The Guide is the only doc page under `docs/`. `docs/assets/` holds the
+- `docs/` holds the Guide and `docs/steps.md`, and `docs/assets/` holds the
   pictures.
 - A section title on the README is a picture inside an `h3`, so that
   screen readers still find it as a heading. GitHub draws a line under an
   `h1` or `h2`, and none under an `h3`.
-- A picture on the README never moves, because a moving picture is hard to
+- A picture never moves, because a moving picture is hard to
   read. Each one but the buttons has a wide and a narrow version, so that
   its words stay readable on a phone.
 - Only `README.md` and `ARCHITECTURE.md` have pictures, because people read
@@ -98,12 +100,12 @@ fails on a title followed by its year in brackets.
 - A doc says what a step does and why. The full list of rules and
   thresholds lives in the scripts and in `skills/translate/`.
 - A measurement that explains a choice stays beside that choice. The
-  measured run figures live in Measurements in `ARCHITECTURE.md`. The
-  ticket in the README repeats the time and the tokens, and is the one
-  home of the film and download counts.
+  minutes of each part live in `ARCHITECTURE.md`, and the other run figures
+  in `docs/steps.md`. The ticket in the README repeats the time and the
+  tokens, and is the one home of the film and download counts.
 - What a run uses is given in tokens, never in money.
 - Each fact has one home. Other sections point to it, and only the README
-  may sum it up.
+  and `ARCHITECTURE.md` may sum it up.
 - A picture and the text under it never say the same thing. The text
   adds only what the picture cannot hold: a command to copy, a link, an
   exact value or a reason.
@@ -113,7 +115,7 @@ fails on a title followed by its year in brackets.
   sentence.
 - A heading is for something a reader would jump to. A smaller part gets
   a bold lead, not a heading.
-- A fold is for a list someone looks up, such as every script or every
+- A fold is for a list someone looks up, such as every
   check. Nothing a reader needs to follow the page is folded.
 - Headings are unique on a page, so every link lands in one place.
 

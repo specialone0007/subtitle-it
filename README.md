@@ -108,7 +108,7 @@ Some of those subtitles came from older versions, which could also polish an exi
 <p align="center">
   <a href="docs/guide.md"><picture><source media="(max-width: 1260px)" srcset="docs/assets/card-guide-narrow.svg"><img src="docs/assets/card-guide-wide.svg" alt="Guide: Extras, settings, the report, and fixing a run"></picture></a><!--
   --><a href="SECURITY.md"><picture><source media="(max-width: 1260px)" srcset="docs/assets/card-privacy-narrow.svg"><img src="docs/assets/card-privacy-wide.svg" alt="Privacy and Security: What leaves your computer, and where keys are kept"></picture></a><!--
-  --><a href="ARCHITECTURE.md"><picture><source media="(max-width: 1260px)" srcset="docs/assets/card-architecture-narrow.svg"><img src="docs/assets/card-architecture-wide.svg" alt="Architecture: Every step of a run, and how it was measured"></picture></a>
+  --><a href="ARCHITECTURE.md"><picture><source media="(max-width: 1260px)" srcset="docs/assets/card-architecture-narrow.svg"><img src="docs/assets/card-architecture-wide.svg" alt="Architecture: How the plugin works inside, in pictures"></picture></a>
 </p>
 
 <p align="center">

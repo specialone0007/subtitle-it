@@ -18,7 +18,7 @@ to it, needs none of these. The files can be `.srt`, `.ass`, `.ssa` or
 
 | Extra | What it does | When it runs | What it needs |
 | --- | --- | --- | --- |
-| Online search | Finds subtitles that are not on your computer | When your computer has none in the film's own language | A free key from one subtitle site |
+| Online search | Finds subtitles that are not on your computer | When your computer has none in the film's own language, or, when you have a key, fewer than two in other languages | A free key from one subtitle site |
 | Voices | Hears which person says each line, so the "you" is right more often | On its own with an NVIDIA graphics card, or when "Audio hints" is `yes` | A free Hugging Face token, and a download of a few GB on the first run |
 | Line timing | Gives a line that starts well off its speech its own time | On its own with an NVIDIA graphics card, or when "Line timing" is `yes` | A download of a few GB on the first run |
 | Speech-to-text | Writes the subtitles from the film's speech | When online search finds none in the film's language or in English | Online search set up, because the run looks there first, and a download of a few GB on the first run |
@@ -54,7 +54,7 @@ One key is enough, and each one more adds downloads a day. For
 OpenSubtitles it also asks for your username and password: with them you
 get 20 downloads a day, without them 5.
 
-Step 2 in `ARCHITECTURE.md` says which site a download comes from.
+Step 2 in `docs/steps.md` says which site a download comes from.
 
 Never type a key, a password or a token into the chat. The setup
 commands ask for them in your terminal, without showing them.
