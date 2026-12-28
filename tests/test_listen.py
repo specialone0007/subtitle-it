@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 
+import pytest
+
 import assemble
 import prepare
 
@@ -52,7 +54,11 @@ def _touch(path: Path, mtime: float) -> None:
 
 def test_listen_parts_cut_the_film_with_budget_group_and_echo(tmp_path: Path):
     english = [f"Line {i}." for i in range(1, 101)]
-    english[2] = english[79] = "Call the ship's doctor."
+    english[2] = english[79] = "Call the old ship's doctor."
+    # A stock phrase is worded for its scene, unless it comes back at once.
+    english[29] = english[31] = english[69] = "Don't touch that rope."
+    # Two short halves of a sentence that comes back whole.
+    english[39], english[40] = english[89], english[90] = "Before the tide", "turns on us."
     english[9], english[10] = "When the ferry leaves tomorrow", "you will tell them everything."
     turkish = [f"Satır {i}." for i in range(1, 101)]
     turkish[2] = turkish[79] = "Gemi doktorunu çağırın."
@@ -80,6 +86,8 @@ def test_listen_parts_cut_the_film_with_budget_group_and_echo(tmp_path: Path):
     assert one[10]["group"] == one[11]["group"] == "10-11" and one[12]["group"] == ""
     # A repeated line names its echo in the other part.
     assert one[3]["echo"] == "80" and two[80]["echo"] == "3"
+    assert one[30]["echo"] == "32" and one[32]["echo"] == "30" and two[70]["echo"] == ""
+    assert one[40]["echo"] == "90" and two[91]["echo"] == "41"
     assert one[20]["turkish"] == "Söyledim."
 
     # The source sits beside every line, in the same file.
@@ -101,7 +109,7 @@ def test_listen_gate_drops_each_edit_that_breaks_a_check_and_keeps_the_rest(tmp_
     assemble.listen_parts(w, size=50)
     _listen(
         w,
-        "1\nGemi doktorunu çağırın.\n\n"  # its repeated line (cue 3) still says it the old way
+        "1\nŞu geminin doktorunu hemen buraya çağırır mısınız?\n\n"  # 50 characters, budget 46
         "2\nSelam.\n\n"
         "5\nVapur kalkınca her şeyi anlat.\n\n"  # cue 4's part said twice
         "6\nHava soğuk.\n\n"  # lost the source's italics
@@ -115,8 +123,7 @@ def test_listen_gate_drops_each_edit_that_breaks_a_check_and_keeps_the_rest(tmp_
     assert gate["dropped"] == {
         "hard fail: italic tags": [6],
         "not a listen cue": [99],
-        "over budget": [7],
-        "repeat drift": [1],
+        "over budget": [1, 7],
         "split sentence": [5],
     }
     assert gate["edits"] == 6 and gate["kept_cues"] == [2] and gate["left_unblamed"] == []
@@ -166,6 +173,55 @@ def test_listen_gate_takes_the_listeners_changes_with_their_reasons(tmp_path: Pa
     assert "- Kinds kept: flow 1, other 1; sure 1" in assemble.listen_summary(w)
 
 
+ROW_TR = ["Merhaba.", "", "", "Dur.", "Olmaz.", "Tamam.", "Olmaz."]
+
+
+@pytest.mark.parametrize(
+    ("n", "current", "cue"),
+    [
+        (3, "Dur.", 4),  # Cues 2 and 3 have no Turkish, so row 3 of the file is cue 4.
+        (5, "Tamam.", 6),  # Row 5 is cue 6.
+        (5, "Dur.", 4),  # The cue before.
+        (4, "Tamam.", None),  # Neither row 4 (cue 5) nor next to cue 4.
+        (6, "Olmaz.", None),  # Cues 5 and 7 both say it.
+    ],
+)
+def test_a_change_under_its_row_number_goes_to_its_own_cue(tmp_path: Path, n: int, current: str, cue: int | None):
+    w = film(tmp_path, ["Hello.", "Mm.", "Ah.", "Stop.", "No way.", "Okay.", "Never."], ROW_TR)
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(n, current, "Peki.")])
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["kept_cues"] == ([cue] if cue else [])
+    assert gate["dropped"] == ({} if cue else {"current is not the cue's line": [n]})
+    texts = assemble.load_translation(w)[0]
+    assert {m for m, t in texts.items() if t == ["Peki."]} == ({cue} if cue else set())
+
+
+def test_a_weak_line_the_listener_leaves_is_counted_and_not_a_problem(tmp_path: Path):
+    w = film(tmp_path, GATE_EN, GATE_TR)
+    assemble.listen_parts(w, size=50)
+    _found(
+        w,
+        [
+            {"n": 2, "current": "Merhaba.", "better": "Selam.", "kind": "flow", "sure": True, "why": "x"},
+            {"n": 7, "current": "Dur.", "keep": "One word is what a shout is."},
+            # Named weak and left, then changed after all: the change counts.
+            {"n": 2, "current": "Merhaba.", "keep": "Fine."},
+            # No reason: neither a change nor a line left on purpose.
+            {"n": 8, "current": "Tamam.", "keep": ""},
+        ],
+    )
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["weak_left"] == [7]
+    assert gate["kept_cues"] == [2] and gate["edits"] == 1
+    assert gate["file_problems"] == ["found_01.jsonl line 4: not a change with n and better"]
+    assert "- Weak lines read again and left as they were: 1 (7)" in assemble.listen_summary(w)
+
+
 def test_listen_gate_reads_a_two_line_change(tmp_path: Path):
     w = film(tmp_path, ["Hello.", "If you go down to the harbour, take the long road.", "Okay."],
              ["Merhaba.", "Limana inersen / uzun yoldan git.", "Tamam."])  # fmt: skip
@@ -201,17 +257,277 @@ def test_listen_gate_reports_an_empty_change_and_a_cue_written_twice(tmp_path: P
     assert notes == {"8": {"kind": "register", "sure": True, "why": "second"}}
 
 
-def test_listen_gate_drops_an_edit_that_breaks_a_bible_repeat(tmp_path: Path):
+def test_a_better_line_goes_to_each_place_that_says_it_again(tmp_path: Path):
     w = film(tmp_path, GATE_EN, GATE_TR)
-    (w / "bible.md").write_text("## Tone notes\n- Repeated lines take identical Turkish: the doctor (1, 3)\n", encoding="utf-8")
+    # The bible gives the old wording: a line that is changed everywhere may leave it.
+    entry = '## Repeated lines\n- "Call the ship\'s doctor" (1; 3) → "Gemi tabibini çağırın"\n'
+    (w / "bible.md").write_text(entry, encoding="utf-8")
     assemble.listen_parts(w, size=50)
-    # The bible says cues 1 and 3 are said word for word: cue 1 alone may not move.
-    _listen(w, "1\nGemi doktorunu çağırın.\n\n2\nSelam.\n\n")
+    old = "Gemi tabibini çağırın."
+    _found(
+        w,
+        [
+            {"n": 1, "current": old, "keep": "Fits a ship."},
+            {
+                "n": 3,
+                "current": old,
+                "better": "Gemi doktorunu çağırın.",
+                "kind": "bookish",
+                "sure": True,
+                "why": "Nobody says tabip.",
+            },
+        ],
+    )
 
     gate = assemble.listen_gate(w)
 
-    assert gate["dropped"] == {"bible repeat": [1]}
-    assert gate["kept_cues"] == [2]
+    # One listener kept the line, the other found a better one: that one goes to both.
+    assert gate["weak_left"] == []
+    assert gate["dropped"] == {} and gate["kept_cues"] == [1, 3] and gate["copied"] == {"1": 3}
+    texts, _ = assemble.load_translation(w)
+    assert texts[1] == texts[3] == ["Gemi doktorunu çağırın."]
+    # The meaning check sees both together, and why the copy is there.
+    text = Path(assemble.listen_check(w)["file"]).read_text(encoding="utf-8")
+    assert "why: The film says cue 3's line again here: changed with it.\n" in text and "why: Nobody says tabip.\n" in text
+    assert "- Changed with another place that says the same line: 1 (1)" in assemble.listen_summary(w)
+    # A hard fail at one of them, found later, takes both back.
+    assert assemble.listen_drop(w, [1]) == {"dropped": [1, 3]}
+    assert assemble.load_translation(w)[0][3] == ["Gemi tabibini çağırın."]
+
+
+def test_a_line_said_again_keeps_the_marks_of_its_own_place(tmp_path: Path):
+    english = ["Not this pier.", "Go.", "<i>Not this pier!</i>", "Go.", "When the tide turns", "we leave this place.", "Go.",
+               "When the tide turns", "we leave this place."]  # fmt: skip
+    turkish = ["Bu iskele değildir.", "Git.", "<i>Bu iskele değildir!</i>", "Git.", "Gelgit dönünce", "bu mekânı terk ederiz.",
+               "Git.", "Gelgit dönünce", "bu mekânı terk ederiz."]  # fmt: skip
+    w = film(tmp_path, english, turkish)
+    assemble.listen_parts(w, size=50)
+    _listen(w, "1\nBu iskele olmaz.\n\n5\nSular çekilince\n\n6\nburadan gideriz.\n\n")
+
+    gate = assemble.listen_gate(w)
+
+    # A sentence over two cues goes whole, each cue to its own.
+    assert gate["dropped"] == {} and gate["copied"] == {"3": 1, "8": 5, "9": 6}
+    texts, _ = assemble.load_translation(w)
+    assert texts[3] == ["<i>Bu iskele olmaz!</i>"]
+    assert texts[8] == ["Sular çekilince"] and texts[9] == ["buradan gideriz."]
+
+
+@pytest.mark.parametrize(
+    ("sure", "stands"),
+    [(False, "Gemi doktorunu çağırın."), (True, "Doktoru çağırın.")],
+)
+def test_two_listeners_who_word_a_repeated_line_differently_leave_one_line(tmp_path: Path, sure: bool, stands: str):
+    w = film(tmp_path, GATE_EN, GATE_TR)
+    assemble.listen_parts(w, size=50)
+    old = "Gemi tabibini çağırın."
+    _found(
+        w,
+        [
+            {"n": 1, "current": old, "better": "Gemi doktorunu çağırın.", "kind": "bookish", "sure": False, "why": "x"},
+            {"n": 3, "current": old, "better": "Doktoru çağırın.", "kind": "bookish", "sure": sure, "why": "y"},
+        ],
+    )
+
+    gate = assemble.listen_gate(w)
+
+    # The change its listener is sure of, else the earlier one. The other
+    # one is counted, not lost without a word.
+    gone = {"another listener's line for the same words stands": [1 if sure else 3]}
+    assert gate["kept_cues"] == [1, 3] and gate["dropped"] == gone
+    texts, _ = assemble.load_translation(w)
+    assert texts[1] == texts[3] == [stands]
+
+
+def test_a_change_gives_way_to_the_other_listeners_also_when_it_was_dropped(tmp_path: Path):
+    w = film(tmp_path, GATE_EN, GATE_TR)
+    assemble.listen_parts(w, size=50)
+    _tight(w, 3, 23)
+    old = "Gemi tabibini çağırın."
+    _found(w, [_change(1, old, "Gemi doktorunu çağırın."), _change(3, old, "Gemideki doktoru hemen çağırın.")])
+
+    gate = assemble.listen_gate(w)
+
+    # Cue 3's own change does not fit; cue 1's does, and goes there too.
+    assert gate["kept_cues"] == [1, 3] and gate["copied"] == {"3": 1}
+    assert gate["dropped"] == {"another listener's line for the same words stands": [3]}
+
+
+def _tight(w: Path, n: int, chars: int) -> None:
+    """Leave cue `n` room for this many characters."""
+    path = w / "listen" / "budgets.json"
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), str(n): chars}), encoding="utf-8")
+
+
+def _change(n: int, current: str, better: str, kind: str = "flow") -> dict:
+    return {"n": n, "current": current, "better": better, "kind": kind, "sure": True, "why": "x"}
+
+
+def test_a_stock_phrase_is_changed_for_its_own_scene_alone(tmp_path: Path):
+    english = ["I'm sorry.", "You stepped on my foot.", "Hold on.", "She sank last night.", "I'm sorry."]
+    turkish = ["Üzgünüm.", "Ayağıma bastın.", "Dur.", "Dün gece battı.", "Üzgünüm."]
+    w = film(tmp_path, english, turkish)
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(1, "Üzgünüm.", "Kusura bakma.")])
+
+    gate = assemble.listen_gate(w)
+
+    # `check` still names the pair, for a reviewer to weigh; the gate keeps
+    # the apology and leaves the grief alone.
+    assert gate["kept_cues"] == [1] and gate["copied"] == {} and gate["dropped"] == {}
+    assert assemble.load_translation(w)[0][5] == ["Üzgünüm."]
+    assert "with:" not in Path(assemble.listen_check(w)["file"]).read_text(encoding="utf-8")
+
+
+def test_a_change_of_sen_or_siz_stays_between_its_two_people(tmp_path: Path):
+    line = "What did you tell the harbour master?"
+    w = film(tmp_path, [line, "Nothing.", line], ["Liman reisine ne dediniz?", "Hiç.", "Liman reisine ne dediniz?"])
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(1, "Liman reisine ne dediniz?", "Liman reisine ne dedin?", "address")])
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["kept_cues"] == [1] and gate["copied"] == {}
+    assert "with:" not in Path(assemble.listen_check(w)["file"]).read_text(encoding="utf-8")
+
+
+def test_a_change_of_sen_or_siz_goes_to_each_place_of_a_line_the_bible_lists(tmp_path: Path):
+    line, new = "What did you tell the harbour master?", "Liman reisine ne dedin?"
+    w = film(tmp_path, [line, "Nothing.", line], ["Liman reisine ne dediniz?", "Hiç.", "Liman reisine ne dediniz?"])
+    (w / "bible.md").write_text(f'## Repeated lines\n- "{line}" (1; 3)\n', encoding="utf-8")
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(1, "Liman reisine ne dediniz?", new, "address")])
+
+    assert assemble.listen_gate(w)["copied"] == {"3": 1}
+    assert assemble.load_translation(w)[0][3] == [new]
+
+
+def test_a_change_of_sen_or_siz_that_is_dropped_leaves_the_line_tied(tmp_path: Path):
+    line, old = "What did you tell the harbour master?", "Liman reisine ne dediniz?"
+    w = film(tmp_path, [line, "Nothing.", line], [old, "Hiç.", old])
+    assemble.listen_parts(w, size=50)
+    _tight(w, 1, 27)
+    better = "Liman şefine ne dediniz?"
+    _found(w, [_change(1, old, "Liman reisine sen ne söyledin bakalım?", "address"), _change(3, old, better, "bookish")])
+
+    assert assemble.listen_gate(w)["copied"] == {"1": 3}
+    texts = assemble.load_translation(w)[0]
+    assert texts[1] == texts[3] == [better]
+
+
+def test_a_line_break_inside_a_change_stays_inside_its_cue(tmp_path: Path):
+    w = film(tmp_path, ["Hello there.", "Hold on.", "Okay."], ["Merhaba.", "Dur.", "Tamam."])
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(1, "Merhaba.", "Selam,\n\nhoş geldin."), _change(2, "Dur.", "Bekle.")])
+
+    assert assemble.listen_gate(w)["kept_cues"] == [1, 2]
+    assert assemble.load_translation(w)[0] == {1: ["Selam,", "hoş geldin."], 2: ["Bekle."], 3: ["Tamam."]}
+
+
+SAID_ONCE_EN = ["Hello there.", "I always knew", "he would come back.", "Okay."]
+SAID_ONCE_TR = ["Merhaba.", "Biliyordum hep", "döneceğini.", "Tamam."]
+
+
+@pytest.mark.parametrize("why", ["over budget", "current is not the cue's line"])
+def test_a_sentence_said_once_is_kept_or_dropped_whole(tmp_path: Path, why: str):
+    w = film(tmp_path, SAID_ONCE_EN, SAID_ONCE_TR)
+    assemble.listen_parts(w, size=50)
+    if why == "over budget":
+        _tight(w, 3, 12)
+    current = "döneceğini." if why == "over budget" else "dönmesini."
+    _found(w, [_change(2, "Biliyordum hep", "Döneceğini"), _change(3, current, "hep biliyordum.")])
+
+    gate = assemble.listen_gate(w)
+
+    # "Döneceğini / döneceğini." would say one half twice.
+    assert gate["kept_cues"] == [] and gate["dropped"] == {why: [2, 3]}
+    assert [assemble.load_translation(w)[0][n] for n in (2, 3)] == [["Biliyordum hep"], ["döneceğini."]]
+
+
+def test_listen_drop_takes_a_sentence_said_once_whole(tmp_path: Path):
+    w = film(tmp_path, SAID_ONCE_EN, SAID_ONCE_TR)
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(2, "Biliyordum hep", "Döneceğini"), _change(3, "döneceğini.", "hep biliyordum.")])
+    assert assemble.listen_gate(w)["kept_cues"] == [2, 3]
+    assert assemble.listen_drop(w, [3]) == {"dropped": [2, 3]}
+
+
+SAID_TWICE_EN = ["I always knew", "he would come back.", "Hello there.", "I always knew", "he would come back.", "Okay."]
+SAID_TWICE_TR = ["Biliyordum hep", "döneceğini.", "Merhaba.", "Biliyordum hep", "döneceğini.", "Tamam."]
+SAID_TWICE_NEW = [_change(1, "Biliyordum hep", "Döneceğini"), _change(2, "döneceğini.", "hep biliyordum.")]
+
+
+@pytest.mark.parametrize("tight", [2, 5])
+def test_half_of_a_sentence_is_never_left_changed(tmp_path: Path, tight: int):
+    w = film(tmp_path, SAID_TWICE_EN, SAID_TWICE_TR)
+    assemble.listen_parts(w, size=50)
+    _tight(w, tight, 12)
+    _found(w, SAID_TWICE_NEW)
+
+    gate = assemble.listen_gate(w)
+
+    # The second half is too long at one place: the first half goes with
+    # it, here and at the other place.
+    assert gate["kept_cues"] == [] and list(gate["dropped"]) == ["over budget"]
+    assert [assemble.load_translation(w)[0][n] for n in (1, 2, 4, 5)] == [[SAID_TWICE_TR[n - 1]] for n in (1, 2, 4, 5)]
+
+
+def test_a_sentence_written_at_two_places_is_checked_and_dropped_whole(tmp_path: Path):
+    w = film(tmp_path, SAID_TWICE_EN, SAID_TWICE_TR)
+    assemble.listen_parts(w, size=50)
+    _found(w, SAID_TWICE_NEW)
+    assert assemble.listen_gate(w)["kept_cues"] == [1, 2, 4, 5]
+    text = Path(assemble.listen_check(w)["file"]).read_text(encoding="utf-8")
+    assert "with: 2, 4, 5\n" in text.split("#1\n")[1].split("\n\n")[0] + "\n"
+
+    assert assemble.listen_drop(w, [5]) == {"dropped": [1, 2, 4, 5]}
+
+    gate = json.loads((w / "listen" / "gate.json").read_text(encoding="utf-8"))
+    assert gate["copied"] == {} and gate["kept"] == 0
+
+
+@pytest.mark.parametrize(
+    ("english", "there"),
+    [
+        ("TURN THAT SHIP BACK NOW!", "GEMİYİ DÖNDÜR HEMEN!"),  # a sign, not a shout
+        ('Turn that "ship" back now!', 'Gemiyi "döndür" hemen!'),
+        ("Turn <i>that</i> ship back now!", "Gemiyi <i>döndür</i> hemen!"),
+        ("♪ Turn that ship back now! ♪", "♪ Gemiyi döndür hemen! ♪"),
+    ],
+)
+def test_a_line_is_not_written_where_it_stands_in_another_shape(tmp_path: Path, english: str, there: str):
+    w = film(tmp_path, ["Turn that ship back now!", "Hello there.", english], ["Gemiyi döndür hemen!", "Merhaba.", there])
+    (w / "bible.md").write_text('## Repeated lines\n- "Turn that ship back now" (1; 3)\n', encoding="utf-8")
+    assemble.listen_parts(w, size=50)
+    _found(w, [_change(1, "Gemiyi döndür hemen!", "Çevir şu gemiyi!")])
+
+    assert assemble.listen_gate(w)["copied"] == {}
+    assert assemble.load_translation(w)[0][3] == [there]
+
+
+def test_a_better_line_that_does_not_fit_at_one_place_goes_at_both(tmp_path: Path):
+    w = film(tmp_path, GATE_EN, GATE_TR)
+    assemble.listen_parts(w, size=50)
+    _tight(w, 3, 22)
+    _listen(w, "1\nGemi doktorunu çağırın.\n\n2\nSelam.\n\n")  # 23 characters
+
+    gate = assemble.listen_gate(w)
+
+    assert gate["dropped"] == {"over budget": [1, 3]} and gate["kept_cues"] == [2] and gate["copied"] == {}
+
+
+def test_a_place_that_reads_otherwise_now_is_left_and_the_bible_repeat_holds(tmp_path: Path):
+    turkish = [*GATE_TR[:2], "Gemi hekimini çağırın.", *GATE_TR[3:]]
+    w = film(tmp_path, GATE_EN, turkish)
+    (w / "bible.md").write_text('## Repeated lines\n- "Call the ship\'s doctor" (1; 3)\n', encoding="utf-8")
+    assemble.listen_parts(w, size=50)
+    _listen(w, "1\nGemi doktorunu çağırın.\n\n")
+
+    gate = assemble.listen_gate(w)
+
+    # The two places differed before the change: it adds no new problem.
+    assert gate["copied"] == {} and gate["dropped"] == {}
+    assert assemble.load_translation(w)[0][3] == ["Gemi hekimini çağırın."]
 
 
 def test_listen_gate_drops_an_edit_that_parts_a_line_from_its_echo(tmp_path: Path):

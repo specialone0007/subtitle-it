@@ -28,7 +28,7 @@ found inside it.
    - `speaker` is a hint from the subtitles or the audio. It can be wrong or mixed: the scene decides who speaks to whom.
    - `on-screen text` as the speaker marks a title card, sign or caption the viewer reads, which no one says: never rewrite it to sound like a person talking.
    - `budget` is the most characters the cue may hold (tags left out, lines counted together with a space). A change over it is dropped.
-   - `group` names cues that hold one source sentence ("412-414"); `echo` the cues elsewhere in the film that say the same source line, or where the bible says this line comes back: a change that makes the two differ is dropped.
+   - `group` names cues that hold one source sentence ("412-414"); `echo` the cues elsewhere in the film that say the same source line, or where the bible says this line comes back.
    - `overlap` says `cut` on a line that gives way to another voice talking at the same time, and `close` on one that ends with "..." because the rest of its sentence is not shown. Both are short on purpose: keep them short, keep the "...", and never move words into them from a line left out.
 
 ## How to read
@@ -60,6 +60,26 @@ Leave a line you stopped on only when the source shows it is right as it
 is: plain on purpose, or the film's own term. Otherwise rewrite it: a
 line you leave is a line the viewer still reads.
 
+## The weakest lines
+
+The first read finds the lines that are wrong. The lines viewers
+complain about most are correct ones that fall flat, and a careful
+reader forgives them. So when you reach the end of your part, read the
+`turkish` column once more, alone, at the speed of a film, and pick the
+15 weakest lines you have not changed yet (fewer in a part under 150
+cues: one in ten). A line is weak when it is:
+
+- **flat**: the source jokes, jabs, pleads, boasts or panics, and the Turkish reports it in a plain sentence;
+- **unclear**: shown for two seconds, it leaves the viewer asking who, what or why, or it answers a question the line before did not ask;
+- **copied**: it follows the source word by word, and someone who never heard the source would have said something else at this moment.
+
+For each, put the Turkish line out of your mind, picture the moment, and
+say what this person would say. Then read the source, so nothing is lost.
+Write that line as a change. Before you keep the old line, say it two
+other ways, and keep it only when both are worse. That it is correct, or
+fits the scene, is no reason: you picked it because a viewer would stop
+on it. Say in your file what makes it better than yours ("Write").
+
 ## Writing a better line
 
 - Keep everything the line says: each fact, the tense, who does what, the stance (want, can, must, let, at least), the attitude (a jab, a plea, a boast), and the names. Keep the bible's sen/siz and terms.
@@ -68,7 +88,7 @@ line you leave is a line the viewer still reads.
 - At most 2 lines of 42 characters. Keep the `<i>` tags, the `♪` and the `- ` dash lines of a two-speaker cue as they are; never put back a sound turn the line leaves out. Never add a speaker label or a sound description.
 - A cue in a `group` is one sentence over several cues: when you change one, write every cue of the group, so each part appears exactly once, a verb waiting one cue at most. The verb comes last: a cue that has its verb sounds finished. What it needs (who, what, where, if) comes before, even when a name moves one cue: "I knew / Theo sold the boat." → "Theo'nun tekneyi sattığını / biliyordum."
 - Words saved for last stay last, and this goes before the verb rule. Where the source ends on its point (a name after "...", a reveal, a jab, a boast, a threat), the Turkish ends on it too, in one cue or over several, also when the point is a "because" or an "if": "Sold by... / ...Theo." → "Onu satan... / ...Theo'ydu."; "You got the boat / because I let you." → "Tekneyi aldın, / çünkü ben izin verdim."
-- A cue with an `echo` is a line the film says again: write it so it still matches its echoes, or leave it.
+- A cue with an `echo` is a line the film says again on purpose. Change it like any other line, also when the bible gives its Turkish: the run writes your new line at each of those cues that reads the same now. So write one that fits wherever it is said, and leave the line alone when only this scene wants other words. A change of kind `address` stays at its own cue, except on a line under the bible's "Repeated lines". A line without an `echo` is worded for its own scene, also a stock phrase the film says often.
 
 ## Write
 
@@ -80,10 +100,16 @@ cue, only cues of your part:
 ```
 
 - `current` is the cue's `turkish` exactly as in your listen file. A change whose `current` is not the cue's line is dropped.
-- `better` is the new line, with ` / ` where it breaks into two lines.
-- `kind` is one of bookish, rare, word-for-word, sentence-shape, register, address, flow, meaning.
+- `better` is the new line, with ` / ` where it breaks into two lines. A cue of a `group` you change that stays as it is has its old line here.
+- `kind` is one of bookish, rare, word-for-word, sentence-shape, register, address, flow, meaning. A weak line takes the nearest one: `register` when it was flat, `meaning` when it was unclear, `word-for-word` when it was copied.
 - `sure` is true when a Turkish viewer would clearly stop on the current line, false when the change is a smaller gain.
 - `why` is one short English sentence.
+
+A line you picked as weak and keep goes in too, with `keep` in place of the new line:
+
+```
+{"n": 231, "current": "Kapı kilitli.", "keep": "She only tried the handle: 'Kilitlemişler.' names people she did not see, 'Açılmıyor.' could be a stuck door."}
+```
 
 Write it once, whole (empty when you change nothing): the run goes on as
 soon as it is written and stays unchanged for a moment. Write nothing
@@ -92,4 +118,5 @@ else to disk.
 ## Reply
 
 Reply in at most 3 lines: how many lines you changed, how many of them
-are sure, and the kind you found most. Do not paste the changes.
+are sure, how many weak lines you kept, and the kind you found most. Do
+not paste the changes.

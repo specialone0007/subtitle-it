@@ -49,9 +49,10 @@ Mark `listen` with this step's first command, passing step 10's agents
 as it is now and cuts the spoken cues into parts of about 250, with the
 source beside every line. Each part's listener reads the finished
 Turkish first, as a native viewer would, then the source for the lines
-it stops on, and rewrites the lines that read like a translation. It
-writes each change with its kind and a short reason, one JSON line a
-change. When `parts` is empty, go on to step 11b. In ONE message, start one
+it stops on, and rewrites the lines that read like a translation. Then it
+names the weakest lines that are left and writes each one better, or says
+why it stays. It writes each change with its kind and a short reason, one
+JSON line a change. When `parts` is empty, go on to step 11b. In ONE message, start one
 `subtitle-it:listener` subagent per part in its result's `parts`, each
 with this prompt:
 
@@ -68,7 +69,10 @@ Then run `assemble.py listengate --work WORK`: it
 turns the listeners' change files into fix files, drops each change
 whose `current` is not its cue's line, each edit that breaks a check,
 goes over its cue's budget, or breaks its sentence or its repeated line,
-and rewrites the fix files with the edits it kept. When its `kept` is above 0, run
+and rewrites the fix files with the edits it kept. A dropped edit takes
+the other edits of its sentence with it. A change to a line
+the film says again on purpose goes to its other cues too (`copied` in
+the result), and is dropped when one of them cannot take it. When its `kept` is above 0, run
 `assemble.py listencheck --work WORK` and start one
 `subtitle-it:reviewer` subagent with this prompt:
 
@@ -115,12 +119,33 @@ Write joins to: <joins_to>
 ```
 
 In the same message, run `usage.py wait` with every part's `write_to`
-and `joins_to`. Then run `assemble.py fastgate --work WORK` and `check`,
-in one Bash call. `fastgate` drops each edit on a line the part did not
-offer, each edit longer than the line it replaces, each cut on a line
-at 20 a second or less, each pair the part did not offer, each pair
-`check` refuses, and each edit or
-pair that breaks a check, its sentence or its repeated line, and
-rewrites the files with what it kept. Keep its `before`, `after`, `cut`
-and `joins_kept` for the report, and the count of its `dropped`. A hard
+and `joins_to`. Then run `assemble.py fastcheck --work WORK`: it lists
+each shortened line beside the line before it, for a second look. When
+its `parts` is empty, go on to `fastgate`. In ONE message, start one
+`subtitle-it:condenser` subagent per part in its result's `parts`, each
+with this prompt:
+
+```
+Second look
+Language pack: SKILL_DIR/references/pack-tr.md
+Bible: WORK/bible.md
+Preferences: CONFIG/preferences.md
+Your file: <file>
+Write fixes to: <write_to>
+```
+
+It words the lines that fail better, or puts the old line back.
+In the same message, run `usage.py wait` with every part's `write_to`.
+
+Then run `assemble.py fastgate --work WORK` and `check`,
+in one Bash call. `fastgate` holds what both looks wrote to the checks.
+It drops each edit on a line the part did not offer, each edit longer
+than the line it replaces, each cut on a line at 20 a second or less,
+each pair the part did not offer, each pair `check` refuses, and each
+edit or pair that breaks a check, its sentence or its repeated line, and
+rewrites the files with what it kept. Where it refuses the second look's
+line, it tries the first condenser's for the whole sentence
+(`first_kept`), and a dropped edit takes the other edits of its sentence
+with it. Keep its `before`, `after`, `cut`,
+`reworded`, `put_back` and `joins_kept` for the report, and the count of its `dropped`. A hard
 fail `check` still finds is handled as in step 10.

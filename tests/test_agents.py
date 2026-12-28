@@ -270,6 +270,23 @@ def test_the_listener_reads_the_turkish_first_and_writes_a_kind_per_change():
     assert set(example) == {"n", "current", "better", "kind", "sure", "why"} and example["kind"] in kinds
 
 
+def test_the_listener_picks_the_weakest_lines_after_its_first_read():
+    # On two films viewers stumbled on lines that every reader had passed:
+    # correct, and flat. Asked to name the weakest, listeners found over
+    # three times as many of them.
+    text = (ROOT / "agents" / "listener.md").read_text(encoding="utf-8")
+    weak = text.split("## The weakest lines\n")[1].split("\n## ")[0]
+    assert text.index("## How to read") < text.index("## The weakest lines") < text.index("## Writing a better line")
+    for kind in ("flat", "unclear", "copied"):
+        assert f"- **{kind}**:" in weak
+    assert "15 weakest lines" in weak and "Then read the source" in weak
+    # Told only to keep a line when its own was no better, a listener picked
+    # a viewer's worst line and kept it because it "fits the scene".
+    assert "say it two\nother ways" in weak and "is no reason" in weak
+    kept = json.loads(text.split("```\n")[3].split("\n")[0])
+    assert set(kept) == {"n", "current", "keep"}
+
+
 def test_the_listener_check_asks_whether_the_edit_reads_as_well():
     text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     check = text.split("## Listener check")[1]
@@ -321,3 +338,18 @@ def test_the_condenser_cuts_only_a_line_marked_cut_swearing_first():
     example = text.split("`412 413 two`")[0][-200:]
     assert "`one`" in example and "`two`" in example
     assert assemble.read_join_file.__doc__ and assemble.JOIN_LINE_RE.match("412 413 two")
+
+
+def test_the_second_look_picks_the_weakest_shortened_lines():
+    # On two films whose 222 shortened lines were read by hand, 79 were
+    # wrong. Told that most lines should pass, the second look changed 25
+    # lines; told to pick one in five, 38.
+    text = (AGENTS / "condenser.md").read_text(encoding="utf-8")
+    look = text.split("## Second look")[1].split("## Write")[0]
+    assert "`Second look`" in look and "one in five" in look
+    better, longer, back = (look.index(s) for s in ("Your own better line", "a little longer", "When only `before` says it"))
+    assert better < longer < back
+    # Each name it reads by is one `fast_check` writes.
+    written = Path(assemble.__file__).read_text(encoding="utf-8").split("def fast_check(")[1].split("def fast_gate(")[0]
+    for name in ("src", "en", "before", "after", "most", "left out", "shown with", "prev", "next"):
+        assert f"`{name}`" in look and name in written, name

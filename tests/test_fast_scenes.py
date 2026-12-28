@@ -343,7 +343,8 @@ def test_fastgate_drops_edits_it_did_not_offer_or_that_grow_or_cut_a_slower_line
     (w / "fast" / "before.json").write_text(json.dumps(saved), encoding="utf-8")
     (w / "out" / "fix_fast_01.txt").write_text("2\nDefol buradan!\n#short: two of the three\n", encoding="utf-8")
     gate = assemble.fast_gate(w)
-    assert gate["dropped"] == {"left content out of a line at 20 chars/s or less": [2]}
+    # A second run keeps what the first one dropped on its list.
+    assert gate["dropped"] == {"left content out of a line at 20 chars/s or less": [2], "not a fast line": [4]}
 
 
 def test_fastgate_drops_a_pair_check_refuses(tmp_path: Path):
@@ -353,6 +354,184 @@ def test_fastgate_drops_a_pair_check_refuses(tmp_path: Path):
     gate = assemble.fast_gate(w)
     assert gate["joins_dropped"] == {"does not fit one cue": [2]} and gate["joins_kept"] == []
     assert (w / "out" / "join_fast_01.txt").read_text(encoding="utf-8") == ""
+
+
+CONDENSED = '2\nDefol buradan!\n#short: the two other "go"\n'
+
+
+def test_fastcheck_lists_each_shortened_line_beside_the_one_before_it(tmp_path: Path):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text(CONDENSED, encoding="utf-8")
+    res = assemble.fast_check(w)
+    assert res == {
+        "parts": [
+            {
+                "file": str(w / "fast" / "fastcheck_01.txt"),
+                "lines": 1,
+                "write_to": str(w / "out" / "fix_fastcheck_01.txt"),
+            }
+        ],
+        "lines": 1,
+    }
+    text = (w / "fast" / "fastcheck_01.txt").read_text(encoding="utf-8")
+    assert text.startswith("#2\n")
+    # The time the cue is shown stays: 39 characters in it, then 14.
+    assert f"before (26.7/s): {FAST}\n" in text and "after (9.3/s): Defol buradan!\n" in text
+    assert "src: Va-t'en" in text and 'left out: the two other "go"\n' in text
+    assert "prev: 1: Merhaba.\n" in text and "next: 3: Ne?\n" in text
+
+
+def test_fastcheck_shares_the_lines_out_evenly_and_starts_afresh(tmp_path: Path):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    assert assemble.fast_check(w) == {"parts": [], "lines": 0}
+    (w / "out" / "fix_fast_01.txt").write_text("1\nSelam.\n\n2\nDefol!\n\n4\nPeki.\n", encoding="utf-8")
+    assert [p["lines"] for p in assemble.fast_check(w, size=2)["parts"]] == [1, 2]
+    (w / "out" / "fix_fastcheck_02.txt").write_text("4\nOlur.\n", encoding="utf-8")
+    assert [p["lines"] for p in assemble.fast_check(w)["parts"]] == [3]
+    assert not (w / "out" / "fix_fastcheck_02.txt").exists() and not (w / "fast" / "fastcheck_02.txt").exists()
+
+
+def test_the_second_look_words_a_shortened_line_anew(tmp_path: Path):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text(CONDENSED, encoding="utf-8")
+    assemble.fast_check(w)
+    (w / "out" / "fix_fastcheck_01.txt").write_text("2\nDefol git buradan!\n#short: a second go\n", encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert (gate["kept_cues"], gate["reworded"], gate["put_back"]) == ([2], [2], [])
+    # Only the file whose line stays still holds the cue.
+    assert (w / "out" / "fix_fast_01.txt").read_text(encoding="utf-8") == ""
+    assemble.run_checks(w)
+    assert "Defol git buradan!" in (w / "draft.tr.srt").read_text(encoding="utf-8")
+
+
+def test_the_second_look_puts_the_old_line_back(tmp_path: Path):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text(CONDENSED, encoding="utf-8")
+    assemble.fast_check(w)
+    (w / "out" / "fix_fastcheck_01.txt").write_text(f"2\n{FAST}\n", encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert (gate["kept"], gate["cut"], gate["reworded"], gate["put_back"]) == (0, [], [], [2])
+    assert assemble.run_checks(w)["short_cuts"] == []
+    assert FAST in (w / "draft.tr.srt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("line", [f"{FAST} Hadi!", "- Defol git!\n- Hadi!"])
+def test_the_condensers_line_stays_where_the_second_looks_is_refused(tmp_path: Path, line: str):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text(CONDENSED, encoding="utf-8")
+    assemble.fast_check(w)
+    # Longer than before the condenser, or a dash too many, which only the
+    # checks see; and a line it was not given.
+    (w / "out" / "fix_fastcheck_01.txt").write_text(f"2\n{line}\n\n4\nPeki.\n", encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert gate["dropped"] == {"not a fast line": [4]} and gate["left_unblamed"] == []
+    assert (gate["kept_cues"], gate["first_kept"], gate["reworded"], gate["cut"]) == ([2], [2], [], [2])
+    assert assemble.load_translation(w)[0][2] == ["Defol buradan!"]
+
+
+def test_the_condensers_line_is_held_to_the_checks_as_well(tmp_path: Path):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text("2\n- Defol!\n- Hadi!\n", encoding="utf-8")
+    (w / "out" / "fix_fastcheck_01.txt").write_text("2\n- Defol git!\n- Hadi!\n", encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert gate["kept_cues"] == gate["first_kept"] == [] and list(gate["dropped"].values()) == [[2]]
+    assert assemble.load_translation(w)[0][2] == [FAST]
+
+
+RUNS_ON = """1
+00:00:01,000 --> 00:00:04,000
+Bonjour.
+
+2
+00:00:04,300 --> 00:00:06,000
+Je savais bien au fond de moi
+
+3
+00:00:06,300 --> 00:00:08,000
+que ce bateau rentrerait un jour au port.
+
+4
+00:00:12,000 --> 00:00:14,000
+D'accord.
+"""
+HALVES = ["Ben bunu içten içe hep çok iyi biliyordum ki", "bir gün mutlaka limana geri dönecekti o gemi."]
+SHORT_HALVES = "2\nHep biliyordum:\n\n3\nlimana dönecekti.\n"
+
+
+def runs_on(tmp_path: Path) -> Path:
+    w = scene(tmp_path, fr=RUNS_ON)
+    text = f"1\nMerhaba.\n\n2\n{HALVES[0]}\n\n3\n{HALVES[1]}\n\n4\nTamam.\n"
+    (w / "out" / "tr_01.txt").write_text(text, encoding="utf-8")
+    assemble.fast_parts(w)
+    return w
+
+
+@pytest.mark.parametrize(
+    "look",
+    [
+        # The second half is longer than before.
+        "2\nBir gün döneceğini\n\n3\niçten içe hep biliyordum, o gemi limana gelecekti.\n",
+        # The first half leaves words out of a line at 20 or less.
+        "2\nBir gün döneceğini\n#short: deep down\n\n3\nhep biliyordum.\n",
+    ],
+)
+def test_a_sentence_is_never_half_the_condensers_and_half_the_second_looks(tmp_path: Path, look: str):
+    w = runs_on(tmp_path)
+    (w / "out" / "fix_fast_01.txt").write_text(SHORT_HALVES, encoding="utf-8")
+    assemble.fast_check(w)
+    (w / "out" / "fix_fastcheck_01.txt").write_text(look, encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert gate["first_kept"] == gate["kept_cues"] == [2, 3] and gate["dropped"] == {}
+    texts = assemble.load_translation(w)[0]
+    assert (texts[2], texts[3]) == (["Hep biliyordum:"], ["limana dönecekti."])
+    # The files hold only what stands now, and the gate says the same again.
+    assert assemble.fast_gate(w) == gate
+
+
+def test_a_shortened_sentence_is_kept_or_dropped_whole(tmp_path: Path):
+    w = runs_on(tmp_path)
+    longer = "Hep biliyordum, içten içe, en başından beri, hep:"
+    (w / "out" / "fix_fast_01.txt").write_text(SHORT_HALVES.replace("Hep biliyordum:", longer), encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert gate["kept_cues"] == [] and gate["dropped"] == {"longer than before": [2, 3]}
+    texts = assemble.load_translation(w)[0]
+    assert [texts[2], texts[3]] == [[HALVES[0]], [HALVES[1]]]
+
+
+TWICE = FR.replace("Quoi ?", "Va-t'en, va-t'en, va-t'en tout de suite !")
+
+
+def test_the_second_look_sees_a_fast_line_that_is_said_again(tmp_path: Path):
+    w = scene(tmp_path, fr=TWICE)
+    (w / "out" / "tr_01.txt").write_text(f"1\nMerhaba.\n\n2\n{FAST}\n\n3\n{FAST}\n\n4\nTamam.\n", encoding="utf-8")
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text("2\nDefol buradan!\n\n3\nDefol buradan!\n", encoding="utf-8")
+    text = Path(assemble.fast_check(w)["parts"][0]["file"]).read_text(encoding="utf-8")
+    assert "same line as: 3\n" in text.split("#3\n")[0] and "same line as: 2\n" in text.split("#3\n")[1]
+    # It words only one of the two anew: both keep the condenser's line.
+    (w / "out" / "fix_fastcheck_01.txt").write_text("2\nÇek git hemen!\n", encoding="utf-8")
+    gate = assemble.fast_gate(w)
+    assert gate["kept_cues"] == [2, 3] and gate["dropped"] == {} and gate["first_kept"] == [2]
+    texts = assemble.load_translation(w)[0]
+    assert texts[2] == texts[3] == ["Defol buradan!"]
+
+
+def test_fastcheck_never_deletes_what_the_gate_has_kept(tmp_path: Path):
+    w = scene(tmp_path)
+    assemble.fast_parts(w)
+    (w / "out" / "fix_fast_01.txt").write_text(CONDENSED, encoding="utf-8")
+    assemble.fast_check(w)
+    (w / "out" / "fix_fastcheck_01.txt").write_text("2\nDefol git buradan!\n#short: a second go\n", encoding="utf-8")
+    assemble.fast_gate(w)
+    with pytest.raises(SystemExit, match="go on with check"):
+        assemble.fast_check(w)
+    assert assemble.load_translation(w)[0][2] == ["Defol git buradan!"]
 
 
 def test_a_cut_in_a_fast_file_on_a_line_at_20_or_less_is_a_warning(tmp_path: Path):

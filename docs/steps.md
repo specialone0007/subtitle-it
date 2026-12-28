@@ -378,10 +378,18 @@ The reviewers catch what is missing, but not always what sounds translated. So a
 | Rule | Why |
 | --- | --- |
 | A line that reads like a translation gets a rewrite with a reason | The reason lets the second opinion judge the change |
+| At the end of the part, the listener picks the 15 weakest lines it has not changed. It writes each one better. It may keep one when two other wordings are both worse, and says why | A careful reader forgives a line that is correct but flat. See the measurement below |
 | A word that many viewers would not know gets a plain one | A viewer cannot stop to look it up |
 | `assemble.py listengate` runs the checks without the changes and with them, and drops each change that adds a problem | A rewrite that sounds better can still break a rule |
+| A change quotes the line it replaces. When the quote does not match the numbered line, the script looks at the line on that row of the file and at the lines just before and after. If one of them alone matches, the change goes there. Else it is dropped | Listeners sometimes write the row of their file as the number. In all saved films 13 changes were dropped this way, and this places 11 of them |
+| The changes to one sentence are kept or dropped together, also when it runs over several cues | Half of the new sentence beside half of the old one can say one thing twice and the other not at all |
 | Each cue has a limit of characters. It is never above what fits at the ceiling, or above the line's present length when that is already more | A listener cannot put back what a reviewer cut |
+| A better line is written at each place where the film says the line again on purpose and it reads the same now, also when the bible gives its Turkish. When it does not fit at one place, it is dropped at all of them | Changed at one place alone, it would break the repeat and be dropped. On two films 13 of the lines that viewers stumbled on were repeated lines, and listeners were told to leave those alone |
+| A line counts as said again on purpose when it, or its whole sentence, has five different words or more, when it comes back with at most one cue between, or when the bible says so | About four in five repeated lines are shorter, and most of those are stock phrases. "I'm sorry" is an apology in one scene and grief in the next |
+| A change of sen or siz is copied only for a line that the bible says comes back | The form belongs to the two people of its scene. A line in the bible is one quote, whoever says it |
 | One reviewer reads each kept change beside the old line and the reason. It keeps the change or writes the old line back, and never writes a third version | `listengate` would not see a third version |
+
+**Measured.** Viewers of two films listed the lines they stumbled on. On four parts of those films, listeners without the second pick had changed 13 of these lines, and listeners with it changed 46. On two parts, the rule about two other wordings raised that again, from 25 lines to 36, and a blind judge liked the new wording better in 83 of the 92 it was shown, and the old wording in 9.
 
 ### Step 11b: Shorten Fast Lines
 
@@ -397,10 +405,14 @@ Some scenes talk faster than anyone can read, such as a quarrel. The review leav
 | --- | --- |
 | Content goes in this order: repeated swearing first, then repeats, then a minor turn of a cue with two speakers, then detail the scene does not need. The strongest swear of a turn stays | What the viewer would miss least goes first |
 | Each cut gets a `#short:` line, and the report lists it under "Shortened on purpose" | You can see what was left out |
+| `assemble.py fastcheck` puts each shortened line beside the line before it. A second condenser writes again each one that fails and at least the weakest one in five, or puts the old line back | On two films read by hand, 79 of 222 shortened lines were wrong. A short line easily turns into a telegram, and the one who cut it no longer sees that |
 | `assemble.py fastgate` drops a change on a cue that the part did not offer, one that makes a cue longer, a cut on a cue at 20 or less, and any change or pair that breaks a check | It is the same safety net as the listener's |
+| Where it refuses the second condenser's line, it tries the first one's, for the whole sentence. The changes to one sentence are kept or dropped together, as in step 11 | One bad second try would cost a good short line |
 | 17 characters a second stays the target, and the review still holds the ceiling | 20 only decides which cues come here |
 
 The script counts the cues above 17, 20 and 25 before and after.
+
+**Measured.** Asked for the weakest one in five only, the second condenser changed 22 of the 79 wrong lines on those two films. Asked for each one that fails, it changed 37. A blind judge liked its new wording better in 44 of 52 lines, and the first condenser's in 7.
 
 ### Step 12: Deliver
 
@@ -488,7 +500,7 @@ Anything with one right answer is a script. Anything that needs a feel for langu
 | Translator | 6–7, 9, and after 10, 11 and 11b | Translates one chunk; fixes cues that fail a check |
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's changes |
 | Listener | 11 | Reads the Turkish as a native viewer and rewrites lines that sound translated |
-| Condenser | 11b | Makes the lines of a fast scene readable: shorter wording, careful cuts, two cues shown as one |
+| Condenser | 11b | Makes the lines of a fast scene readable: shorter wording, careful cuts, two cues shown as one. A second one reads the shortened lines again |
 
 ## The Runs Behind the Numbers
 

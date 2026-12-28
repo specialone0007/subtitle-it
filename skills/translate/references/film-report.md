@@ -45,12 +45,15 @@ characters a second before the review, from `reviewparts`' `above_25` and
 `above_30`, and as delivered, from the last `check`'s `above_25` and
 `above_30`; under `### Shortened on purpose` each cue in that check's
 `short_cuts` with its time, what was left out (`left_out`) and its speed
-before (`cps_before`, or for a `fix_fast_` file its speed when step 11b
-started), and the count of `cut below the ceiling` warnings; the
+before (`cps_before`, or for a `fix_fast_` or `fix_fastcheck_` file its
+speed when step 11b started), and the count of `cut below the ceiling` warnings; the
 fast-lines pass of step 11b: the lines above 17, 20 and 25 characters a
-second before and after it (`fastgate`'s `before` and `after`), the
-pairs shown as one (`joined_cues`, and `joins_kept`), the cues shown
-sooner (`led_cues`) and the edits it dropped; then each delivered line
+second before and after it (`fastgate`'s `before` and `after`), how many
+shortened lines its second look worded anew (`reworded`) or put back
+(`put_back`), the pairs shown as one (`joined_cues`, and `joins_kept`), the cues shown
+sooner (`led_cues`), the cues that wait for their first translated word
+(`opener_cues`), the ones whose second speaker's line waits for its words
+(`in_turn_cues`) and the edits it dropped; then each delivered line
 still above 25 from `above_25`, with its time and speed), cue count
 (work folder and delivered), how many short sentences cut in two are
 shown as one cue (`sentences_joined`), cues split per speaker, the

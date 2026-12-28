@@ -105,7 +105,10 @@ is no loss when the sentence still says it. Then a second question: is the
 `after` line correct Turkish that reads at least as naturally as
 `before`? An edit that breaks the grammar (a case ending with no verb
 to govern it, a curse word left without its noun) or reads stiffer
-fails. Keep the edit, or write `before` back, word for word; never a third version, which no
+fails. So does a repeated line whose `why` says it was changed with
+another cue, when it does not fit this speaker, this listener and this
+moment: the listener wrote it for the other scene. Keep the edit, or
+write `before` back, word for word; never a third version, which no
 check would see. When you write one cue back, write back every cue
 under its `with` too.
 

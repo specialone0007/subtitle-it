@@ -17,6 +17,7 @@ deliver the result next to the video.
     uv run assemble.py listencheck --work W
     uv run assemble.py listendrop  --work W --cues 12,340
     uv run assemble.py fastparts   --work W [--size 150]
+    uv run assemble.py fastcheck   --work W [--size 150]
     uv run assemble.py fastgate    --work W
 
 `check` reads W/out/tr_*.txt, then W/out/fix_*.txt in the order they were
@@ -77,6 +78,8 @@ check fails.
 `fastparts` cuts the scenes still read faster than CUT_CPS into parts for
 the condensers, who word those lines shorter, may leave content out of a
 line above CUT_CPS (`#short:`), and name pairs to show as one.
+`fastcheck` lists each shortened line beside the line before it, for a
+second look that keeps it, words it better or puts the old one back.
 `fastgate` drops each edit or pair that breaks a check, and counts the
 lines above 17, 20 and 25 characters a second before and after.
 
@@ -97,7 +100,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -826,7 +829,25 @@ def bible_worded(lines: list[dict], texts: dict[int, list[str]], rows: dict[int,
     return {n for x in lines if x["turkish"] and _by_place(x, texts, rows) for place in x["places"] for n in place}
 
 
-def bible_line_drift(lines: list[dict], texts: dict[int, list[str]], rows: dict[int, dict]) -> list[dict]:
+LATER_FIX_RE = re.compile(r"^fix_(listen|fast|fastcheck)_\d+\.txt$")
+
+
+def later_cues(work: Path, texts: dict[int, list[str]]) -> set[int]:
+    """The cues that a listener or a condenser worded anew after the review,
+    and that read otherwise in `texts` than the review left them: not one
+    whose old line came back."""
+    files = [f for f in (work / "out").glob("fix_*.txt") if LATER_FIX_RE.match(f.name)]
+    cues = {n for f in files for n in srt.read_blocks(f)[0]}
+    for path in (work / "out" / LISTEN_BEFORE, work / FAST_DIR / FAST_BEFORE):
+        if cues and path.exists():
+            left = json.loads(path.read_text(encoding="utf-8"))["texts"]
+            return {n for n in cues if texts.get(n) != left.get(str(n))}
+    return cues
+
+
+def bible_line_drift(
+    lines: list[dict], texts: dict[int, list[str]], rows: dict[int, dict], later: set[int] | None = None
+) -> list[dict]:
     """Places of a line the bible says comes back (`bible.same_word_lines`)
     whose Turkish differs from the wording to match. A place is read
     whole, so the line may be cut over other cues each time, which
@@ -842,7 +863,12 @@ def bible_line_drift(lines: list[dict], texts: dict[int, list[str]], rows: dict[
     agree with each other: the ones off the bible's exact words are
     named when a place says exactly those, else the ones off the wording
     most of them use. With no Turkish in the bible, the wording to match
-    is the one most places use. The earliest wins a tie."""
+    is the one most places use. The earliest wins a tie.
+
+    Places that all say the line one way, but not the bible's, are named
+    too, unless a listener or a condenser changed it (`later`, the cues
+    `later_cues` gives): its better line, written at every place, still
+    comes back as one line."""
     out = []
     for line in lines:
         if not _by_place(line, texts, rows):
@@ -850,6 +876,8 @@ def bible_line_drift(lines: list[dict], texts: dict[int, list[str]], rows: dict[
         places, given = line["places"], line["turkish"]
         whole = [" ".join(ln for n in place for ln in texts[n]) for place in places]
         said = [_wording([text]) for text in whole]
+        if len(set(said)) == 1 and (later or set()) & {n for place in places for n in place}:
+            continue
         same = len({_place_words(rows, place) for place in places}) == 1
         left = list(range(len(places)))
         if given:
@@ -1512,7 +1540,7 @@ def run_checks(
     # reviewer weighs.
     # A place with a cue the check above already named is told once.
     told = {x["cue"] for x in warn if x["check"] in REPEAT_CHECKS}
-    for x in bible_line_drift(bible_lines, drafted, rows):
+    for x in bible_line_drift(bible_lines, drafted, rows, later_cues(work, drafted)):
         if told & set(x["cues"]):
             continue
         ref = x["at"][0] if x["at"] else None
@@ -1919,6 +1947,14 @@ GATE_WARNINGS = {*REPEAT_CHECKS, "split sentence", "address form", "term renderi
 FILM_WIDE = {"term drift", "term variant"}
 QUOTE_RE = re.compile(r"'([^']+)'")
 NO_ROOM = 10**6
+# After the review, a line the film says again keeps one wording when the
+# line, or its whole sentence, has this many different words, or when it
+# comes back with at most one cue between. In 96 films, 1,912 of the 2,431
+# repeated lines were shorter, most of them stock phrases ("Thank you.",
+# "What do you mean?") that each scene words its own way.
+REPEAT_LINE_WORDS = 5
+REPEAT_NEAR = 2
+APOSTROPHE_RE = re.compile(r"(?<=\w)['’](?=\w)")
 
 
 def _plain(lines: list[str]) -> str:
@@ -1927,10 +1963,48 @@ def _plain(lines: list[str]) -> str:
     return srt.strip_tags(" ".join(lines)).strip()
 
 
+def _said_again(order: list[int], rows: dict[int, dict], group: dict[int, list[int]]) -> dict[int, list[int]]:
+    """Each cue whose source line the film says again on purpose, with the
+    cues that must share its Turkish: a line, or a whole sentence, of
+    REPEAT_LINE_WORDS words or more anywhere in the film, and any line said
+    again within REPEAT_NEAR cues. `repeat_drift` names every repeated line
+    for the reviewers, who can tell a stock phrase from a callback; the
+    gates cannot, so they leave the short ones to their scenes."""
+    at = {n: i for i, n in enumerate(order)}
+
+    def words(cues: list[int]) -> tuple[str, ...]:
+        lines = [ln for n in cues for ln in (rows[n].get("source") or rows[n].get("en") or rows[n].get("timing_lines") or [])]
+        # "don't" is one word here, not two.
+        text = APOSTROPHE_RE.sub("", srt.strip_tags(" ".join(lines)))
+        return _distinct([w.casefold() for w in turkish.WORD_RE.findall(text)])
+
+    def long(n: int) -> tuple[str, ...] | None:
+        return next((w for w in (words([n]), words(group.get(n, [n]))) if len(w) >= REPEAT_LINE_WORDS), None)
+
+    by_key: dict[tuple, list[int]] = {}
+    for n in order:
+        row = rows.get(n, {})
+        key = None if row.get("song") else _repeat_key(row)
+        if key:
+            by_key.setdefault(key, []).append(n)
+    again: dict[int, list[int]] = {}
+    for cues in by_key.values():
+        if len(cues) < 2:
+            continue
+        line = {n: long(n) for n in cues}
+        tied: list[list[int]] = []
+        for n in cues:
+            mine = [s for s in tied if at[n] - at[s[-1]] <= REPEAT_NEAR or (line[n] and any(line[m] == line[n] for m in s))]
+            tied = [s for s in tied if s not in mine] + [sorted((m for s in [*mine, [n]] for m in s), key=lambda m: at[m])]
+        again |= {n: [m for m in s if m != n] for s in tied if len(s) > 1 for n in s}
+    return again
+
+
 def _listen_frame(work: Path) -> dict:
     """What every listen command needs: the rows, the spoken cues by time,
     the most time each cue can be shown (`layout.available_end`), the
-    sentence groups and the repeat pairs ("echo") across the whole film."""
+    sentence groups and the cues that share one wording across the whole
+    film ("echo": `_said_again`, and the lines the bible says come back)."""
     timing, rows = load_film(work)
     sound_only = sound_only_cues(work, rows)
     # In time order, as `run_checks` reads them: the same sentence groups.
@@ -1941,22 +2015,40 @@ def _listen_frame(work: Path) -> dict:
     for g in sentence_groups(kept, rows):
         for n in g:
             group[n] = g
-    by_key: dict[tuple, list[int]] = {}
-    for c in kept:
-        row = rows.get(c.n, {})
-        key = None if row.get("song") else _repeat_key(row)
-        if key:
-            by_key.setdefault(key, []).append(c.n)
-    echo = {n: [m for m in cues if m != n] for cues in by_key.values() if len(cues) > 1 for n in cues}
+    echo = _said_again([c.n for c in by_start], rows, group)
     # A line the bible says comes back, whatever its cues' cut each time.
     spoken = {c.n for c in kept}
+    of_bible: set[int] = set()
     for places in bible_places(bible.same_word_lines(work), rows):
         for place in places:
             others = [m for other in places if other != place for m in other if m in spoken]
             for n in place:
                 if n in spoken and others:
                     echo[n] = sorted({*echo.get(n, []), *others})
-    return {"rows": rows, "by_start": by_start, "room": room, "group": group, "echo": echo}
+                    of_bible.add(n)
+    return {"rows": rows, "by_start": by_start, "room": room, "group": group, "echo": echo, "bible": of_bible}
+
+
+def _own_form(frame: dict, notes: dict[int, dict], cues: Iterable[int]) -> dict:
+    """The frame without the ties of a line that a listener changed for its
+    sen or siz, and of the rest of its sentence: the form belongs to the two
+    people of its scene. A line the bible says comes back keeps its ties:
+    it is one quote, whoever says it. `cues` are the changes that stand."""
+    changed = [n for n in cues if notes.get(n, {}).get("kind") == "address"]
+    alone = {m for n in changed for m in frame["group"].get(n, [n])} - frame["bible"]
+    echo = {n: [m for m in others if m not in alone] for n, others in frame["echo"].items() if n not in alone}
+    return {**frame, "echo": {n: others for n, others in echo.items() if others}}
+
+
+def _tied_only(warnings: list[dict], texts: dict[int, list[str]], frame: dict) -> list[dict]:
+    """The warnings, less each `repeat drift` on a line that may differ from
+    scene to scene: only a cue that says it otherwise than a cue it shares
+    its wording with ("echo") counts."""
+
+    def parted(n: int) -> bool:
+        return any(_wording(texts.get(m, [])) != _wording(texts.get(n, [])) for m in frame["echo"].get(n, []))
+
+    return [x for x in warnings if x["check"] != "repeat drift" or parted(x["cue"])]
 
 
 def _listen_saved(work: Path) -> dict:
@@ -1993,9 +2085,9 @@ def listen_parts(work: Path, size: int = LISTEN_PART_CUES) -> dict:
     back. It is never more than the cue holds at the ceiling (`fits`), or
     its length now when that is more: what a review cut from a line too
     fast to read is not put back. `group` names the cues that hold one source sentence, `echo` the
-    cues that say the same source line elsewhere in the film and the
-    other places of a line the bible says comes back (`bible_places`),
-    whose source may differ by a word. `overlap` says `cut` on a line ended
+    cues that say the same source line elsewhere in the film on purpose
+    (`_said_again`) and the other places of a line the bible says comes
+    back (`bible_places`), whose source may differ by a word. `overlap` says `cut` on a line ended
     where another starts and `close` on one whose sentence is cut off
     (`prepare.overlap_marks`): both are short on purpose."""
     if size < 50:
@@ -2124,40 +2216,66 @@ def _same_text(said: object, lines: list[str] | None) -> bool:
     return " ".join(said.split()) == " ".join(" / ".join(lines).split())
 
 
-def _take_found(work: Path, before: dict[int, list[str]]) -> tuple[dict[int, str], list[str]]:
+def _cue_meant(n: int, said: object, before: dict[int, list[str]], rows: list[int]) -> int:
+    """The cue a listener's change is for. Some listeners write the row of
+    their file (`rows`, its cue numbers from row 2 on) in place of the cue
+    number. So when `said` is not cue `n`'s Turkish, but it is that of just
+    one of the cue on row `n` and the cues next to `n` in the file, it is
+    that cue. Else `n` stays."""
+    if _same_text(said, before.get(n)):
+        return n
+    near = set(rows[n - 2 : n - 1]) if n > 1 else set()
+    if n in rows:
+        i = rows.index(n)
+        near |= {*rows[max(i - 1, 0) : i], *rows[i + 1 : i + 2]}
+    hits = [m for m in near if _same_text(said, before.get(m))]
+    return hits[0] if len(hits) == 1 else n
+
+
+def _take_found(work: Path, before: dict[int, list[str]]) -> tuple[dict[int, str], list[str], list[int]]:
     """Turn each listener's W/listen/found_<NN>.jsonl (one change a line:
     `n`, `current`, `better`, `kind`, `sure`, `why`) into
     W/out/fix_listen_<NN>.txt, and keep each change's kind, sure and why in
     W/listen/notes.json. A change whose `current` is not the cue's Turkish
-    now is not taken: the listener named the wrong cue, and its line would
-    land on another. Returns those cues, as drops, and the lines that are
-    not a change."""
+    now is not taken, since its line would land on another cue, unless the
+    listener wrote its row for its number (`_cue_meant`). A line with
+    `keep` in place of `better` is a weak line that the listener read
+    again and left. Returns the drops, the lines of
+    a file that are neither, and the weak lines left."""
     folder = work / LISTEN_DIR
     notes: dict[str, dict] = {}
     wrong: dict[int, str] = {}
     problems: list[str] = []
+    left: set[int] = set()
     for f in sorted(folder.glob("found_*.jsonl")):
         m = FOUND_RE.match(f.name)
         if not m:
             continue
         blocks: dict[int, list[str]] = {}
+        part = folder / f"listen_{m.group(1)}.txt"
+        rows = [int(x.split("\t", 1)[0]) for x in part.read_text(encoding="utf-8").split("\n")[1:] if x] if part.exists() else []
         for i, line in enumerate(f.read_text(encoding="utf-8-sig").splitlines(), 1):
             if not line.strip():
                 continue
             try:
                 r = json.loads(line)
-                n, better = int(r["n"]), r["better"]
+                n = _cue_meant(int(r["n"]), r.get("current"), before, rows)
+                if "better" not in r and str(r.get("keep") or "").strip():
+                    left.add(n)
+                    continue
+                better = r["better"]
             except (ValueError, KeyError, TypeError):
                 problems.append(f"{f.name} line {i}: not a change with n and better")
                 continue
-            lines = [x.strip() for x in better.split(" / ") if x.strip()] if isinstance(better, str) else []
+            # A line break inside `better` is one more line, never a new block.
+            lines = [x.strip() for x in re.split(r" / |[\r\n]+", better) if x.strip()] if isinstance(better, str) else []
             if not lines:
                 problems.append(f"{f.name} line {i}: cue {n} has no new line")
                 continue
+            if lines == before.get(n):
+                continue
             if not _same_text(r.get("current"), before.get(n)):
                 wrong[n] = "current is not the cue's line"
-                continue
-            if lines == before[n]:
                 continue
             if n in blocks:
                 problems.append(f"{f.name}: cue {n} appears twice")
@@ -2166,7 +2284,7 @@ def _take_found(work: Path, before: dict[int, list[str]]) -> tuple[dict[int, str
             notes[str(n)] = {"kind": kind, "sure": r.get("sure") is True, "why": str(r.get("why") or "")}
         _write_blocks(work / "out" / f"fix_listen_{m.group(1)}.txt", blocks)
     (folder / NOTES_FILE).write_text(json.dumps(notes, ensure_ascii=False, indent=1), encoding="utf-8")
-    return wrong, problems
+    return wrong, problems, sorted(left - {int(n) for n in notes})
 
 
 def _listen_notes(work: Path) -> dict[int, dict]:
@@ -2176,22 +2294,127 @@ def _listen_notes(work: Path) -> dict[int, dict]:
     return {int(n): v for n, v in json.loads(path.read_text(encoding="utf-8")).items()}
 
 
+# A cue's text as its opening marks, its words, its end mark and its
+# closing marks.
+EDGES_RE = re.compile(r'^((?:<i>|["“«(]|\.{3}|…|\s)*)(.*?)([.!?…,]*)((?:</i>|["”»)]|\s)*)$', re.S)
+
+
+MARK_RE = re.compile(r'</?i>|["“”«»]')
+
+
+def _shape(lines: list[str]) -> tuple:
+    """What two places must share before a line of one is written at the
+    other: capitals (a sign), a ♪ (a song), dashes, and the tags and quotes
+    inside the line, which `_said_there` cannot fit to other words."""
+    text = "\n".join(lines)
+    return srt.strip_tags(text).isupper(), "♪" in text, srt.dash_lines(lines), MARK_RE.findall(EDGES_RE.match(text).group(2))
+
+
+def _said_there(new: list[str], old: list[str], there: list[str]) -> list[str] | None:
+    """A line's new wording as another place says it: with the tags, the
+    quotes and the end mark of the line `there`, where they differ from
+    those of the `old` line here. None when that place and the change
+    differ from `old` in the same mark: which one is right depends on the
+    scene."""
+    (open_new, words, end_new, close_new), (open_old, _, end_old, close_old), (open_there, _, end_there, close_there) = (
+        EDGES_RE.match("\n".join(x)).groups() for x in (new, old, there)
+    )
+    marks = []
+    for changed, was, other in (
+        ((open_new, close_new), (open_old, close_old), (open_there, close_there)),
+        (end_new, end_old, end_there),
+    ):
+        if other != was and changed != was and other != changed:
+            return None
+        marks.append(other if changed == was else changed)
+    (opens, closes), end = marks
+    return f"{opens}{words}{end}{closes}".split("\n")
+
+
+def _spread(
+    edits: dict[int, list[str]], before: dict[int, list[str]], frame: dict, sure: set[int]
+) -> tuple[dict[int, int], list[int]]:
+    """Write a listener's better line at every place where the film says the
+    line again: changed at one place alone it would drift from the others,
+    and the gate would drop it. A place is the line's cue, or all the cues
+    of its sentence, and it takes the change only when it reads the same as
+    the changed place did, in the same shape (`_shape`). When listeners of
+    two parts wrote the line differently, the change one of them is sure of
+    stands, else the earliest. Changes `edits`; returns each cue written
+    this way with the cue its line comes from, and the cues whose own
+    change gave way."""
+
+    def place(n: int) -> tuple[int, ...]:
+        return tuple(frame["group"].get(n) or [n])
+
+    def alike(p: tuple[int, ...], q: tuple[int, ...]) -> bool:
+        return len(p) == len(q) and all(
+            a in before and b in before and _wording(before[a]) == _wording(before[b]) and _shape(before[a]) == _shape(before[b])
+            for a, b in zip(p, q)
+        )
+
+    copied: dict[int, int] = {}
+    gave_way: list[int] = []
+    done: set[tuple[int, ...]] = set()
+    for p in sorted({place(n) for n in edits}, key=lambda p: (not sure & set(p) & set(edits), p)):
+        if p in done:
+            continue
+        others = sorted({q for n in p for m in frame["echo"].get(n, []) if (q := place(m)) != p and alike(p, q)})
+        done |= {p, *others}
+        lines = {b: _said_there(edits[a], before[a], before[b]) for q in others for a, b in zip(p, q) if a in edits}
+        if None in lines.values():
+            continue
+        for q in others:
+            for a, b in zip(p, q):
+                own = edits.pop(b, None)
+                if a in edits and lines[b] != before[b]:
+                    edits[b], copied[b] = lines[b], a
+                if own is not None and edits.get(b) != own:
+                    gave_way.append(b)
+    return copied, sorted(gave_way)
+
+
+def _one_change(cues: Iterable[int], copied: dict[int, int], group: dict[int, list[int]]) -> list[set[int]]:
+    """The cues of each change: its whole sentence, at every place it was
+    written. Half of it kept says half a sentence, or says one half twice."""
+    sets: list[set[int]] = []
+    for n in cues:
+        a = copied.get(n, n)
+        new = {n, a, *group.get(n, []), *group.get(a, [])}
+        sets = [s for s in sets if not s & new] + [new.union(*(s for s in sets if s & new))]
+    return sets
+
+
+def _drop_together(dropped: dict[int, str], edits: dict[int, list[str]], sets: list[set[int]]) -> None:
+    """A change goes at every cue of its sentence and at every place it was
+    written, for the reason it goes at one."""
+    for s in sets:
+        why = next((dropped[n] for n in sorted(s) if n in dropped), None)
+        if why:
+            for n in s & set(edits):
+                dropped.setdefault(n, why)
+
+
 def listen_gate(work: Path) -> dict:
     """Hold the listeners' edits to the checks. First each listener's
     change file becomes its fix file (`_take_found`), leaving out a change
-    whose `current` is not its cue's line. An edit is dropped when it
-    is not on a cue of a listen part, when the cue goes over its budget,
-    or when its cue, its sentence group or its repeat pair gains a hard
-    fail or a new warning of a kind in GATE_WARNINGS. The checks then run
-    again on what is left, and an edit still causing a new problem is
-    dropped too. The fix files are rewritten with the edits that pass;
-    W/listen/gate.json keeps the result for `reviews`."""
+    whose `current` is not its cue's line, and a change to a line the film
+    says again goes to its other places too (`_spread`). An edit is dropped
+    when it is not on a cue of a listen part, when the cue goes over its
+    budget, or when its cue, its sentence group or its repeat pair gains a
+    hard fail or a new warning of a kind in GATE_WARNINGS. The checks then
+    run again on what is left, and an edit still causing a new problem is
+    dropped too. An edit takes the rest of its sentence's edits with it, at
+    every place they were written (`_one_change`). The fix files are
+    rewritten with the edits that pass; W/listen/gate.json keeps the result
+    for `reviews`."""
     out = work / "out"
     before = _listen_before(work)
     budgets_file = work / LISTEN_DIR / "budgets.json"
     budgets = {int(n): v for n, v in json.loads(budgets_file.read_text(encoding="utf-8")).items()}
-    frame = _listen_frame(work)
-    wrong, found_problems = _take_found(work, before)
+    wrong, found_problems, weak_left = _take_found(work, before)
+    notes = _listen_notes(work)
+    ties = _listen_frame(work)
     files = sorted(out.glob("fix_listen_*.txt"))
     edits: dict[int, list[str]] = {}
     home: dict[int, Path] = {}
@@ -2204,43 +2427,76 @@ def listen_gate(work: Path) -> dict:
             if lines == before.get(n):
                 continue
             edits[n], home[n] = lines, f
-            if n not in budgets:
-                dropped[n] = "not a listen cue"
-            elif len(_plain(lines)) > budgets[n]:
-                dropped[n] = "over budget"
+    for n, lines in edits.items():
+        if n not in budgets:
+            dropped[n] = "not a listen cue"
+        elif len(_plain(lines)) > budgets[n]:
+            dropped[n] = "over budget"
+    _drop_together(dropped, edits, _one_change([*edits, *wrong], {}, ties["group"]))
+    fit = {n: t for n, t in edits.items() if n not in dropped}
+    copied, gave_way = _spread(fit, before, _own_form(ties, notes, fit), {n for n, x in notes.items() if x["sure"]})
+    edits = {**{n: t for n, t in edits.items() if n in dropped}, **fit}
+    for n, a in copied.items():
+        home[n] = home[a]
+        notes[n] = {
+            **notes.get(a, {"kind": "other", "sure": False}),
+            "why": f"The film says cue {a}'s line again here: changed with it.",
+        }
+        # A change this cue's own listener wrote gives way to the copy, also
+        # when it was dropped above.
+        if dropped.pop(n, None):
+            gave_way.append(n)
+        if len(_plain(edits[n])) > budgets.get(n, 0):
+            dropped[n] = "over budget"
+    sets = _one_change([*edits, *wrong], copied, ties["group"])
+    _drop_together(dropped, edits, sets)
+    (work / LISTEN_DIR / NOTES_FILE).write_text(json.dumps(notes, ensure_ascii=False, indent=1), encoding="utf-8")
+
     base = run_checks(work, before, write=False)
+
+    def worse(r: dict, texts: dict[int, list[str]], frame: dict) -> list[dict]:
+        """The new warnings, for the ties of the changes that still stand."""
+        return _new_issues(_tied_only(base["warnings"], before, frame), _tied_only(r["warnings"], texts, frame), GATE_WARNINGS)
+
     res = base
     passes = 0
     for _ in range(3):
         live = {n: t for n, t in edits.items() if n not in dropped}
-        res = run_checks(work, {**before, **live}, write=False)
+        now = {**before, **live}
+        frame = _own_form(ties, notes, live)
+        res = run_checks(work, now, write=False)
         passes += 1
         blamed: dict[int, str] = {}
         for x in _new_issues(base["hard"], res["hard"], None):
             for m in _blame(x, live, before, frame):
                 blamed.setdefault(m, f"hard fail: {x['check']}")
-        for x in _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS):
+        for x in worse(res, now, frame):
             for m in _blame(x, live, before, frame):
                 blamed.setdefault(m, x["check"])
         if not blamed:
             break
         dropped.update(blamed)
+        _drop_together(dropped, edits, sets)
     live = {n: t for n, t in edits.items() if n not in dropped}
     for f in files:
         _write_blocks(f, {n: t for n, t in live.items() if home[n] == f})
     by_reason: dict[str, list[int]] = {}
     for n, why in sorted(dropped.items()):
         by_reason.setdefault(why, []).append(n)
+    if gave_way:
+        by_reason["another listener's line for the same words stands"] = sorted(set(gave_way))
 
     def over_20(r: dict) -> int:
         return sum(1 for x in r["warnings"] if x["check"] == "reading speed" and x.get("cps", 0) > 20)
 
-    left = _new_issues(base["hard"], res["hard"], None) + _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS)
+    left = _new_issues(base["hard"], res["hard"], None) + worse(res, now, frame)
     gate = {
         "edits": len(edits.keys() | wrong.keys()),
         "kept": len(live),
         "kept_cues": sorted(live),
         "spoken_cues": len(budgets),
+        "weak_left": [n for n in weak_left if n not in live],
+        "copied": {str(n): a for n, a in sorted(copied.items()) if n in live},
         "dropped": by_reason,
         "passes": passes,
         "left_unblamed": [{"cue": x["cue"], "check": x["check"]} for x in left],
@@ -2250,6 +2506,13 @@ def listen_gate(work: Path) -> dict:
     }
     (work / LISTEN_DIR / GATE_FILE).write_text(json.dumps(gate, indent=1), encoding="utf-8")
     return gate
+
+
+def _kept_changes(work: Path, frame: dict) -> list[set[int]]:
+    """`_one_change` for the changes the gate kept."""
+    path = work / LISTEN_DIR / GATE_FILE
+    copied = json.loads(path.read_text(encoding="utf-8")).get("copied", {}) if path.exists() else {}
+    return _one_change(_listen_edits(work), {int(n): a for n, a in copied.items()}, frame["group"])
 
 
 def _listen_edits(work: Path) -> dict[int, list[str]]:
@@ -2263,12 +2526,14 @@ def listen_check(work: Path) -> dict:
     """Write W/review/listencheck.txt for the meaning check: each edit the
     gate kept, with its speaker, source, English, the line before and
     after, the listener's reason, the cues around it as they are now, and
-    the other edited cues of its sentence group or repeat pair (a
-    write-back covers them all)."""
+    the other edited cues of its sentence group or repeat pair, and of
+    its sentence at every place it was written (a write-back covers them
+    all)."""
     before = _listen_before(work)
     edits = _listen_edits(work)
     notes = _listen_notes(work)
-    frame = _listen_frame(work)
+    frame = _own_form(_listen_frame(work), notes, edits)
+    sets = _kept_changes(work, frame)
     speakers_file = work / "speakers.json"
     speakers = json.loads(speakers_file.read_text(encoding="utf-8")) if speakers_file.exists() else {}
     now = {**before, **edits}
@@ -2285,7 +2550,8 @@ def listen_check(work: Path) -> dict:
             i = at.get(n)
             prev = order[i - 1] if i else None
             nxt = order[i + 1] if i is not None and i + 1 < len(order) else None
-            tied = sorted(({*frame["group"].get(n, []), *frame["echo"].get(n, [])} - {n}) & set(edits))
+            one = next((s for s in sets if n in s), set())
+            tied = sorted(({*frame["group"].get(n, []), *frame["echo"].get(n, []), *one} - {n}) & set(edits))
             f.write(f"#{n}\n")
             f.write(f"speaker: {_who(row, speakers) if row else ''}\n")
             f.write("src: " + prepare._one_line(row.get("source") or row.get("timing_lines")) + "\n")
@@ -2314,8 +2580,12 @@ def listen_check(work: Path) -> dict:
 
 def listen_drop(work: Path, cues: list[int]) -> dict:
     """Drop the listener's edits of these cues, and any meaning-check line
-    for them: the last check found a hard fail there."""
+    for them: the last check found a hard fail there. A change goes with its
+    whole sentence, at every place it was written."""
     out = work / "out"
+    gate_file = work / LISTEN_DIR / GATE_FILE
+    sets = _kept_changes(work, _listen_frame(work))
+    cues = sorted({*cues, *(m for s in sets if s & set(cues) for m in s)})
     gone: set[int] = set()
     for f in [*sorted(out.glob("fix_listen_*.txt")), out / LISTEN_CHECK_FIX]:
         if not f.exists():
@@ -2335,11 +2605,11 @@ def listen_drop(work: Path, cues: list[int]) -> dict:
             if not ((m := FLAG_LINE_RE.match(flag_text(ln))) and int(m.group(1)) in gone)
         ]
         flags_file.write_text("".join(ln + "\n" for ln in kept), encoding="utf-8")
-    gate_file = work / LISTEN_DIR / GATE_FILE
     if gate_file.exists() and gone:
         gate = json.loads(gate_file.read_text(encoding="utf-8"))
         gate["kept_cues"] = [n for n in gate["kept_cues"] if n not in gone]
         gate["kept"] = len(gate["kept_cues"])
+        gate["copied"] = {n: a for n, a in gate.get("copied", {}).items() if int(n) not in gone}
         late = set(gate["dropped"].get("hard fail at the last check", []))
         gate["dropped"]["hard fail at the last check"] = sorted(late | gone)
         gate_file.write_text(json.dumps(gate, indent=1), encoding="utf-8")
@@ -2367,6 +2637,12 @@ def listen_summary(work: Path) -> list[str]:
     if kinds:
         sure = sum(1 for n in gate["kept_cues"] if notes.get(n, {}).get("sure"))
         lines.append(f"- Kinds kept: {', '.join(f'{k} {v}' for k, v in kinds.most_common())}; sure {sure}")
+    copied = sorted(int(n) for n in gate.get("copied", {}))
+    if copied:
+        lines.append(f"- Changed with another place that says the same line: {len(copied)} ({cues(copied)})")
+    weak = gate.get("weak_left", [])
+    if weak:
+        lines.append(f"- Weak lines read again and left as they were: {len(weak)} ({cues(weak)})")
 
     for why, ns in gate["dropped"].items():
         lines.append(f"- Dropped by the gate, {why}: {len(ns)} ({cues(ns)})")
@@ -2380,13 +2656,16 @@ def listen_summary(work: Path) -> list[str]:
 FAST_DIR = "fast"
 FAST_BEFORE = "before.json"
 FAST_GATE = "gate.json"
-FAST_FIX_RE = re.compile(r"^fix_fast_\d+\.txt$")
+# The condensers' files, and those of the second look (`fast_check`).
+FAST_FIX_RE = re.compile(r"^fix_fast(check)?_\d+\.txt$")
 FAST_JOIN_RE = re.compile(r"^join_fast_\d+\.txt$")
 # Content may go from a line read faster than this in the fast-lines pass
 # (`#short:`); MAX_CPS stays the target. A line between the two may only
 # be worded shorter.
 CUT_CPS = 20.0
 FAST_PART_CUES = 150
+# Shortened lines in one file of the second look.
+FAST_CHECK_EDITS = 150
 # Cues of context on each side of a fast line, so a scene reads whole.
 FAST_CONTEXT = 3
 FAST_CUT, FAST_REWORD = "cut", "reword"
@@ -2428,7 +2707,7 @@ def fast_parts(work: Path, size: int = FAST_PART_CUES) -> dict:
     if size < 30:
         raise SystemExit("--size takes 30 cues or more")
     out = work / "out"
-    for old in [*out.glob("fix_fast_*.txt"), *out.glob("join_fast_*.txt")]:
+    for old in [*out.glob("fix_fast*.txt"), *out.glob("join_fast_*.txt")]:
         old.unlink(missing_ok=True)
     folder = work / FAST_DIR
     if folder.exists():
@@ -2554,12 +2833,124 @@ def fast_parts(work: Path, size: int = FAST_PART_CUES) -> dict:
     }
 
 
+FastEdit = tuple[list[str], str, Path]
+
+
+def _fast_edits(
+    files: list[Path], before: dict[int, list[str]]
+) -> tuple[dict[int, FastEdit], dict[int, FastEdit | None], list[str]]:
+    """What the fast-lines files make of the lines in `before`: each changed
+    cue's lines, the reason it left something out ("" for none) and its
+    file; what the condensers had at each cue where the second look says
+    something else, None for the line before; and the files' problems. A
+    later file wins, so the second look's come after the condensers'."""
+    edits: dict[int, FastEdit] = {}
+    first: dict[int, FastEdit | None] = {}
+    problems: list[str] = []
+    for f in files:
+        blocks, probs = srt.read_blocks(f)
+        problems += [f"{f.name}: {p}" for p in probs]
+        why = srt.read_reasons(f)
+        for n, lines in blocks.items():
+            was = edits.get(n)
+            if lines == (was[0] if was else before.get(n)):
+                continue
+            if FAST_FIX_RE.match(f.name)[1]:
+                first.setdefault(n, was)
+            if lines == before.get(n):
+                del edits[n]
+            else:
+                edits[n] = (lines, why.get(n, ""), f)
+    return edits, first, problems
+
+
+def _fast_files(out: Path, second_look: bool = True) -> list[Path]:
+    """The condensers' fix files in order, then the second look's."""
+    files = [f for f in sorted(out.glob("fix_fast*.txt")) if (m := FAST_FIX_RE.match(f.name)) and (second_look or not m[1])]
+    return sorted(files, key=lambda f: (bool(FAST_FIX_RE.match(f.name)[1]), f.name))
+
+
+def fast_check(work: Path, size: int = FAST_CHECK_EDITS) -> dict:
+    """Write W/fast/fastcheck_<NN>.txt for the second look: each line the
+    condensers shortened, with its speaker, source, English, the line
+    before and after with their reading speed, the most characters it may
+    hold, what was left out, the cue it is shown with, the other shortened
+    lines that say the same and the cues around it as they are now. Runs
+    before `fastgate`, so the gate checks what the second look writes to
+    W/out/fix_fastcheck_<NN>.txt too."""
+    folder, out = work / FAST_DIR, work / "out"
+    if not (folder / FAST_BEFORE).exists():
+        raise SystemExit("no fast/before.json: run fastparts first")
+    if (folder / FAST_GATE).exists():
+        # Starting afresh here would delete the second look's lines that the
+        # gate has kept.
+        raise SystemExit("fastgate has run, and the second look comes before it: go on with check")
+    for old in [*folder.glob("fastcheck_*.txt"), *out.glob("fix_fastcheck_*.txt")]:
+        old.unlink()
+    before = {int(n): t for n, t in json.loads((folder / FAST_BEFORE).read_text(encoding="utf-8"))["texts"].items()}
+    edits, *_ = _fast_edits(_fast_files(out, second_look=False), before)
+    now = {**before, **{n: lines for n, (lines, _, _) in edits.items()}}
+    pairs: dict[int, int] = {}
+    for f in sorted(out.glob("join_fast_*.txt")):
+        if FAST_JOIN_RE.match(f.name):
+            pairs |= {a: b for a, (b, _) in read_join_file(f).items()}
+    pairs |= {b: a for a, b in pairs.items()}
+    offered: dict[int, dict[str, str]] = {}
+    for f in sorted(folder.glob("fast_*.tsv")):
+        head, *rows_in = f.read_text(encoding="utf-8").splitlines()
+        for ln in rows_in:
+            if not ln.startswith("#"):
+                row = dict(zip(head.split("\t"), ln.split("\t")))
+                offered[int(row["n"])] = row
+    frame = _listen_frame(work)
+    order = [c.n for c in frame["by_start"] if c.n in now]
+    at = {n: i for i, n in enumerate(order)}
+    cues = sorted((n for n in edits if n in at), key=lambda n: at[n])
+    parts = []
+    # Parts of about the same length: never a last one of a few lines.
+    count = max(round(len(cues) / size), 1) if cues else 0
+    for k in range(count):
+        some, nn = cues[k * len(cues) // count : (k + 1) * len(cues) // count], f"{k + 1:02d}"
+        blocks = []
+        for n in some:
+            lines, why, _ = edits[n]
+            row, i = offered.get(n, {}), at[n]
+            was, to = "", ""
+            # A pair's row holds the numbers of both cues together.
+            if row.get("cps") and not row["with"]:
+                ms = int(row["chars"]) * 1000 / float(row["cps"])
+                was, to = f" ({row['cps']}/s)", f" ({_cps(_plain(lines), ms):.1f}/s)"
+            block = [f"#{n}", f"speaker: {row.get('speaker', '')}", f"src: {row.get('source', '')}"]
+            block += [f"en: {row['en']}"] if row.get("en") else []
+            block += [f"before{was}: " + " / ".join(before.get(n, [])), f"after{to}: " + " / ".join(lines)]
+            block += [f"most: {row['most']}"] if was else []
+            block += [f"left out: {why}"] if why else []
+            block += [f"shown with: {pairs[n]}"] if n in pairs else []
+            again = [m for m in frame["echo"].get(n, []) if m in edits]
+            block += ["same line as: " + ", ".join(map(str, again))] if again else []
+            block += [
+                f"{side}: {m}: " + " / ".join(now[m])
+                for side, j in (("prev", i - 1), ("next", i + 1))
+                if 0 <= j < len(order)
+                for m in [order[j]]
+            ]
+            blocks.append("\n".join(block) + "\n")
+        path = folder / f"fastcheck_{nn}.txt"
+        path.write_text("\n".join(blocks), encoding="utf-8")
+        parts.append({"file": str(path), "lines": len(some), "write_to": str(out / f"fix_fastcheck_{nn}.txt")})
+    return {"parts": parts, "lines": len(cues)}
+
+
 def fast_gate(work: Path) -> dict:
-    """Hold the condensers' edits and joins to the checks. An edit is
+    """Hold the condensers' edits and joins, and what the second look made
+    of them (`fast_check`), to the checks. An edit is
     dropped when its cue was not offered (`may` empty), when it is longer
     than before, or when it leaves content out (`#short:`) on a line that
-    read at CUT_CPS or less. A join is dropped when its pair was not
-    offered or `check` refuses it. Then, as `listengate` does, an edit or
+    read at CUT_CPS or less. Where the second look's line is refused, here
+    or by a check, its sentence goes back to the condensers' lines, and
+    those are tried. A sentence's edits stand or go together: half of one
+    beside the other wording says neither. A join is dropped when its pair
+    was not offered or `check` refuses it. Then, as `listengate` does, an edit or
     join whose cue, sentence group or repeat pair gains a hard fail or a
     new warning of a kind in GATE_WARNINGS is dropped, and the checks run
     again on what is left. The files are rewritten with what passes;
@@ -2575,28 +2966,52 @@ def fast_gate(work: Path) -> dict:
     offered = {tuple(p) for p in saved.get("offered", [])}
     out = work / "out"
     frame = _listen_frame(work)
-    edits: dict[int, list[str]] = {}
-    home: dict[int, Path] = {}
-    reasons: dict[int, str] = {}
+    files = _fast_files(out)
+    found, first, problems = _fast_edits(files, before)
+    # What the second look put back to the line before.
+    put_back = {n for n, was in first.items() if was and n not in found}
     dropped: dict[int, str] = {}
-    problems: list[str] = []
-    files = [f for f in sorted(out.glob("fix_fast_*.txt")) if FAST_FIX_RE.match(f.name)]
-    for f in files:
-        blocks, probs = srt.read_blocks(f)
-        problems += [f"{f.name}: {p}" for p in probs]
-        why = srt.read_reasons(f)
-        for n, lines in blocks.items():
-            if lines == before.get(n):
-                continue
-            edits[n], home[n] = lines, f
-            if n in why:
-                reasons[n] = why[n]
-            if n not in editable:
-                dropped[n] = "not a fast line"
-            elif len(_plain(lines)) > len(_plain(before.get(n, []))):
-                dropped[n] = "longer than before"
-            elif n in why and speeds.get(n, 0) <= CUT_CPS:
-                dropped[n] = f"left content out of a line at {CUT_CPS:.0f} chars/s or less"
+    first_kept: set[int] = set()
+
+    def refused(n: int) -> str | None:
+        lines, left_out, _ = found[n]
+        if n not in editable:
+            return "not a fast line"
+        if len(_plain(lines)) > len(_plain(before.get(n, []))):
+            return "longer than before"
+        if left_out and speeds.get(n, 0) <= CUT_CPS:
+            return f"left content out of a line at {CUT_CPS:.0f} chars/s or less"
+        return None
+
+    # The second look's edits on lines the condensers had left, refused.
+    gone: dict[int, str] = {}
+
+    def sentence(n: int) -> list[int]:
+        return frame["group"].get(n, [n])
+
+    def drop(n: int, why: str | None) -> None:
+        """Take the condensers' lines of this cue's sentence where the
+        second look's are refused. Without any to go back to, drop the
+        sentence's edits."""
+        back = {m for m in sentence(n) if m in first}
+        for m in back:
+            if was := first.pop(m):
+                found[m] = was
+                first_kept.add(m)
+            else:
+                gone[m] = why
+                del found[m]
+        put_back.difference_update(back)
+        if back:
+            why = next((w for m in sentence(n) if m in found and (w := refused(m))), None)
+        if why:
+            for m in sentence(n):
+                if m in found:
+                    dropped.setdefault(m, why)
+
+    for n in list(found):
+        if n in found and n not in dropped and (why := refused(n)):
+            drop(n, why)
     asked: dict[int, tuple[int, int]] = {}
     jhome: dict[int, Path] = {}
     jdropped: dict[int, str] = {}
@@ -2606,15 +3021,25 @@ def fast_gate(work: Path) -> dict:
             asked[a], jhome[a] = pair, f
             if (a, pair[0]) not in offered:
                 jdropped[a] = "not a pair the part offered"
+
+    def kept_lines() -> dict[int, list[str]]:
+        return {n: lines for n, (lines, _, _) in found.items() if n not in dropped}
+
     base = run_checks(work, before, write=False, joins={})
+    known = _tied_only(base["warnings"], before, frame)
     res = base
     passes = 0
-    for _ in range(3):
-        live = {n: t for n, t in edits.items() if n not in dropped}
+    for last in (False, False, False, True):
+        live = kept_lines()
+        now = {**before, **live}
         joins = {a: p for a, p in asked.items() if a not in jdropped}
-        res = run_checks(work, {**before, **live}, write=False, joins=joins)
+        res = run_checks(work, now, write=False, joins=joins)
         passes += 1
         changed = False
+        # The cues whose condenser's line the next pass tries.
+        tried: set[int] = set()
+        if last:
+            first.clear()
         for x in res["joins"]["refused"]:
             a = x["cues"][0]
             if a in joins and a not in jdropped:
@@ -2622,11 +3047,20 @@ def fast_gate(work: Path) -> dict:
                 changed = True
         member = {m: a for a, (b, _) in joins.items() for m in (a, b)}
         new = [(x, f"hard fail: {x['check']}") for x in _new_issues(base["hard"], res["hard"], None)]
-        new += [(x, x["check"]) for x in _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS)]
+        new += [(x, x["check"]) for x in _new_issues(known, _tied_only(res["warnings"], now, frame), GATE_WARNINGS)]
         for x, why in new:
-            for m in _blame(x, live, before, frame):
-                if m not in dropped:
-                    dropped[m] = why
+            hit = _blame(x, live, before, frame)
+            again = {m for m in hit if m in tried or any(k in first for k in sentence(m))}
+            if again:
+                for m in again:
+                    if m not in tried:
+                        drop(m, why)
+                        tried.update(sentence(m))
+                changed = True
+                continue
+            for m in hit:
+                if m in found and m not in dropped:
+                    drop(m, why)
                     changed = True
             n = x["cue"]
             near = {n, *frame["group"].get(n, []), *frame["echo"].get(n, [])} if n is not None else set(member)
@@ -2636,12 +3070,24 @@ def fast_gate(work: Path) -> dict:
                     changed = True
         if not changed:
             break
-    live = {n: t for n, t in edits.items() if n not in dropped}
+    live = kept_lines()
+    now = {**before, **live}
+    home = {n: f for n, (_, _, f) in found.items()}
+    reasons = {n: why for n, (_, why, _) in found.items() if why}
     joins = {a: p for a, p in asked.items() if a not in jdropped}
     if changed:
         # The last pass still dropped something: count what is kept.
-        res = run_checks(work, {**before, **live}, write=False, joins=joins)
+        res = run_checks(work, now, write=False, joins=joins)
         passes += 1
+    # A second run finds the files as the first one left them: what that one
+    # dropped and put back still counts.
+    gate_file = work / FAST_DIR / FAST_GATE
+    earlier = json.loads(gate_file.read_text(encoding="utf-8")) if gate_file.exists() else {}
+    dropped = {**{n: why for why, cues in earlier.get("dropped", {}).items() for n in cues}, **gone, **dropped}
+    dropped = {n: why for n, why in dropped.items() if n not in live}
+    jdropped = {**{a: why for why, cues in earlier.get("joins_dropped", {}).items() for a in cues if a not in joins}, **jdropped}
+    first_kept |= set(earlier.get("first_kept", []))
+    put_back |= set(earlier.get("put_back", []))
     for f in files:
         blocks = {n: t for n, t in live.items() if home[n] == f}
         f.write_text(
@@ -2659,14 +3105,20 @@ def fast_gate(work: Path) -> dict:
     joins_by_reason: dict[str, list[int]] = {}
     for a, why in sorted(jdropped.items()):
         joins_by_reason.setdefault(why, []).append(a)
-    left = _new_issues(base["hard"], res["hard"], None) + _new_issues(base["warnings"], res["warnings"], GATE_WARNINGS)
+    left = _new_issues(base["hard"], res["hard"], None)
+    left += _new_issues(known, _tied_only(res["warnings"], now, frame), GATE_WARNINGS)
     gate = {
-        "edits": len(edits),
+        "edits": len(found.keys() | dropped.keys()),
         "kept": len(live),
         "kept_cues": sorted(live),
         "cut": sorted(n for n in live if n in reasons),
+        # What the second look changed: lines worded anew, and old lines back.
+        "reworded": sorted(n for n in live if FAST_FIX_RE.match(home[n].name)[1]),
+        "put_back": sorted(put_back - set(live)),
+        # The second look's line was refused, the condenser's stands.
+        "first_kept": sorted(first_kept & set(live)),
         "dropped": by_reason,
-        "joins_asked": len(asked),
+        "joins_asked": len(asked.keys() | jdropped.keys()),
         "joins_kept": [[a, b] for a, (b, _) in sorted(joins.items())],
         "joins_dropped": joins_by_reason,
         "passes": passes,
@@ -2675,7 +3127,7 @@ def fast_gate(work: Path) -> dict:
         "after": _speed_counts(res["shown"]),
         "file_problems": problems,
     }
-    (work / FAST_DIR / FAST_GATE).write_text(json.dumps(gate, indent=1), encoding="utf-8")
+    gate_file.write_text(json.dumps(gate, indent=1), encoding="utf-8")
     return gate
 
 
@@ -3428,6 +3880,9 @@ def main(argv: list[str] | None = None) -> None:
     fp = sub.add_parser("fastparts")
     fp.add_argument("--work", type=result.path, required=True)
     fp.add_argument("--size", type=int, default=FAST_PART_CUES, help="cues per part, about")
+    fk = sub.add_parser("fastcheck")
+    fk.add_argument("--work", type=result.path, required=True)
+    fk.add_argument("--size", type=int, default=FAST_CHECK_EDITS, help="shortened lines per part, about")
     sub.add_parser("fastgate").add_argument("--work", type=result.path, required=True)
     fr = sub.add_parser("fixround")
     fr.add_argument("--work", type=result.path, required=True)
@@ -3454,6 +3909,8 @@ def main(argv: list[str] | None = None) -> None:
         result.emit(listen_check(a.work), a.result)
     elif a.cmd == "fastparts":
         result.emit(fast_parts(a.work, a.size), a.result)
+    elif a.cmd == "fastcheck":
+        result.emit(fast_check(a.work, a.size), a.result)
     elif a.cmd == "fastgate":
         result.emit(fast_gate(a.work), a.result)
     elif a.cmd == "fixround":

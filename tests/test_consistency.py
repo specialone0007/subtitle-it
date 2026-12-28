@@ -768,6 +768,31 @@ def test_a_bible_line_cut_over_other_cues_each_time_is_matched_as_a_whole(tmp_pa
     assert repeated(w) == {}
 
 
+def test_only_a_later_change_may_leave_the_bibles_turkish_at_every_place(tmp_path: Path):
+    english = ["Hello there.", "Fair winds to you.", "Hold on.", "Fair winds to you.", "Okay."]
+    tr = ["Merhaba.", "Yolun açık olsun.", "Dur.", "Yolun açık olsun!", "Peki."]
+    w = make_work(tmp_path, english, tr)
+    (w / "bible.md").write_text('## Repeated lines\n- "Fair winds to you" (2; 4) → "Rüzgârın bol olsun"\n', encoding="utf-8")
+    # The translators left the bible's words at both places.
+    assert sorted(repeated(w)) == [2, 4]
+    # A listener's better line, written at both, is still one line.
+    for name in ("fix_listen_01.txt", "fix_fast_01.txt"):
+        (w / "out" / name).write_text("2\nYolun açık olsun.\n\n4\nYolun açık olsun!\n", encoding="utf-8")
+        assert repeated(w) == {}
+        (w / "out" / name).unlink()
+    # The meaning check put the old lines back: they are the translators' again.
+    listened = "2\nDenizin sakin olsun.\n\n4\nDenizin sakin olsun!\n"
+    assemble.listen_parts(w, size=50)
+    (w / "out" / "fix_listen_01.txt").write_text(listened, encoding="utf-8")
+    assert repeated(w) == {}
+    (w / "out" / "fix_listencheck.txt").write_text(listened.replace("Denizin sakin", "Yolun açık"), encoding="utf-8")
+    assert sorted(repeated(w)) == [2, 4]
+    for name in ("fix_listen_01.txt", "fix_listencheck.txt"):
+        (w / "out" / name).unlink()
+    (w / "out" / "fix_r1_01.txt").write_text("4\nRüzgârın bol olsun!\n", encoding="utf-8")
+    assert sorted(repeated(w)) == [2]
+
+
 def test_every_cue_of_the_place_to_match_is_told_to_keep_its_wording(tmp_path: Path):
     english = ["Hello there.", "Fair winds,", "and a calm sea to you.", "Hold on.", "Fair winds, and a calm sea to you.", "Okay."]
     tr = ["Merhaba.", "Rüzgârın bol,", "denizin sakin olsun.", "Dur.", "Denizin sakin, rüzgârın bol olsun.", "Peki."]

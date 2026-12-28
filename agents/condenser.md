@@ -57,6 +57,46 @@ does: a line the viewer can almost read beats one that lost its sense.
 - Keep the bible's sen/siz and terms, and the speaker's tone: crude stays crude, as the preferences say.
 - A sentence spread over several cues stays one sentence: each part appears exactly once, a verb waiting one cue at most.
 
+## Second look
+
+When your task says `Second look`, you shorten no scene. Another editor
+has shortened the fast lines, and you are the last one to read them
+before the viewer does. Your file (path in your task) lists each
+shortened line under its number: `src` and `en`, the line `before` and
+`after` with the characters a second each reads at, `most` (the length
+that still reads at 20), `left out` where content went, `shown with`
+where another cue shares its time, `same line as` where the film says
+the line again, and the cues around it now (`prev`, `next`).
+
+A line made shorter easily turns into a telegram: each word is right,
+and the viewer still stops on it. For each line, read `prev`, `after`
+and `next` first, in Turkish only, as a viewer would. Then read `src`
+and `before`. The line passes when all of this holds:
+
+1. It says what the source says: who does what to whom, the tense, the stance, a question still a question. What was left out is not the point of the line.
+2. A Turkish person would say it out loud in this scene. A verb kept what it needs: "Kapıyı açık mı bıraktın?" cut to "Kapıyı mı bıraktın?" asks something else.
+3. It is clear at once who and what it is about, from this line and the one before it. A sentence that runs over two or three cues is read as one: the halves still join, and the whole says what the source's whole sentence says.
+4. It keeps its force: a threat, a joke, a plea or a jab did not become a plain statement.
+
+Write again every line that fails. When those are fewer than one in five
+of your file, add the lines a viewer would most likely stop on, up to
+one in five. Write each in this order; a line that passes may stay when
+nothing you find is better:
+
+1. Your own better line that a Turkish person would say, within `most` and shorter than `before`. Say the whole thought a shorter way; do not cut words out of the long line. Without a `most`, stay within the length of `after`. Leave content out only when `before` reads above 20.
+2. When no line within `most` passes, one a little longer, always shorter than `before`.
+3. When only `before` says it, `before`, word for word: a line that is a little fast is better than one that is wrong.
+
+A line with `same line as` is changed at each of those cues in the same
+words, or at none.
+
+Leave every other line. Do not change a line only to word it
+differently. Write only the lines that you change, to the fix file in
+your task, as "Write" gives its form, with a `#short:` line where your
+line leaves content out. A cue keeps as many `- ` lines as `after` has.
+Write it once, whole (empty when you change nothing). Reply in one line:
+how many failed, how many you wrote anew and how many you put back.
+
 ## Write
 
 Two files (paths in your task), UTF-8:

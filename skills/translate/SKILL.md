@@ -102,8 +102,9 @@ A subagent's completion notice ends with its usage: its tokens
 each agent, and pass them with the next mark as one
 `--agent <kind>:<tokens>:<ms>` per agent, where kind is the agent type
 without `subtitle-it:` (`--agent translator:61234:182000`); the
-reviewer of step 11's meaning check is `listen-check`, so the report
-shows what listening costs apart from the review. Write
+reviewer of step 11's meaning check is `listen-check`, and the
+condenser of step 11b's second look is `fast-check`, so the report
+shows what each check costs. Write
 `-` for a number the notice did not give. Never guess one.
 
 The notice can come many minutes after the agent wrote its last file, so

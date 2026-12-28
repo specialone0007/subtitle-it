@@ -127,6 +127,7 @@ def test_the_meaning_check_is_counted_apart_from_the_reviewers(tmp_path: Path):
     folder = Path(__file__).resolve().parents[1] / "skills" / "translate"
     skill = "\n".join(p.read_text(encoding="utf-8") for p in sorted(folder.rglob("*.md")))
     assert "meaning check is `listen-check`" in skill
+    assert "second look is `fast-check`" in skill.replace("\n", " ")
     marks(
         tmp_path,
         ("2026-11-12T20:00:00+01:00", "listen", ["reviewer:40000:80000"]),
