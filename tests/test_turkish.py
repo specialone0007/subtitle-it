@@ -128,3 +128,19 @@ def test_check_warns_on_every_fast_line_and_on_accent_slips(tmp_path: Path):
     # warning stands anyway, since the viewer reads Turkish.
     assert (2, "reading speed") in warned
     assert (1, "reading speed") not in warned
+
+
+@pytest.mark.parametrize(
+    ("text", "sound"),
+    [
+        ("Şey, feribot gitti.", True),
+        ("<i>- Ah! Mara!</i>", True),
+        ("Neyse, feribot gitti.", True),
+        ("Neyse ki feribot gitmemiş.", False),
+        ("Feribot gitti.", False),
+        ("Oğlum nerede?", False),
+        ("", False),
+    ],
+)
+def test_a_text_that_opens_with_a_sound(text: str, sound: bool):
+    assert turkish.opens_with_sound(text) is sound

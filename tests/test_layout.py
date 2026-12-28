@@ -576,6 +576,60 @@ def test_goodbye_follows_kept_songs_and_on_screen_text():
     assert shown[6].lines == BYE and shown[6].ts == "00:01:36,000 --> 00:01:40,000"
 
 
+def test_the_second_speaker_shows_when_they_start_to_speak():
+    lines = ["- Feribot kaçta kalkıyor?", "- Yedide."]
+    slot = layout.Slot(0, 4000, 34, shown_start=0, shown_end=4000)
+    parts = layout.in_turn(slot, lines, 2500, None, 80)
+    assert [(p.start, p.end, p.lines) for p in parts] == [(0, 2500, lines[:1]), (2500, 4000, lines)]
+    # Soon after the first line, both show at once.
+    assert layout.in_turn(slot, lines, layout.IN_TURN_MS - 1, None, 80) is None
+    # Said near the end: longer into the silence, never into the next cue.
+    slot = layout.Slot(0, 3000, 52, shown_start=0, shown_end=3000)
+    lines = [lines[0], "- Yedide, ama erken gel."]
+    need = layout.read_ms(24)
+    parts = layout.in_turn(slot, lines, 1900, None, 80)
+    assert [(p.start, p.end) for p in parts] == [(0, 1900), (1900, 1900 + need)]
+    # No silence after it: the second line comes sooner instead.
+    parts = layout.in_turn(slot, lines, 1900, 3080, 80)
+    assert [(p.start, p.end) for p in parts] == [(0, 3000 - need), (3000 - need, 3000)]
+    # The first line would be alone for less than a second.
+    slot = layout.Slot(0, 2200, 52, shown_start=0, shown_end=2200)
+    assert layout.in_turn(slot, lines, 1900, 2280, 80) is None
+
+
+def test_an_answer_shown_later_never_runs_into_the_next_cue():
+    lines = ["- Hangi feribot?", "- Sonuncusu."]
+    slots = [layout.Slot(1000, 5000, 28), layout.Slot(5100, 6100, 42)]
+    layout.schedule(slots, 80)
+    # The first cue ended sooner, so the fast one after it can start sooner.
+    assert slots[0].shown_end < 5000 and slots[1].shown_start < 5000
+    parts = layout.in_turn(slots[0], lines, 3500, slots[1].shown_start, 80)
+    assert parts[-1].end == slots[0].shown_end == slots[1].shown_start - 80
+
+
+def test_a_cue_that_waits_stays_a_second_on_screen():
+    # Short enough to read in 0.6 s, and its first word comes 0.4 s before its end.
+    slot = layout.Slot(1000, 4000, 10)
+    assert layout.later_start(slot, 3600, None, 80) == 4000 - layout.MIN_SHOWN_MS
+
+
+def test_a_swap_in_a_line_shown_twice_is_learned_once(tmp_path: Path):
+    work = tmp_path / "work"
+    work.mkdir()
+    before = _cues((0, 2000), (2000, 4000), (5000, 7000), (7000, 9000))
+    for c, lines in zip(before, (["- Peki."], ["- Peki.", "- Git."], ["- Tamam."], ["- Tamam.", "- Peki."])):
+        c.lines[:] = lines
+    srt.write(work / "delivered.tr.srt", before)
+    for c in before[:2]:
+        c.lines[0] = "- Olur."
+    srt.write(tmp_path / "film.srt", before)
+    cues = {str(d): {"cue": (d + 1) // 2, "part": 2 - d % 2, "of": 2} for d in range(1, 5)}
+    (work / assemble.DELIVERED_MAP_FILE).write_text(json.dumps({"cues": cues, "sound_only": []}), encoding="utf-8")
+    (work / "delivered.json").write_text(json.dumps({"delivered_to": str(tmp_path / "film.srt")}), encoding="utf-8")
+    d = learn.diff(work)
+    assert d["cues_edited"] == 2 and d["repeated_swaps"] == []
+
+
 def test_credit_map_numbers_the_draft_around_a_goodbye_that_is_not_last():
     cue_map = {"cues": {str(d): {"cue": d + 10} for d in range(1, 5)}, "sound_only": [7]}
     moved = assemble.credit_map(cue_map, [1, 4])

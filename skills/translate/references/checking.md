@@ -41,7 +41,9 @@ The check also lays out each cue as it will be shown: at most 2 lines of
 42 characters, and in a two-speaker cue one line per speaker. A
 two-speaker cue that does not fit is split into one cue per speaker when
 each part lasts at least a second and stays at 17 characters a second or
-less; its result counts them in `split_cues`. A cue whose Turkish reads
+less; its result counts them in `split_cues`. When the second speaker
+starts at least 1.4 seconds after the cue shows, the first line shows
+alone until then; its result counts these in `in_turn_cues`. A cue whose Turkish reads
 above 17 characters a second stays on screen into the silence after it:
 at most half a second longer, the file's usual gap before the next cue
 kept, 7 seconds on screen at most. Its reading speed is measured over
@@ -50,7 +52,10 @@ above 17 starts up to half a second sooner: into the silence before it,
 and into the spare time of a slower cue before it, which then ends sooner
 but still reads at 17 at most and stays a second on screen; a line whose
 words line timing heard starts at most a quarter second before them. Its
-result counts these in `led_cues`. Two cues back to back, a quarter of a
+result counts these in `led_cues`. When the source opens with a sound
+("Uh, well, ...") that the Turkish leaves out, the cue waits for the
+first word it translates, as long as it can still be read; its result
+counts these in `opener_cues`. Two cues back to back, a quarter of a
 second apart at most, are shown as one cue when the faster of the two
 reads above 17, one cue reads slower than it, and who speaks is known: one speaker's sentence
 runs on, both cues carry a speaker's name, or step 11b names the pair. Its

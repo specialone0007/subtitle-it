@@ -44,7 +44,8 @@ default preferences.md beside the backups folder), so a delivery run by
 hand credits the same name as the skill's. A --prefs file that is not
 there stops the delivery.
 W/cue_map.json maps each draft number to the timing file's cue (and a
-pair shown as one to its first cue, the other `with` it); `deliver`
+pair shown as one to its first cue, the other `with` it; `opens` is the
+time of the word a cue waits for); `deliver`
 writes it as W/delivered_map.json, numbered around the credit cues,
 which are listed under "credits", and `where` answers
 from it which delivered cues and times a timing cue became.
@@ -111,6 +112,7 @@ import result  # noqa: E402
 import retime  # noqa: E402
 import sources  # noqa: E402
 import srt  # noqa: E402
+import transcribe  # noqa: E402
 import turkish  # noqa: E402
 
 MAX_LINE = layout.MAX_LINE
@@ -416,13 +418,16 @@ def lay_out(
     sound_only: list[int],
     why: dict[int, str] | None = None,
     together: dict[int, list[int]] | None = None,
+    opens: dict[int, int] | None = None,
 ) -> tuple[list[srt.Cue], dict]:
     """The cues as delivered, numbered from 1 in the order of `kept`, the
     order they are shown in, and the map from each delivered number to the
     timing file's cue. A cue the layout split
     becomes several delivered cues, each with its part number. A pair
     shown as one (`together`, by its first cue) is one delivered cue, which
-    the map leads to its first cue and lists the other `with`. A cue keeps
+    the map leads to its first cue and lists the other `with`. A cue that
+    waits for the first word it translates (`after_opener`) has the time of
+    that word in the map (`opens`). A cue keeps
     each end of its timestamp line exactly as written unless that end moved
     (`layout.schedule`)."""
     together = together or {}
@@ -449,6 +454,8 @@ def lay_out(
             where[str(n)] = {"cue": c.n} if len(pieces) == 1 else {"cue": c.n, "part": k, "of": len(pieces)}
             if c.n in together:
                 where[str(n)]["with"] = together[c.n][1:]
+            if opens and c.n in opens:
+                where[str(n)]["opens"] = opens[c.n]
     # `sound_only` lists every cue left out, whatever the reason; `why`
     # names the reason for the ones that are not sound descriptions.
     cue_map = {"cues": where, "sound_only": sound_only, "why": {str(n): w for n, w in (why or {}).items()}}
@@ -1026,6 +1033,41 @@ def shown_cues(
     return out, {"asked": len(asked), "applied": applied, "refused": refused}
 
 
+def after_opener(source: list[str], tr: list[str], words: list[tuple[str, int | None]]) -> int | None:
+    """When the first word that a line's Turkish `tr` translates is said,
+    when the source opens with a sound ("Uh, well, ...") that the Turkish
+    leaves out; None for any other line. `words` are the line's own, with
+    their times (`retime.heard_words`). In a cue that shows two speakers
+    the first one must say more than the sound."""
+    if turkish.opens_with_sound(" ".join(tr)):
+        return None
+    own = srt.turns(source)[0] if srt.dash_lines(tr) >= 2 else source
+    line = srt.Cue(n=0, start=0, end=0, ts="", lines=own)
+    return retime.after_openers(transcribe.cue_text(line), words[: len(transcribe.cue_words(line))])
+
+
+def second_voice(
+    u: Shown, source: dict[int, list[str]], words: dict[int, list[tuple[str, int | None]]], starts: dict[int, int]
+) -> int | None:
+    """When the second of two speakers shown as one cue starts to speak, on
+    the first word their Turkish says (`after_opener`); None for any other
+    cue, and when no reading could tell. The second cue of a pair that was
+    not heard is taken to start with its words."""
+    if srt.dash_lines(u.lines) != 2:
+        return None
+    own = words.get(u.cues[-1], [])
+    if len(u.cues) == 2:
+        lines, at = source[u.cues[1]], own[0][1] if own else starts[u.cues[1]] + retime.LEAD_MS
+    else:
+        turns = srt.turns(source[u.cues[0]])
+        if len(turns) != 2:
+            return None
+        said = len(transcribe.cue_words(srt.Cue(n=0, start=0, end=0, ts="", lines=turns[0])))
+        lines, own = turns[1], own[said:]
+        at = own[0][1] if own else None
+    return after_opener(lines, u.lines[-1:], own) or at
+
+
 def burned_runs(work: Path) -> list[tuple[int, int]]:
     """The times subtitles burned into the picture show, once someone has
     confirmed them (`burned.py`); none before that."""
@@ -1289,17 +1331,44 @@ def run_checks(
         )
         for u in shown_list
     ]
+    # A line whose Turkish leaves out the "Uh" the source opens with waits
+    # for its first translated word. A cue that must be split into one part
+    # per speaker needs all its time.
+    heard_words = retime.heard_words(work, timing)
+    source = {c.n: c.lines for c in kept}
+    opens: dict[int, int] = {}
+    in_time = sorted(range(len(slots)), key=lambda k: slots[k].start)
+    for i, k in enumerate(in_time):
+        first, slot = shown_list[k].cues[0], slots[k]
+        at = after_opener(source[first], shown_list[k].lines, heard_words.get(first, []))
+        if at is None or not layout.one_part(shown_list[k].lines):
+            continue
+        after = slots[in_time[i + 1]].start if i + 1 < len(in_time) else None
+        start = layout.later_start(slot, at - retime.LEAD_MS, after, gap)
+        if start > slot.start:
+            slot.start, slot.said, opens[first] = start, at, at
     for k, run in burned_slots(slots, burned_runs(work)).items():
         slots[k].burned = run
     layout.schedule(slots, gap)
     burned = sum(s.burned is not None for s in slots)
     extended = led = 0
+    turned: set[int] = set()
+    order = sorted(range(len(slots)), key=lambda k: slots[k].shown_start)
+    next_shown = {a: slots[b].shown_start for a, b in zip(order, order[1:])}
+    starts = {c.n: c.start for c in kept}
     shown_info: list[dict] = []
-    for u, slot in zip(shown_list, slots):
+    for k, (u, slot) in enumerate(zip(shown_list, slots)):
         first = u.cues[0]
+        parts[first], why = layout.plan(slot.shown_start, min(u.end, slot.shown_end), u.lines, gap, slot.shown_end)
+        # The second of two speakers waits for their own words.
+        second = second_voice(u, source, heard_words, starts) if why is None and len(parts[first]) == 1 else None
+        if second is not None:
+            turns = layout.in_turn(slot, parts[first][0].lines, second - retime.LEAD_MS, next_shown.get(k), gap)
+            if turns:
+                parts[first], slot.shown_end = turns, turns[-1].end
+                turned.add(first)
         extended += slot.shown_end > u.end
         led += slot.shown_start < u.start
-        parts[first], why = layout.plan(slot.shown_start, min(u.end, slot.shown_end), u.lines, gap, slot.shown_end)
         if why:
             tr = texts[first]
             long = [ln for ln in tr if len(srt.strip_tags(ln)) > MAX_LINE]
@@ -1510,10 +1579,10 @@ def run_checks(
     together = {u.cues[0]: u.cues for u in shown_list if len(u.cues) > 1}
     if not write:
         if not missing and not any(x["check"] == "file format" for x in hard):
-            shown, _ = lay_out(kept, texts, parts, sorted(sound_only), left_why, together)
+            shown, _ = lay_out(kept, texts, parts, sorted(sound_only), left_why, together, opens)
         draft = None
     elif not missing and not any(x["check"] == "file format" for x in hard):
-        shown, cue_map = lay_out(kept, texts, parts, sorted(sound_only), left_why, together)
+        shown, cue_map = lay_out(kept, texts, parts, sorted(sound_only), left_why, together, opens)
         srt.write(work / "draft.tr.srt", shown)
         (work / MAP_FILE).write_text(json.dumps(cue_map, indent=1), encoding="utf-8")
         back, _ = srt.parse(work / "draft.tr.srt")
@@ -1546,9 +1615,11 @@ def run_checks(
         # Cues whose dash count a translator's or reviewer's flag overruled.
         "speaker_flags_overruled": overruled,
         "delivered_cues": len(shown),
-        "split_cues": sum(1 for p in parts.values() if len(p) > 1),
+        "split_cues": sum(1 for n, p in parts.items() if len(p) > 1 and n not in turned),
+        "in_turn_cues": len(turned),
         "extended_cues": extended,
         "led_cues": led,
+        "opener_cues": len(opens),
         "burned_cues": burned,
         "joined_cues": len(together),
         "joins": join_info,
@@ -3302,8 +3373,10 @@ def _summary(result: dict) -> dict:
         "speaker_flags_overruled": result["speaker_flags_overruled"],
         "delivered_cues": result["delivered_cues"],
         "split_cues": result["split_cues"],
+        "in_turn_cues": result["in_turn_cues"],
         "extended_cues": result["extended_cues"],
         "led_cues": result["led_cues"],
+        "opener_cues": result["opener_cues"],
         "burned_cues": result["burned_cues"],
         "joined_cues": result["joined_cues"],
         "joins_refused": result["joins"]["refused"],

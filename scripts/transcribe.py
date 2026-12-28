@@ -240,10 +240,15 @@ def tokens(text: str) -> list[str]:
     return WORD_RE.findall(text.replace("’", "'").replace("‘", "'").casefold())
 
 
+def cue_text(c: srt.Cue) -> str:
+    """What a cue says, as one text: sound descriptions, speaker labels and
+    tags out."""
+    return srt.strip_tags(" ".join(srt.strip_hi(c.lines, True)[0]))
+
+
 def cue_words(c: srt.Cue) -> list[str]:
-    """The words a cue says: sound descriptions, speaker labels, dialogue
-    dashes and tags out. A song line counts as saying nothing."""
-    text = srt.strip_tags(" ".join(srt.strip_hi(c.lines, True)[0]))
+    """The words of `cue_text`. A song line counts as saying nothing."""
+    text = cue_text(c)
     if "♪" in text or "♫" in text:
         return []
     return tokens(text)

@@ -123,19 +123,20 @@ A file can fit the film as a whole while single cues start a second or more befo
 | `align.py read` takes each cue's words and asks a speech model where in the film they are said. A film in English is read by two models that were trained apart. A cue counts as *heard* when they agree, or when Whisper backs one of them. The rows on the second and the first listen add two more ways | One model alone is sometimes wrong and sure of itself |
 | Every script that listens takes the audio track marked with the language it was given. With none marked, it takes the video's default track, or else the first (`sources.audio_track`) | A video can hold a dub, and often lists it first |
 | In a film in any language, a scene that runs late is moved back first (`retime.scene_times`) | Every later step then looks close to where the words are said |
-| In an English film, both models then listen again, only close to each cue. Each gives its own answer, and the two together give a third. The cues that the first listen left unsure go to a vote (`retime.vote`) | Where people talk over each other, the first listen often lands on someone else's words |
+| In an English film, both models then listen again, only close to each cue. Each gives its own answer, and the two together give a third. The cues that the first listen left unsure go to a vote (`retime.vote`). In that vote, a start that the subtitle files in other languages share counts for a later time | Where people talk over each other, the first listen often lands on someone else's words. The other files show which of two readings is right |
 | For a cue shown a second or two after its words, the first listen counts alone, when both models are sure and the line is long enough | Its words are out of the second listen's reach |
 | When the transcript hears a cue's opening just before the place the models found, the cue starts there (`retime.said_twice`) | An actor may say "No, no, we can't" where the subtitle writes one "No", and the models often find the second one |
 | The end of a cue needs a second witness: its own last word in the transcript, or another reading (`retime.backed_ends`) | A model may place the last letters on a sound seconds later, and the cue would stay up in silence |
-| A cue that the file keeps up long after its speech, over an empty screen, ends sooner (`retime.lingering`) | Nothing is being said any more |
+| A cue that the file keeps up at least a second longer than its speech and a slow reader need ends sooner (`retime.lingering`). It keeps its time when any reading still hears it after that | Nothing is being said any more |
 | A heard cue may start a little early. It starts late only when the cue before it has no more time to give: a heard one stays until it can be read, and any other gives up 0.6 seconds or a third of its time at most | Late is the worst kind: the viewer hears the line before they can read it |
 | For a cue that was not heard, `retime.py plan` compares two sources: where Whisper heard its words, and which start the subtitle files in other languages share | Neither is certain enough alone |
 | For those cues, a start that the other files share is never overruled, unless the cue and its words do not meet at all | A subtitler may show a line early on purpose, on a picture cut |
+| A cue that nothing in the soundtrack placed goes to the start that the other files share. This happens only in a film where they are right for 9 of 10 heard cues, and never past a word that Whisper heard (`retime.by_tracks`). It starts sooner than that when it would have no time to be read | A noisy scene hides the words, but in some films the other files start each line exactly on them |
 | A move that rests on these two sources is given up when a neighbour would lose its room | The cue next to it must stay readable |
 
 **Measured.** On one 2026 film, before the second listen was added, line timing placed 1,778 of 2,047 spoken cues. Of those, cues that start on time went from 41% to 98%, late ones from 347 to 11 and early ones from 446 to 1. On time means from 250 ms before the words to 50 ms after them, and late means more than 150 ms after them.
 
-**On your films.** Reading the soundtrack takes about 6 minutes on a graphics card. `retime.py check` measures the delivered file of every run, and the report counts late and early cues apart.
+**On your films.** Reading the soundtrack takes about 6 minutes on a graphics card. `retime.py check` measures the delivered file of every run, and the report counts late and early cues apart. It also names the cues that nothing could confirm, because no count of late and early cues speaks for them.
 
 ### Step 2: Read Text on the Screen
 
@@ -320,6 +321,8 @@ The last part of the check, `layout.py`, lays out every cue as it is shown.
 | --- | --- |
 | A break moves to where Turkish reads well | A word such as "diye" leans on the word before it, so it cannot start a line |
 | When a cue has two speakers and one of their lines is over 42 characters, it is split at the speaker change. Each part gets its share of the time, a second at least, and must read at 17 characters a second or less. A cue that cannot be split this way fails the check | Two lines of 42 characters are the most a cue can hold |
+| A cue whose source opens with "Uh", "Oh" or "Well" and a comma or another mark waits for the next word when the Turkish leaves that sound out (`assemble.after_opener`). It never waits so long that it reads above 17 characters a second or stays less than a second. A cue that must be split into one part per speaker does not wait | An actor may say "Uh..." and think for two seconds. The whole answer would be on screen before it is said |
+| A cue with a line per speaker shows the second line when that speaker starts to speak, if that is at least 1.4 seconds after the cue shows (`layout.in_turn`). The first line stays under it. The second line comes sooner when it needs the time to stay a second and read at 17 characters a second, and the first line is alone for a second at least | An answer must not be read before it is given. On four films this changes 1 to 3 cues in every 100, most of them a short reply that stood on screen up to 2 seconds before it was said |
 | Some videos have subtitles burned into the picture, for lines in another language. A cue said over them is shown for as long as they are, 7 seconds at most | The Turkish, or the box a TV draws behind it, covers them |
 | The run looks at a sheet of the frames that `burned.py` found before any cue moves | A still shot of a bright shape can look like text |
 
@@ -337,7 +340,7 @@ One speaker's joined text stands on two lines, and two speakers get a dash line 
 
 | File | Leads From | To |
 | --- | --- | --- |
-| `cue_map.json` | Each cue of the draft, which is numbered from 1 | The work folder's cue. Two cues shown as one lead to the first, and the other is listed under `with` |
+| `cue_map.json` | Each cue of the draft, which is numbered from 1 | The work folder's cue, and which `part` of it this is when it is shown in more than one. Two cues shown as one lead to the first, and the other is listed under `with`. A cue that waits for its first translated word has the time of that word under `opens` |
 | `delivered_map.json` | Each cue of the delivered file | The work folder's cue |
 
 The delivered numbers move up by one when step 12 adds a greeting at the top. Every other file in the work folder uses the work folder's numbers, which differ from the timing file's once a sign or title card is added. `assemble.py where` turns a work folder number into its delivered number and time.

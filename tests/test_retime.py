@@ -6,7 +6,8 @@ import pytest
 
 import retime
 import srt
-from retime import ALONE, BOTH, CARRIED, DRIFT, HEARD, Reading
+import transcribe
+from retime import ALONE, BOTH, CARRIED, DRIFT, HEARD, TRACKS, Reading
 from transcribe import Word
 
 # Each word of the invented speech below takes 200 ms, with 50 ms to the next.
@@ -451,13 +452,14 @@ def test_a_line_shown_after_it_is_said_goes_to_just_before_its_speech():
     cues = _moved(said, 10, 400)
     plan = retime.plan(cues, _speech(said), [], _sound(said))
     assert _changed(plan) == {10: (said[9].start - retime.LEAD_MS, cues[9].end, HEARD)}
-    assert plan["moved"] == {HEARD: 1, DRIFT: 0, BOTH: 0, ALONE: 0, CARRIED: 0}
+    assert plan["moved"] == {HEARD: 1, DRIFT: 0, BOTH: 0, ALONE: 0, CARRIED: 0, TRACKS: 0}
     assert plan["sound"] == {"lines": 40, "models_agree": 40, "one_model_and_whisper": 0, "whisper_ahead_ms": 0, "said_twice": 0}
     assert plan["heard"][9] == {
         "n": 10,
         "words": "line number 10 goes to room 10",
         "start": said[9].start,
         "end": said[9].start + 1700,
+        "at": [],
     }
 
 
@@ -501,11 +503,12 @@ def test_a_reading_far_from_the_line_needs_whisper_even_when_two_models_agree():
     assert 10 not in retime.hear(cues, _sound(said), {n: r for n, r in speech.items() if n != 10})[0]
 
 
-def _voted(shown_off, first, second, whisper=False, text=None):
+def _voted(shown_off, first, second, whisper=False, text=None, tracks=None):
     """Where the plan puts line 10, shown `shown_off` ms from its speech.
     `first` gives the (ms from its speech, score) of each model's first
     reading and `second` the same by the reader's name. Its words are in
-    the transcript only with `whisper`."""
+    the transcript only with `whisper`. In `tracks` other languages start
+    it that many ms from its speech, and every other line on its own."""
     said = _film(gap=12_000)
     at = said[9].start
     if text:
@@ -515,7 +518,9 @@ def _voted(shown_off, first, second, whisper=False, text=None):
     sound[10] = [(at + ms, at + ms + 1700, score) for ms, score in first]
     again = {10: {name: (at + ms, at + ms + 1700, score) for name, (ms, score) in second.items()}}
     speech = [w for w in _speech(said) if whisper or not at - 1 <= round(w.start * 1000) < at + 6_000]
-    plan = retime.plan(cues, speech, [], sound, again)
+    starts = [c.start for c in said if c.n != 10]
+    others = [] if tracks is None else _tracks(sorted([*starts, *(at + ms for ms in tracks)]))
+    plan = retime.plan(cues, speech, others, sound, again)
     got = _changed(plan).get(10)
     return (got[0] if got else cues[9].start) - at, plan["sound"]["voted"]
 
@@ -563,6 +568,102 @@ def test_a_line_found_only_by_the_second_listen_moves_when_it_is_near():
 def test_moving_a_line_later_takes_more_votes():
     first = [(-3_000, 0.3), (2_900, 0.1)]
     assert _voted(400, first, ALL)[1] == 1 and _voted(-400, first, ALL) == (-400, 0)
+
+
+def test_other_languages_back_a_reading_that_moves_a_line_later():
+    first = [(-3_000, 0.3), (2_900, 0.1)]
+    assert _voted(-900, first, ALL) == (-900, 0)
+    assert _voted(-900, first, ALL, tracks=[-80]) == (-retime.LEAD_MS, 1)
+    # Not when they share a start at the line's own time too, nor somewhere else.
+    assert _voted(-900, first, ALL, tracks=[-80, -900]) == (-900, 0)
+    assert _voted(-900, first, ALL, tracks=[-500]) == (-900, 0)
+
+
+def _shown_early(right, wrong=(), said_before=False, languages=2):
+    """The plan of a film whose lines `right` and `wrong` are shown 500 ms
+    before their speech. The other languages start the first at their
+    speech and the second 500 ms after it. The models never found line 39,
+    which is one of `right`. The transcript has neither its words nor those
+    of the `wrong` lines, and another word just before it with
+    `said_before`."""
+    said = _film(gap=6_000)
+    cues = said
+    for n in (*right, *wrong):
+        cues = _moved(cues, n, -500)
+    sound = _sound(said)
+    del sound[39]
+    speech = _speech([c for c in said if c.n != 39 and c.n not in wrong])
+    if said_before:
+        speech += [Word((said[38].start - 450) / 1000, (said[38].start - 250) / 1000, " somewhere")]
+    speech.sort(key=lambda w: w.start)
+    starts = [c.start - 80 + (580 if c.n in wrong else 0) for c in said]
+    return said, retime.plan(cues, speech, _tracks(starts)[:languages], sound)
+
+
+def test_a_line_nothing_heard_goes_to_the_tracks_start_in_a_film_where_they_are_right():
+    said, plan = _shown_early(range(5, 40))
+    assert _changed(plan)[39][::2] == (said[38].start - 80, TRACKS)
+    assert plan["moved"][TRACKS] == 1 and plan["unplaced"] == []
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        # Too few lines say whether the tracks are right in this film.
+        {"right": range(30, 40)},
+        # They are often late in this film.
+        {"right": range(9, 40), "wrong": range(1, 9)},
+        # Somebody speaks between the line's start and theirs.
+        {"right": range(5, 40), "said_before": True},
+        # One language alone.
+        {"right": range(5, 40), "languages": 1},
+    ],
+)
+def test_the_tracks_alone_move_no_line_in_doubt_and_the_plan_lists_it(more):
+    said, plan = _shown_early(**more)
+    assert 39 not in _changed(plan) and plan["moved"][TRACKS] == 0
+    assert plan["unplaced"] == [
+        {"n": 39, "words": "line number 39 goes to room 39", "start": said[38].start - 500, "end": said[38].end - 500}
+    ]
+
+
+def test_other_languages_never_outvote_a_clear_transcript():
+    first = [(-3_000, 0.3), (2_900, 0.1)]
+    weak = {"english": (450, 0.1), "many": (460, 0.1)}
+    assert _voted(-80, first, weak, tracks=[370]) == (450 - retime.LEAD_MS, 1)
+    assert _voted(-80, first, weak, tracks=[370], whisper=True) == (-80, 0)
+
+
+def _by_tracks(at, after=4_000, words=(), sooner=0):
+    """Where the tracks alone put line 39, which is shown for 3 s, when
+    they share a start `at` ms after each line's own. The next line starts
+    `after` ms after its end, and was placed `sooner` ms before that. The
+    transcript has a word at each of `words`, in ms from the start of line
+    39."""
+    cues = [_cue(i, i * 10_000, i * 10_000 + 3_000, f"Line number {i} goes to room {i}.") for i in range(1, 41)]
+    own = cues[38].start
+    cues[39] = _cue(40, own + 3_000 + after, own + 6_000 + after, cues[39].plain)
+    heard = {c.n: (c.start + at + retime.LEAD_MS, c.start + 2_900) for c in cues if c.n != 39}
+    flat = [(own + ms, own + ms + WORD, "somewhere") for ms in words]
+    placed = {c.n: (c.start - (sooner if c.n == 40 else 0), c.end) for c in cues}
+    moves = retime.by_tracks(cues, heard, flat, [c.start + at for c in cues], 0, placed)
+    new = retime.settle(cues, moves, {})[0]
+    return tuple(ms - own for ms in new[39]) if 39 in new else None
+
+
+def test_a_line_the_tracks_alone_move_keeps_time_to_be_read():
+    need = round(len("Line number 39 goes to room 39.") * 1000 / retime.GIVE_CPS)
+    assert _by_tracks(1_000) == (1_000, 3_000)
+    # Longer into the silence after it, or else as much sooner as it needs.
+    assert _by_tracks(2_200) == (2_200, 2_200 + need)
+    assert _by_tracks(2_200, after=100) == (3_100 - retime.ROOM_MS - need, 3_100 - retime.ROOM_MS)
+    # The next line was heard before its own start: the room ends there.
+    assert _by_tracks(2_200, after=600, sooner=500) == _by_tracks(2_200, after=100)
+
+
+def test_a_word_said_before_the_shared_start_counts_behind_a_stretched_one():
+    assert _by_tracks(1_000, words=[500]) is None
+    assert _by_tracks(1_000, words=[500, -3_500]) is None
 
 
 def test_a_clear_transcript_outvotes_the_listens():
@@ -752,13 +853,15 @@ def test_a_reading_that_ends_seconds_late_holds_no_line_in_silence():
     assert plan["heard"][9]["end"] == at + 1700
 
 
-def _long(shown, gap=12_000, words=(), heard=True):
+def _long(shown, gap=12_000, words=(), heard=True, until=1700):
     """What the plan does with line 10, said in 1.7 s and shown for `shown`
-    ms, with `words` of no line said at those ms after its start."""
+    ms, with `words` of no line said at those ms after its start. One model
+    hears it `until` that many ms after its start."""
     said = _film(gap=gap)
     at = said[9].start
     said[9] = _cue(10, at, at + shown, said[9].plain)
     sound = _sound(said)
+    sound[10][1] = (at + 20, at + until, 0.9)
     if not heard:
         del sound[10]
     speech = _speech(said)
@@ -772,13 +875,15 @@ def test_a_line_kept_up_long_after_its_speech_ends_sooner():
     read = round(len(_film()[9].plain) * 1000 / retime.LINGER_CPS)
     assert read > 1700 + retime.LINGER_HOLD_MS
     assert _long(6000) == (read, 1)
-    # Only an obvious one: this is under LINGER_MS too long.
+    # Also when the next line follows at once.
+    assert _long(6000, gap=6500) == (read, 1)
+    # Only a clear one: this is under LINGER_MS too long.
     assert _long(read + retime.LINGER_MS - 100) == (None, 0)
-    # The next line follows at once, somebody is still talking, or the
-    # soundtrack never placed the line.
-    assert _long(6000, gap=6500) == (None, 0)
+    # Somebody is still talking, or the soundtrack never placed the line.
     assert _long(6000, words=[4000]) == (None, 0)
     assert _long(6000, heard=False) == (None, 0)
+    # One model still hears it after that.
+    assert _long(6000, until=4000) == (None, 0)
 
 
 @pytest.mark.parametrize(
@@ -793,7 +898,20 @@ def test_a_line_kept_up_long_after_its_speech_ends_sooner():
 def test_a_line_that_ends_sooner_keeps_time_to_be_said_and_seen(text, said, want):
     at = 10_000
     cue = _cue(1, at, at + 8000, text)
-    assert retime.lingering([cue], {1: (at, at + 8000)}, {1: (at, at + said)}, [], 0) == {1: (at, at + want)}
+    heard = {1: (at, at + said)}
+    assert retime.lingering([cue], {1: (at, at + 8000)}, heard, heard, [], 0, {}, {}) == {1: (at, at + want)}
+
+
+def test_a_line_said_twice_ends_by_the_readings_of_where_it_was_heard():
+    at = 10_000
+    cue = _cue(1, at, at + 7000, "No, we cannot stay here.")
+    # Heard at its second saying, 750 ms on; `said_twice` took it back to the first.
+    second = (at + 750, at + 2450)
+    readings = {1: [(*second, 0.9), (at + 760, at + 6000, 0.9)]}
+    shown, first = {1: (at, at + 7000)}, {1: (at, at + 2450)}
+    # One model hears it until 6 seconds: it stays up.
+    assert retime.lingering([cue], shown, first, {1: second}, [], 0, readings, {}) == {}
+    assert list(retime.lingering([cue], shown, first, {1: second}, [], 0, {1: readings[1][:1]}, {})) == [1]
 
 
 def test_a_move_waits_for_the_latest_end_any_reading_gives_the_line_before():
@@ -891,6 +1009,19 @@ def test_check_counts_late_and_early_lines_apart_against_the_soundtrack(tmp_path
     assert out["verdict"] == "1 of 40 lines heard in the soundtrack start more than 150 ms after their speech; 0 are cut short"
 
 
+def test_check_lists_the_lines_the_plan_could_not_place(tmp_path: Path):
+    said = _film()
+    w = tmp_path / "w"
+    w.mkdir()
+    srt.write(w / "timing.srt", said)
+    lines = [{"n": c.n, "words": c.plain.lower().replace(".", ""), "start": c.start, "end": c.end} for c in said]
+    saved = {"cues": [], "heard": lines[:38], "unplaced": lines[38:]}
+    (w / "retime.json").write_text(json.dumps(saved), encoding="utf-8")
+    out = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
+    assert out["lines_measured"] == 38 and out["early"] == 0
+    assert out["unplaced"] == [{"n": n, "at": srt.fmt_ms(said[n - 1].start)} for n in (39, 40)]
+
+
 def test_check_falls_back_to_the_transcript_when_the_plan_heard_nothing(tmp_path: Path):
     said = _film()
     w = tmp_path / "w"
@@ -912,6 +1043,66 @@ def test_a_sentence_the_build_joined_is_measured_as_its_two_lines():
     assert got[11] == (said[11].start, said[11].start + 1700)
     # With only one of the two lines heard, the cue is not measured.
     assert 10 not in retime.heard_in(work, [h for h in heard if h["n"] != 11])
+
+
+def test_the_plan_keeps_when_each_word_of_a_heard_line_is_said(tmp_path: Path):
+    # Two readings found the line at 5 s, one somewhere else.
+    readings = [[5_000, 5_900, None], [5_040, 5_940, 6_300], [9_000, 9_100, 9_200]]
+    assert retime.words_at(5_020, readings) == [5_040, 5_940, 6_300]
+    assert retime.words_at(7_000, readings) == [] == retime.words_at(5_000, [])
+    said = _film()
+    both = {c.n: [(c.start, c.start + 1700, 0.9)] * 2 for c in said}
+    starts = {c.n: [[c.start + 100 * k for k in range(len(transcribe.cue_words(c)))]] for c in said}
+    got = retime.plan(said, _speech(said), [], both, None, starts)["heard"]
+    assert got[4]["at"] == starts[5][0]
+    # The work folder shows lines 10 and 11 as one cue: it has the words of both.
+    work = said[:9] + [_cue(10, said[9].start, said[10].end, f"{said[9].text} {said[10].text}")] + said[11:]
+    (tmp_path / "retime.json").write_text(json.dumps({"cues": [], "heard": got}), encoding="utf-8")
+    words = retime.heard_words(tmp_path, work)
+    assert [ms for _, ms in words[10]] == starts[10][0] + starts[11][0]
+    assert [w for w, _ in words[10]] == transcribe.cue_words(work[9])
+    # A plan made before the word starts were saved gives none.
+    (tmp_path / "retime.json").write_text(
+        json.dumps({"heard": [{k: v for k, v in h.items() if k != "at"} for h in got]}), encoding="utf-8"
+    )
+    assert retime.heard_words(tmp_path, work)[12] == []
+
+
+@pytest.mark.parametrize(
+    ("text", "at"),
+    [
+        ("Uh, the ferry left.", 400),
+        ("Oh well... then the ferry left.", 800),
+        ("Uh-- the ferry left.", 400),
+        ("Uh-oh, the ferry left.", 800),
+        ("The ferry left.", None),  # opens with no sound
+        ("Oh, well.", None),  # says nothing else
+        ("Well done, Mara.", None),  # no mark after it: a word of the sentence
+        ("Well-known ferries leave.", None),
+        ("Er kommt heute nicht.", None),
+    ],
+)
+def test_the_first_word_after_the_opening_sounds(text: str, at: int | None):
+    words = [(w, 400 * i) for i, w in enumerate(transcribe.tokens(text))]
+    assert retime.after_openers(text, words) == at
+
+
+def test_check_measures_a_line_that_waits_from_the_word_it_waits_for(tmp_path: Path):
+    said = _film()
+    w = tmp_path / "w"
+    w.mkdir()
+    srt.write(w / "timing.srt", said)
+    out = [_cue(c.n, c.start + {10: 900, 15: 500, 20: 900}.get(c.n, 0), c.end, "satır") for c in said]
+    srt.write(w / "delivered.tr.srt", out)
+    cue_map = {str(c.n): {"cue": c.n} for c in said}
+    cue_map["10"]["opens"] = said[9].start + 980
+    # It waited as long as it could: before that word is not early.
+    cue_map["15"]["opens"] = said[14].start + 1700
+    (w / "delivered_map.json").write_text(json.dumps({"cues": cue_map, "sound_only": []}), encoding="utf-8")
+    heard = [{"n": c.n, "words": " ".join(transcribe.cue_words(c)), "start": c.start, "end": c.end} for c in said]
+    (w / "retime.json").write_text(json.dumps({"cues": [], "heard": heard}), encoding="utf-8")
+    got = retime.run_check(w, _write_words(tmp_path / "words.json", _speech(said)))
+    assert [r["n"] for r in got["off"]] == [20] and got["late"] == 1 and got["early"] == 0
 
 
 def test_a_line_said_again_and_again_is_measured_where_it_is_shown():

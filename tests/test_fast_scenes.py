@@ -10,6 +10,7 @@ import pytest
 import assemble
 import layout
 import prepare
+import retime
 import srt
 import transcribe
 
@@ -134,12 +135,13 @@ def test_a_pair_the_fast_pass_names_is_shown_as_one_cue(tmp_path: Path):
     assert r["hard_fail_count"] == 0, r["hard"]
     assert r["joined_cues"] == 1 and r["joins"]["applied"] == [[2, 3, 2]]
     draft, _ = srt.parse(w / "draft.tr.srt")
-    assert [c.lines for c in draft] == [["Merhaba."], [f"- {FAST}", "- Ne?"], ["Tamam."]]
-    # From the first cue's start, sooner still, to the second cue's end.
-    assert draft[1].end == 6500 and draft[1].start < 4100
+    assert [c.lines for c in draft] == [["Merhaba."], [f"- {FAST}"], [f"- {FAST}", "- Ne?"], ["Tamam."]]
+    # From the first cue's start, sooner still, to the second cue's end. The
+    # reply is added at its own cue's start, and the first line stays.
+    assert draft[1].start < 4100 and draft[1].end == draft[2].start == 5200 and draft[2].end == 6500
     cue_map = json.loads((w / assemble.MAP_FILE).read_text(encoding="utf-8"))
-    assert cue_map["cues"]["2"] == {"cue": 2, "with": [3]}
-    assert [x["delivered"] for x in assemble.where(w, [2, 3, 4])] == [[2], [2], [3]]
+    assert [cue_map["cues"][d] for d in "23"] == [{"cue": 2, "part": k, "of": 2, "with": [3]} for k in (1, 2)]
+    assert [x["delivered"] for x in assemble.where(w, [2, 3, 4])] == [[2, 3], [2, 3], [4]]
     # The reading speed note of a pair names the other cue.
     notes = [x["detail"] for x in r["warnings"] if x["check"] == "reading speed"]
     assert all("shown as one cue with" in d for d in notes)
@@ -158,6 +160,91 @@ def test_check_starts_a_fast_line_by_its_words_heard_in_the_soundtrack(tmp_path:
     assemble.run_checks(w, joins={})
     draft, _ = srt.parse(w / "draft.tr.srt")
     assert (draft[0].end, draft[1].start) == (3950, 4050)
+
+
+def heard_line(w: Path, cue: int, at: list[int], end: int) -> None:
+    """Write a plan that heard this cue's words at these times."""
+    timing, _ = srt.parse(w / "timing.srt")
+    words = transcribe.cue_words(timing[cue - 1])
+    assert len(words) == len(at)
+    heard = [{"n": cue, "words": " ".join(words), "start": at[0], "end": end, "at": at}]
+    (w / "retime.json").write_text(json.dumps({"cues": [], "heard": heard}), encoding="utf-8")
+
+
+def test_a_cue_waits_for_the_first_word_its_turkish_says(tmp_path: Path):
+    en = "1\n00:00:01,000 --> 00:00:05,000\nUh, the ferry left.\n\n2\n00:00:06,000 --> 00:00:08,000\nWhich one?\n"
+    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "en.srt", None, None)
+    prepare.chunks(w, target=250)
+    heard_line(w, 1, [1080, 3080, 3300, 3700], 4200)
+
+    def first(turkish_line: str) -> tuple[srt.Cue, dict]:
+        (w / "out" / "tr_01.txt").write_text(f"1\n{turkish_line}\n\n2\nHangisi?\n", encoding="utf-8")
+        r = assemble.run_checks(w)
+        cue_map = json.loads((w / assemble.MAP_FILE).read_text(encoding="utf-8"))
+        assert r["opener_cues"] == ("opens" in cue_map["cues"]["1"])
+        return srt.parse(w / "draft.tr.srt")[0][0], cue_map["cues"]["1"]
+
+    cue, entry = first("Feribot gitti.")
+    assert (cue.start, cue.end) == (3000, 5000) and entry == {"cue": 1, "opens": 3080}
+    # The Turkish says the sound too, so the line starts with it.
+    cue, entry = first("Şey, feribot gitti.")
+    assert cue.start == 1000 and entry == {"cue": 1}
+    # A longer line starts as much sooner as it needs to be read.
+    cue, entry = first("Bu sabahki son feribot çoktan limandan ayrıldı.")
+    assert (cue.start, cue.end) == (5500 - layout.read_ms(47), 5500)
+
+
+def test_a_cue_that_must_be_split_keeps_all_its_time(tmp_path: Path):
+    en = "1\n00:00:01,000 --> 00:00:06,000\n- Uh, the ferry to the island left an hour ago.\n- No!\n"
+    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "en.srt", None, None)
+    prepare.chunks(w, target=250)
+    heard_line(w, 1, [1080, 3400, 3600, 3800, 3900, 4000, 4200, 4300, 4500, 4700, 5200], 5600)
+    text = "1\n- Adaya giden bugünkü son feribot tam bir saat önce kalktı.\n- Olamaz!\n"
+    (w / "out" / "tr_01.txt").write_text(text, encoding="utf-8")
+    r = assemble.run_checks(w)
+    assert (r["hard_fail_count"], r["split_cues"], r["opener_cues"]) == (0, 1, 0), r["hard"]
+
+
+def test_the_first_of_two_speakers_never_waits_for_the_second():
+    words = [("uh", 1000), ("which", 3000), ("one", 3200)]
+    source = ["- Uh...", "- Which one?"]
+    assert assemble.after_opener(source, ["Hangisi?"], words) == 3000
+    assert assemble.after_opener(source, ["- Nasıl?", "- Hangisi?"], words) is None
+
+
+def test_the_second_speaker_waits_for_their_own_first_word(tmp_path: Path):
+    en = "1\n00:00:01,000 --> 00:00:05,000\n- Which ferry?\n- Uh, the last one.\n"
+    (tmp_path / "en.srt").write_text(en, encoding="utf-8")
+    w = tmp_path / "work"
+    prepare.build(w, tmp_path / "en.srt", None, None)
+    prepare.chunks(w, target=250)
+    heard_line(w, 1, [1080, 1300, 2600, 3580, 3700, 3900], 4200)
+
+    def shown(second: str) -> list[tuple[int, int]]:
+        (w / "out" / "tr_01.txt").write_text(f"1\n- Hangi feribot?\n{second}\n", encoding="utf-8")
+        r = assemble.run_checks(w)
+        cue_map = json.loads((w / assemble.MAP_FILE).read_text(encoding="utf-8"))["cues"]
+        assert r["in_turn_cues"] == 1 and r["split_cues"] == 0
+        assert cue_map == {"1": {"cue": 1, "part": 1, "of": 2}, "2": {"cue": 1, "part": 2, "of": 2}}
+        return [(c.start, c.end) for c in srt.parse(w / "draft.tr.srt")[0]]
+
+    # The Turkish leaves the "Uh" out, or says it.
+    assert shown("- Sonuncusu.") == [(1000, 3500), (3500, 5000)]
+    assert shown("- Şey, sonuncusu.") == [(1000, 2520), (2520, 5000)]
+
+
+def test_the_second_cue_of_a_pair_keeps_its_own_start():
+    source = {1: ["Which ferry?"], 2: ["The last one."]}
+    pair = assemble.Shown([1, 2], ["- Hangi feribot?", "- Sonuncusu."], 1000, 4000, "", 2)
+    assert assemble.second_voice(pair, source, {2: [("the", 3100), ("last", 3300)]}, {2: 2900}) == 3100
+    # Not heard: the timing file's own start.
+    assert assemble.second_voice(pair, source, {}, {2: 2900}) == 2900 + retime.LEAD_MS
+    one = assemble.Shown([1, 2], ["Hangi feribot,", "sonuncusu mu?"], 1000, 4000, "", 1)
+    assert assemble.second_voice(one, source, {}, {2: 2900}) is None
 
 
 def test_a_pair_that_does_not_help_or_fit_is_refused(tmp_path: Path):

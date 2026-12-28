@@ -77,7 +77,10 @@ the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
 check it lands well), each line in `retime.py check`'s `off` (its
 time and how many ms early or late it still starts; its `n` is already
-the delivered number, so `assemble.py where` is not needed), each phrase in its `said_with_no_line` (its time and `text`: Whisper heard it while no
+the delivered number, so `assemble.py where` is not needed), its
+`unplaced` lines as one item (their count and their times in one row:
+nothing could confirm when they are said, so they may start early or
+late), each phrase in its `said_with_no_line` (its time and `text`: Whisper heard it while no
 line was on screen, and it may be misheard), and, when the timing confidence is not certain, 3
 timestamps spread over the film to spot-check in a player. When the text
 came from the audio, add one line saying names and quiet or overlapping
