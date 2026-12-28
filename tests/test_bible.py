@@ -77,6 +77,43 @@ def test_questions_leave_out_the_answers(work):
     assert qs[0]["speaker"] == "Sam" and qs[0]["listener"] == "Nora"
 
 
+def test_questions_ask_for_a_search_for_each_word_the_writer_guessed(work):
+    data = decisions()
+    d = data["decisions"][2]
+    data["decisions"] += [
+        {**d, "id": "term:tide-glass", "question": "Turkish for 'tide-glass'?", "answer": "gelgit camı", "confidence": "likely"},
+        {**d, "id": "name:Brindle", "kind": "name", "question": "Turkish for the dog's name 'Brindle'?", "answer": "Benek"},
+        {**d, "id": "term:title", "question": "Turkish release title?", "answer": "LİMAN", "applies_to": [1]},
+        {**d, "id": "term:sams-uncle", "question": 'Sam\'s uncle: "amca" or "dayı"?', "answer": "dayı (his mother's brother)"},
+        {**d, "id": "name:Nana", "kind": "name", "question": "Turkish for the boat's name 'Nana'?", "answer": "Nine"},
+        {**d, "id": "term:nana-knot", "question": "Turkish for 'nana knot'?", "answer": "nine düğümü"},
+    ]
+    (work / "decisions.json").write_text(json.dumps(data), encoding="utf-8")
+    out = bible.questions(work)
+    qs = json.loads((work / "questions.json").read_text(encoding="utf-8"))
+    # Not the word the writer was sure enough of, not the title, which has
+    # its own search, and not a family word, which the film itself shows. A
+    # name, or a term with more in it, is no family word.
+    assert [q["id"] for q in qs if q.get("search")] == ["term:sport", "name:Brindle", "name:Nana", "term:nana-knot"]
+    assert out["to_search"] == 4
+
+
+def test_the_judge_sees_where_the_second_reader_found_a_word(work):
+    found = {**ans("term:sport", "evlat"), "source": "excerpt of the Turkish edition"}
+    write_second(work, [ans("address:Sam>Nora", [{"from_cue": 1, "form": "siz"}]), ans("voice:V1", "Sam"), found])
+    assert bible.compare(work)["to_judge"] == 1
+    item = json.loads((work / "compare.json").read_text(encoding="utf-8"))["to_judge"][0]
+    assert item["second"]["source"] == "excerpt of the Turkish edition" and "source" not in item["writer"]
+    # A reader who found it nowhere may write null.
+    write_second(work, [{**found, "source": None}])
+    bible.compare(work)
+    asked = {x["id"]: x["second"] for x in json.loads((work / "compare.json").read_text(encoding="utf-8"))["to_judge"]}
+    assert asked["term:sport"]["answer"] == "evlat" and "source" not in asked["term:sport"]
+    write_second(work, [{**found, "source": ["page 12"]}])
+    with pytest.raises(SystemExit, match="source is a string"):
+        bible.compare(work)
+
+
 def test_questions_refuse_a_broken_decision(work):
     data = decisions()
     data["decisions"][0]["answer"] = [{"from_cue": 1, "form": "you"}]

@@ -122,11 +122,14 @@ def test_the_pack_stays_within_its_size_before_the_natural_lines_rules():
     # and kept a warm day's Fahrenheit as "derece". About 460 more. The
     # dash rule turned from "as many dashes as the source" to "one per
     # speaker": on one test film the source hid the second speaker of 86
-    # cues, and the Turkish followed it. About 120 more. The list of
-    # sections at its start holds no rule and is not counted.
+    # cues, and the Turkish followed it. About 120 more. Swear words that
+    # are only grumbling are new ground too: on two films 12 of 61 such
+    # lines said "lanet", and two films without a word fixed in the bible
+    # overused it as well. About 130 more. The list of sections at its start
+    # holds no rule and is not counted.
     pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
     rules = re.sub(r"\nSections:\n\n(?:- .+\n)+", "", pack)
-    assert rules != pack and len(rules) <= 15_590
+    assert rules != pack and len(rules) <= 15_720
 
 
 def test_listeners_put_a_split_sentence_in_the_turkish_order():
@@ -193,6 +196,37 @@ def test_a_title_or_an_animal_or_a_thing_before_a_name_is_translated():
         assert "titles as in the original" not in text
 
 
+def test_a_word_the_writer_could_not_find_is_searched_for_again():
+    # On two films made from a book, four invented words differed from the
+    # printed Turkish. One came from a fan page's term list, three were the
+    # writer's own. A second search, with a sentence or a name that stands
+    # beside the word, found all four.
+    writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
+    second = (AGENTS / "second-reader.md").read_text(encoding="utf-8")
+    judge = (AGENTS / "bible-judge.md").read_text(encoding="utf-8")
+    assert "mark it `guess` and list it under Guesses" in writer
+    assert "only on a fan page or in a term list counts as not found" in writer
+    assert '`"search": true`' in second and "At most 3 searches a word" in second
+    assert "One fan page or term list is not enough" in second
+    assert '"source":' in second.split("```json")[1].split("```")[0]
+    assert "`source`" in judge.split("## Decide each question")[1].split("3. ")[0]
+
+
+def test_a_swear_word_gets_no_fixed_turkish_word():
+    # On two films the bible gave one Turkish word for each mild swear word,
+    # and 12 of 61 such lines came out as "lanet". The bible says what the word
+    # does in the film, and the translator finds the Turkish scene by scene.
+    writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
+    rule = writer.split("8. Slang and idioms:")[1].split("\n9. ")[0]
+    assert "gets no fixed Turkish word" in rule and "no `term` decision and no `glossary.json` entry" in rule
+    template = writer.split("## Slang and idioms\n")[1].split("## Titles and names")[0]
+    swear = next(ln for ln in template.split("\n") if ln.startswith('- "damn"'))
+    # An arrow would make the check look for one word in every cue.
+    assert "→" not in swear and "no fixed word" in swear
+    pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
+    assert '"damn" and its like are not "lanet" each time' in pack
+
+
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
     text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     q7 = text.split("7. **Too fast?**")[1].split("\n\n")[0]
@@ -234,6 +268,23 @@ def test_the_listener_reads_the_turkish_first_and_writes_a_kind_per_change():
         assert f"- **{kind}**:" in text
     example = json.loads(text.split("```\n")[1].split("\n")[0])
     assert set(example) == {"n", "current", "better", "kind", "sure", "why"} and example["kind"] in kinds
+
+
+def test_the_listener_picks_the_weakest_lines_after_its_first_read():
+    # On two films viewers stumbled on lines that every reader had passed:
+    # correct, and flat. Asked to name the weakest, listeners found over
+    # three times as many of them.
+    text = (ROOT / "agents" / "listener.md").read_text(encoding="utf-8")
+    weak = text.split("## The weakest lines\n")[1].split("\n## ")[0]
+    assert text.index("## How to read") < text.index("## The weakest lines") < text.index("## Writing a better line")
+    for kind in ("flat", "unclear", "copied"):
+        assert f"- **{kind}**:" in weak
+    assert "15 weakest lines" in weak and "Then read the source" in weak
+    # Told only to keep a line when its own was no better, a listener picked
+    # a viewer's worst line and kept it because it "fits the scene".
+    assert "say it two\nother ways" in weak and "is no reason" in weak
+    kept = json.loads(text.split("```\n")[3].split("\n")[0])
+    assert set(kept) == {"n", "current", "keep"}
 
 
 def test_the_listener_check_asks_whether_the_edit_reads_as_well():
@@ -287,3 +338,18 @@ def test_the_condenser_cuts_only_a_line_marked_cut_swearing_first():
     example = text.split("`412 413 two`")[0][-200:]
     assert "`one`" in example and "`two`" in example
     assert assemble.read_join_file.__doc__ and assemble.JOIN_LINE_RE.match("412 413 two")
+
+
+def test_the_second_look_picks_the_weakest_shortened_lines():
+    # On two films whose 222 shortened lines were read by hand, 79 were
+    # wrong. Told that most lines should pass, the second look changed 25
+    # lines; told to pick one in five, 38.
+    text = (AGENTS / "condenser.md").read_text(encoding="utf-8")
+    look = text.split("## Second look")[1].split("## Write")[0]
+    assert "`Second look`" in look and "one in five" in look
+    better, longer, back = (look.index(s) for s in ("Your own better line", "a little longer", "When only `before` says it"))
+    assert better < longer < back
+    # Each name it reads by is one `fast_check` writes.
+    written = Path(assemble.__file__).read_text(encoding="utf-8").split("def fast_check(")[1].split("def fast_gate(")[0]
+    for name in ("src", "en", "before", "after", "most", "left out", "shown with", "prev", "next"):
+        assert f"`{name}`" in look and name in written, name

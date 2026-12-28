@@ -123,19 +123,20 @@ A file can fit the film as a whole while single cues start a second or more befo
 | `align.py read` takes each cue's words and asks a speech model where in the film they are said. A film in English is read by two models that were trained apart. A cue counts as *heard* when they agree, or when Whisper backs one of them. The rows on the second and the first listen add two more ways | One model alone is sometimes wrong and sure of itself |
 | Every script that listens takes the audio track marked with the language it was given. With none marked, it takes the video's default track, or else the first (`sources.audio_track`) | A video can hold a dub, and often lists it first |
 | In a film in any language, a scene that runs late is moved back first (`retime.scene_times`) | Every later step then looks close to where the words are said |
-| In an English film, both models then listen again, only close to each cue. Each gives its own answer, and the two together give a third. The cues that the first listen left unsure go to a vote (`retime.vote`) | Where people talk over each other, the first listen often lands on someone else's words |
+| In an English film, both models then listen again, only close to each cue. Each gives its own answer, and the two together give a third. The cues that the first listen left unsure go to a vote (`retime.vote`). In that vote, a start that the subtitle files in other languages share counts for a later time | Where people talk over each other, the first listen often lands on someone else's words. The other files show which of two readings is right |
 | For a cue shown a second or two after its words, the first listen counts alone, when both models are sure and the line is long enough | Its words are out of the second listen's reach |
 | When the transcript hears a cue's opening just before the place the models found, the cue starts there (`retime.said_twice`) | An actor may say "No, no, we can't" where the subtitle writes one "No", and the models often find the second one |
 | The end of a cue needs a second witness: its own last word in the transcript, or another reading (`retime.backed_ends`) | A model may place the last letters on a sound seconds later, and the cue would stay up in silence |
-| A cue that the file keeps up long after its speech, over an empty screen, ends sooner (`retime.lingering`) | Nothing is being said any more |
+| A cue that the file keeps up at least a second longer than its speech and a slow reader need ends sooner (`retime.lingering`). It keeps its time when any reading still hears it after that | Nothing is being said any more |
 | A heard cue may start a little early. It starts late only when the cue before it has no more time to give: a heard one stays until it can be read, and any other gives up 0.6 seconds or a third of its time at most | Late is the worst kind: the viewer hears the line before they can read it |
 | For a cue that was not heard, `retime.py plan` compares two sources: where Whisper heard its words, and which start the subtitle files in other languages share | Neither is certain enough alone |
 | For those cues, a start that the other files share is never overruled, unless the cue and its words do not meet at all | A subtitler may show a line early on purpose, on a picture cut |
+| A cue that nothing in the soundtrack placed goes to the start that the other files share. This happens only in a film where they are right for 9 of 10 heard cues, and never past a word that Whisper heard (`retime.by_tracks`). It starts sooner than that when it would have no time to be read | A noisy scene hides the words, but in some films the other files start each line exactly on them |
 | A move that rests on these two sources is given up when a neighbour would lose its room | The cue next to it must stay readable |
 
 **Measured.** On one 2026 film, before the second listen was added, line timing placed 1,778 of 2,047 spoken cues. Of those, cues that start on time went from 41% to 98%, late ones from 347 to 11 and early ones from 446 to 1. On time means from 250 ms before the words to 50 ms after them, and late means more than 150 ms after them.
 
-**On your films.** Reading the soundtrack takes about 6 minutes on a graphics card. `retime.py check` measures the delivered file of every run, and the report counts late and early cues apart.
+**On your films.** Reading the soundtrack takes about 6 minutes on a graphics card. `retime.py check` measures the delivered file of every run, and the report counts late and early cues apart. It also names the cues that nothing could confirm, because no count of late and early cues speaks for them.
 
 ### Step 2: Read Text on the Screen
 
@@ -184,8 +185,12 @@ One agent reads the whole film once and writes the decisions that every translat
 | Rule | Why |
 | --- | --- |
 | *Sen* and *siz* are read from the tone of each scene, and not only from the relationship on paper | A pair can shift for one scene, such as a cold *siz* in a fight, and shift back |
+| A swear word, a mild insult or an exclamation gets no fixed Turkish word. The bible says what it does in this film and how strong it is, and each scene gets its own Turkish | On two films the bible gave one word for each, and 12 of 61 such lines came out as the same "lanet". Translated again with this rule, the third of one film that held 7 of them had none |
 | The title cards carry the film's Turkish release title, found by web search | It is the name that viewers know |
 | A sequel keeps the words of the earlier film, from that film's work folder. A film from a book uses the terms of the Turkish edition | Viewers already know them |
+| A word seen only on a fan page or in a term list counts as not found, and is marked as a guess | On one film such a list gave a word that the film's own book does not use |
+| The writer never copies song lyrics or a book passage into its files. It names them and gives their cues | The service's content filter can stop a message that copies them. On one film it stopped the writer, and these lines are the likely cause |
+| Each file is written in a message of its own. A stopped writer is continued once, for the missing files only | On that film the writer sent all its files in one message, and all of them were lost |
 
 ### Step 5: Check the Film Bible
 
@@ -194,6 +199,7 @@ One agent reads the whole film once and writes the decisions that every translat
 | Rule | Why |
 | --- | --- |
 | The second reader never sees the bible | A reader who saw the answer would tend to agree with it |
+| The second reader searches the web once more for each invented word that the bible writer only guessed, and says where the word was found. A word that was found wins over a guess | On two films from a book this found all four words where the subtitle differed from the Turkish edition. It costs at most 3 searches a word, and 3 of 4 films have no such word |
 | Where the two differ, a judge reads the cues that both readers name and settles it | The film decides, and not the surer reader |
 | When those cues do not settle it, the judge picks a safe default, and the report lists it | You can check it after watching |
 | The answers about the voices get their own round, with a second reader of their own, who works at the same time as the voice mapper | The voices come in later than the bible |
@@ -320,6 +326,8 @@ The last part of the check, `layout.py`, lays out every cue as it is shown.
 | --- | --- |
 | A break moves to where Turkish reads well | A word such as "diye" leans on the word before it, so it cannot start a line |
 | When a cue has two speakers and one of their lines is over 42 characters, it is split at the speaker change. Each part gets its share of the time, a second at least, and must read at 17 characters a second or less. A cue that cannot be split this way fails the check | Two lines of 42 characters are the most a cue can hold |
+| A cue whose source opens with "Uh", "Oh" or "Well" and a comma or another mark waits for the next word when the Turkish leaves that sound out (`assemble.after_opener`). A sound that says something does not count: "Uh-huh", "Uh-oh", "Huh?". The cue never waits so long that it reads above 17 characters a second or stays less than a second. A cue that must be split into one part per speaker does not wait | An actor may say "Uh..." and think for two seconds. The whole answer would be on screen before it is said |
+| A cue with a line per speaker shows the second line when that speaker starts to speak, if that is at least 1.4 seconds after the cue shows (`layout.in_turn`). The first line stays under it. The second line comes sooner when it needs the time to stay a second and read at 17 characters a second, and the first line is alone for a second at least | An answer must not be read before it is given. On four films this changes 1 to 3 cues in every 100, most of them a short reply that stood on screen up to 2 seconds before it was said |
 | Some videos have subtitles burned into the picture, for lines in another language. A cue said over them is shown for as long as they are, 7 seconds at most | The Turkish, or the box a TV draws behind it, covers them |
 | The run looks at a sheet of the frames that `burned.py` found before any cue moves | A still shot of a bright shape can look like text |
 
@@ -337,7 +345,7 @@ One speaker's joined text stands on two lines, and two speakers get a dash line 
 
 | File | Leads From | To |
 | --- | --- | --- |
-| `cue_map.json` | Each cue of the draft, which is numbered from 1 | The work folder's cue. Two cues shown as one lead to the first, and the other is listed under `with` |
+| `cue_map.json` | Each cue of the draft, which is numbered from 1 | The work folder's cue, and which `part` of it this is when it is shown in more than one. Two cues shown as one lead to the first, and the other is listed under `with`. A cue that waits for its first translated word has the time of that word under `opens` |
 | `delivered_map.json` | Each cue of the delivered file | The work folder's cue |
 
 The delivered numbers move up by one when step 12 adds a greeting at the top. Every other file in the work folder uses the work folder's numbers, which differ from the timing file's once a sign or title card is added. `assemble.py where` turns a work folder number into its delivered number and time.
@@ -370,10 +378,18 @@ The reviewers catch what is missing, but not always what sounds translated. So a
 | Rule | Why |
 | --- | --- |
 | A line that reads like a translation gets a rewrite with a reason | The reason lets the second opinion judge the change |
+| At the end of the part, the listener picks the 15 weakest lines it has not changed. It writes each one better. It may keep one when two other wordings are both worse, and says why | A careful reader forgives a line that is correct but flat. See the measurement below |
 | A word that many viewers would not know gets a plain one | A viewer cannot stop to look it up |
 | `assemble.py listengate` runs the checks without the changes and with them, and drops each change that adds a problem | A rewrite that sounds better can still break a rule |
+| A change quotes the line it replaces. When the quote does not match the numbered line, the script looks at the line on that row of the file and at the lines just before and after. If one of them alone matches, the change goes there. Else it is dropped | Listeners sometimes write the row of their file as the number. In all saved films 13 changes were dropped this way, and this places 11 of them |
+| The changes to one sentence are kept or dropped together, also when it runs over several cues | Half of the new sentence beside half of the old one can say one thing twice and the other not at all |
 | Each cue has a limit of characters. It is never above what fits at the ceiling, or above the line's present length when that is already more | A listener cannot put back what a reviewer cut |
+| A better line is written at each place where the film says the line again on purpose and it reads the same now, also when the bible gives its Turkish. When it does not fit at one place, it is dropped at all of them | Changed at one place alone, it would break the repeat and be dropped. On two films 13 of the lines that viewers stumbled on were repeated lines, and listeners were told to leave those alone |
+| A line counts as said again on purpose when it, or its whole sentence, has five different words or more, when it comes back with at most one cue between, or when the bible says so | About four in five repeated lines are shorter, and most of those are stock phrases. "I'm sorry" is an apology in one scene and grief in the next |
+| A change of sen or siz is copied only for a line that the bible says comes back | The form belongs to the two people of its scene. A line in the bible is one quote, whoever says it |
 | One reviewer reads each kept change beside the old line and the reason. It keeps the change or writes the old line back, and never writes a third version | `listengate` would not see a third version |
+
+**Measured.** Viewers of two films listed the lines they stumbled on. On four parts of those films, listeners without the second pick had changed 13 of these lines, and listeners with it changed 46. On two parts, the rule about two other wordings raised that again, from 25 lines to 36, and a blind judge liked the new wording better in 83 of the 92 it was shown, and the old wording in 9.
 
 ### Step 11b: Shorten Fast Lines
 
@@ -389,10 +405,14 @@ Some scenes talk faster than anyone can read, such as a quarrel. The review leav
 | --- | --- |
 | Content goes in this order: repeated swearing first, then repeats, then a minor turn of a cue with two speakers, then detail the scene does not need. The strongest swear of a turn stays | What the viewer would miss least goes first |
 | Each cut gets a `#short:` line, and the report lists it under "Shortened on purpose" | You can see what was left out |
+| `assemble.py fastcheck` puts each shortened line beside the line before it. A second condenser writes again each one that fails and at least the weakest one in five, or puts the old line back | On two films read by hand, 79 of 222 shortened lines were wrong. A short line easily turns into a telegram, and the one who cut it no longer sees that |
 | `assemble.py fastgate` drops a change on a cue that the part did not offer, one that makes a cue longer, a cut on a cue at 20 or less, and any change or pair that breaks a check | It is the same safety net as the listener's |
+| Where it refuses the second condenser's line, it tries the first one's, for the whole sentence. The changes to one sentence are kept or dropped together, as in step 11 | One bad second try would cost a good short line |
 | 17 characters a second stays the target, and the review still holds the ceiling | 20 only decides which cues come here |
 
 The script counts the cues above 17, 20 and 25 before and after.
+
+**Measured.** Asked for the weakest one in five only, the second condenser changed 22 of the 79 wrong lines on those two films. Asked for each one that fails, it changed 37. A blind judge liked its new wording better in 44 of 52 lines, and the first condenser's in 7.
 
 ### Step 12: Deliver
 
@@ -480,7 +500,7 @@ Anything with one right answer is a script. Anything that needs a feel for langu
 | Translator | 6–7, 9, and after 10, 11 and 11b | Translates one chunk; fixes cues that fail a check |
 | Reviewer | 10, 11 | Compares one part with its source; checks the listener's changes |
 | Listener | 11 | Reads the Turkish as a native viewer and rewrites lines that sound translated |
-| Condenser | 11b | Makes the lines of a fast scene readable: shorter wording, careful cuts, two cues shown as one |
+| Condenser | 11b | Makes the lines of a fast scene readable: shorter wording, careful cuts, two cues shown as one. A second one reads the shortened lines again |
 
 ## The Runs Behind the Numbers
 

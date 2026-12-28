@@ -13,7 +13,10 @@
 
 The bible writer records each decision in W/decisions.json with the cues
 that support it. `questions` writes W/questions.json: the same questions with
-no answers, for the second reader, who answers them in W/second.json.
+no answers, for the second reader, who answers them in W/second.json. A term
+or a name that the writer marked as a guess has `"search": true` there: the
+second reader looks for the word once more, and says where it was found in
+the answer's `source`.
 `compare` writes W/compare.json: the decisions both readers agree on, and the
 ones a judge must settle. The judge looks at the cited cues with `cues` and
 writes W/judged.json. `apply` puts the judge's answers into decisions.json and
@@ -131,6 +134,8 @@ def check_decision(d: dict, where: str, full: bool = True, allowed: set[str] = C
         problems.append(f"{where}: evidence is a list of cue numbers")
     if d.get("confidence") not in allowed:
         problems.append(f"{where}: confidence must be one of {sorted(allowed)}")
+    if not isinstance(d.get("source") or "", str):
+        problems.append(f"{where}: source is a string that says where the word was found")
     return problems
 
 
@@ -165,16 +170,29 @@ def load_decisions(work: Path) -> dict:
 QUESTION_FIELDS = ("id", "kind", "question", "speaker", "listener")
 
 
+def _to_search(d: dict) -> bool:
+    """A word the writer guessed: the cues rarely settle one, and a second
+    search with other words can. The title has its own rule, and a term
+    that is only a family word ("dayı") is read from the film."""
+    if d["confidence"] != "guess" or d["id"] == TITLE_ID or d["kind"] not in ("term", "name"):
+        return False
+    words = re.findall(r"\w+", _head(_answer_text(d)))
+    return d["kind"] == "name" or not all(tr_lower(w) in TR_KIN for w in words)
+
+
 def questions(work: Path) -> dict:
     data = load_decisions(work)
-    qs = [{k: d[k] for k in QUESTION_FIELDS if k in d} for d in data["decisions"]]
+    qs = [
+        {**{k: d[k] for k in QUESTION_FIELDS if k in d}, **({"search": True} if _to_search(d) else {})} for d in data["decisions"]
+    ]
     (work / "questions.json").write_text(json.dumps(qs, ensure_ascii=False, indent=1), encoding="utf-8")
     # New questions make any earlier answers to them stale.
     (work / "second.json").unlink(missing_ok=True)
     by_kind: dict[str, int] = {}
     for q in qs:
         by_kind[q["kind"]] = by_kind.get(q["kind"], 0) + 1
-    return {"questions": len(qs), "by_kind": by_kind, "file": str(work / "questions.json")}
+    to_search = sum(1 for q in qs if q.get("search"))
+    return {"questions": len(qs), "by_kind": by_kind, "to_search": to_search, "file": str(work / "questions.json")}
 
 
 # The voice mapper answers every voice with at least this many cues.
@@ -274,7 +292,8 @@ def agree(kind: str, a, b, characters: list[dict] | None = None) -> bool:
 
 
 def _side(d: dict) -> dict:
-    return {"answer": d.get("answer"), "evidence": d.get("evidence", []), "confidence": d.get("confidence")}
+    side = {"answer": d.get("answer"), "evidence": d.get("evidence", []), "confidence": d.get("confidence")}
+    return {**side, "source": d["source"]} if d.get("source") else side
 
 
 def _second_file(path: Path, asked: dict[str, str], taken: set[str], seen: set[str]) -> tuple[list, list]:

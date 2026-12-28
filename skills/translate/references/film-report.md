@@ -45,12 +45,15 @@ characters a second before the review, from `reviewparts`' `above_25` and
 `above_30`, and as delivered, from the last `check`'s `above_25` and
 `above_30`; under `### Shortened on purpose` each cue in that check's
 `short_cuts` with its time, what was left out (`left_out`) and its speed
-before (`cps_before`, or for a `fix_fast_` file its speed when step 11b
-started), and the count of `cut below the ceiling` warnings; the
+before (`cps_before`, or for a `fix_fast_` or `fix_fastcheck_` file its
+speed when step 11b started), and the count of `cut below the ceiling` warnings; the
 fast-lines pass of step 11b: the lines above 17, 20 and 25 characters a
-second before and after it (`fastgate`'s `before` and `after`), the
-pairs shown as one (`joined_cues`, and `joins_kept`), the cues shown
-sooner (`led_cues`) and the edits it dropped; then each delivered line
+second before and after it (`fastgate`'s `before` and `after`), how many
+shortened lines its second look worded anew (`reworded`) or put back
+(`put_back`), the pairs shown as one (`joined_cues`, and `joins_kept`), the cues shown
+sooner (`led_cues`), the cues that wait for their first translated word
+(`opener_cues`), the ones whose second speaker's line waits for its words
+(`in_turn_cues`) and the edits it dropped; then each delivered line
 still above 25 from `above_25`, with its time and speed), cue count
 (work folder and delivered), how many short sentences cut in two are
 shown as one cue (`sentences_joined`), cues split per speaker, the
@@ -77,7 +80,10 @@ the reviewers left, for a video input whose `goodbye` is `after the last
 line` or `no room` the goodbye's time (the picture showed no end cards, so
 check it lands well), each line in `retime.py check`'s `off` (its
 time and how many ms early or late it still starts; its `n` is already
-the delivered number, so `assemble.py where` is not needed), each phrase in its `said_with_no_line` (its time and `text`: Whisper heard it while no
+the delivered number, so `assemble.py where` is not needed), its
+`unplaced` lines as one item (their count and their times in one row:
+nothing could confirm when they are said, so they may start early or
+late), each phrase in its `said_with_no_line` (its time and `text`: Whisper heard it while no
 line was on screen, and it may be misheard), and, when the timing confidence is not certain, 3
 timestamps spread over the film to spot-check in a player. When the text
 came from the audio, add one line saying names and quiet or overlapping

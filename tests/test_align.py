@@ -104,6 +104,13 @@ def test_a_line_is_found_where_its_words_are_said_not_where_it_is_shown():
     got = align.read_lines(em, LABELS, cues)
     assert got[1][:2] == (10_300, 10_300 + 6 * 40) and got[2][0] == 13_000
     assert got[1][2] == pytest.approx(0.999, abs=0.001)
+    # Each word has its own start: two frames a letter, two between words.
+    assert got[1][3] == [10_300, 10_420] and got[2][3] == [13_000, 13_160, 13_320]
+
+
+def test_a_word_the_model_cannot_spell_has_no_start():
+    got = align.read_lines(_sound(20_000, {5_000: "take trains"}), LABELS, [_cue(1, 5_000, 7_000, "Take 12 trains.")])
+    assert got[1][3] == [5_000, None, 5_200]
 
 
 def test_the_same_words_twice_go_to_the_line_shown_nearest():
@@ -171,6 +178,8 @@ def test_read_saves_each_models_reading_with_the_model_to_trust_first(tmp_path: 
     assert (out["spoken"], out["lines"], out["read_by_all"]) == (1, 1, 1)
     saved = json.loads((tmp_path / "w" / "aligned.json").read_text(encoding="utf-8"))
     assert [r[0] for r in saved["lines"]["1"]] == [10_300, 10_340] and saved["device"] == "cpu"
+    assert [len(r) for r in saved["lines"]["1"]] == [3, 3]
+    assert saved["word_starts"] == {"1": [[10_300, 10_420], [10_340, 10_460]]}
 
 
 def test_the_readings_are_kept_for_the_same_video_timing_file_and_models(tmp_path: Path, monkeypatch):
@@ -266,6 +275,8 @@ def test_an_english_film_with_a_transcript_is_listened_to_twice(tmp_path: Path, 
     saved = json.loads((tmp_path / "w" / "aligned.json").read_text(encoding="utf-8"))
     assert out["listened_twice"] is True and len(calls) == 2  # the models still run once each
     assert list(saved["again"]) == ["1"] and set(saved["again"]["1"]) == {align.ENGLISH, align.MANY, align.TOGETHER}
+    # The word starts of both listens, five readings in all.
+    assert len(saved["word_starts"]["1"]) == 5
     assert align.read(video, tmp_path / "w", timing, "en", words)["cached"] is True
     # Without the transcript, or for a film one model reads, there is one listen.
     assert align.read(video, tmp_path / "w", timing, "en")["listened_twice"] is False

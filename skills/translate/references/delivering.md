@@ -47,6 +47,8 @@ a film's lines, not every line), the share of them that start within
 600 ms off (`off`) or cut short before its last word (`cut_short`).
 A `cut_short` line with `overlap` true was ended on purpose where another
 line starts; `cut_short_for_overlap` counts them.
+With `soundtrack`, `unplaced` lists the lines that the plan could place
+by nothing (`n`, `at`): no count above speaks for them.
 
 When `deliver`'s `report_to_update` names a file, this film was delivered
 before (lines fixed after a delivery, say), and that report describes the

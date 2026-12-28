@@ -106,10 +106,15 @@ def diff(work: Path) -> dict:
         if entry.get("with"):
             edit["with"] = entry["with"]
         edits.append(edit)
+        # A cue shown in turn holds its first line twice: a swap made in
+        # both places is one swap.
+        seen = {key for key, cues in swap_cues.items() if entry.get("part", 1) > 1 and c.n - 1 in cues}
         a, b = WORD_RE.findall(c.text), WORD_RE.findall(d.text)
         for op, i1, i2, j1, j2 in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes():
             if op == "replace" and i2 - i1 <= 3 and j2 - j1 <= 3:
                 key = (" ".join(a[i1:i2]), " ".join(b[j1:j2]))
+                if key in seen:
+                    continue
                 swaps[key] += 1
                 swap_cues.setdefault(key, []).append(c.n)
     repeated = [{"from": k[0], "to": k[1], "count": v, "cues": swap_cues[k][:10]} for k, v in swaps.most_common() if v >= 2]

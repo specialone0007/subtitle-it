@@ -48,7 +48,8 @@ this adds a minute or two.
 
 The result is W/aligned.json: for each spoken line the (start ms, end ms,
 score) each model found, the model to trust first coming first, and under
-`again` the second listen by the reader's name. It is
+`again` the second listen by the reader's name. `word_starts` holds when
+each reading heard each word of the line. The file is
 kept for the same video, timing file, transcript and models, and for the
 sound the transcript was heard in. Both models are
 downloaded the first time (about 1.2 GB each). A film takes about five
@@ -199,8 +200,9 @@ def groups(cues: list[srt.Cue], span: int = SPAN, pad: int = PAD_MS) -> list[lis
 
 def read_lines(
     em, labels: dict[str, int], cues: list[srt.Cue], span: int = SPAN, pad: int = PAD_MS
-) -> dict[int, tuple[int, int, float]]:
-    """(start ms, end ms, score) for each cue the model could place. `em`
+) -> dict[int, tuple[int, int, float, list[int | None]]]:
+    """(start ms, end ms, score, the start ms of each of its words) for each
+    cue the model could place; a word it cannot spell has no start. `em`
     is the film's letter odds, one row for every FRAME_MS; `labels` maps
     each letter to its column, "*" to the column that fits any sound and
     "|", when the model has it, to the gap between words. A group is laid
@@ -210,7 +212,8 @@ def read_lines(
     score is the mean odds of its letters."""
     star, gap = labels["*"], labels.get("|")
     said = {c.n: spell(c, labels) for c in cues}
-    out: dict[int, tuple[int, int, float]] = {}
+    known = {c.n: [any(ch in labels for ch in letters(w)) for w in transcribe.cue_words(c)] for c in cues}
+    out: dict[int, tuple[int, int, float, list[int | None]]] = {}
     for group in groups([c for c in cues if said[c.n]], span, pad):
         a = max(0, (group[0].start - pad) // FRAME_MS)
         b = min(len(em), (max(c.end for c in group) + pad) // FRAME_MS + 1)
@@ -220,9 +223,12 @@ def read_lines(
         tokens, lo, hi, where = [star], [0], [end], {}
         for c in group:
             flat: list[int] = []
+            firsts = []
             for k, word in enumerate(said[c.n]):
-                flat += ([gap] if k and gap is not None else []) + word
-            where[c.n] = (len(tokens), len(tokens) + len(flat))
+                flat += [gap] if k and gap is not None else []
+                firsts.append(len(flat))
+                flat += word
+            where[c.n] = (len(tokens), len(tokens) + len(flat), firsts)
             tokens += [*flat, star]
             first = min(end, max(0, (c.start - pad) // FRAME_MS - a))
             last = max(first, min(end, (c.end + pad) // FRAME_MS - a))
@@ -231,10 +237,12 @@ def read_lines(
         got = viterbi(em[a:b], tokens, 0, lo, hi)
         if got is None:
             continue
-        for n, (i, j) in where.items():
+        for n, (i, j, firsts) in where.items():
             part = got[i:j]
             score = sum(x[2] for x in part) / len(part)
-            out[n] = ((a + part[0][0]) * FRAME_MS, (a + part[-1][1]) * FRAME_MS, round(score, 3))
+            starts = iter([(a + part[k][0]) * FRAME_MS for k in firsts])
+            words = [next(starts) if spelled else None for spelled in known[n]]
+            out[n] = ((a + part[0][0]) * FRAME_MS, (a + part[-1][1]) * FRAME_MS, round(score, 3), words)
     return out
 
 
@@ -333,6 +341,8 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         # A file without this has times from the first sound, not from the
         # film's start.
         "clock": "film",
+        # A file without this has no `word_starts`.
+        "words": "each",
         "timing_sha1": hashlib.sha1(timing_path.read_bytes()).hexdigest(),
         "models": list(names),
         "words_sha1": hashlib.sha1(words_path.read_bytes()).hexdigest() if words_path and len(names) > 1 else None,
@@ -369,6 +379,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         audio = transcribe.words_audio(video, words_path, Path(tmp) / "dialogue.wav", key["audio_track"])
         samples = speakers.read_wav(Path(tmp) / "dialogue.wav")
     lines: dict[int, list] = {}
+    starts: dict[int, list] = {}
     sounds = {}
     device = "cpu"
     for name in names:
@@ -376,7 +387,8 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         (em, labels), device = transcribe.on_gpu_or_cpu(lambda d, name=name: emissions(samples, name, d))
         speakers._say(f"align: placing {spoken} lines")
         for n, reading in read_lines(em, labels, cues).items():
-            lines.setdefault(n, []).append(list(reading))
+            lines.setdefault(n, []).append(list(reading[:3]))
+            starts.setdefault(n, []).append(reading[3])
         if key["words_sha1"]:
             sounds[name] = (em, labels)
         del em
@@ -391,7 +403,8 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         for name, em, labels, (span, pad) in listens:
             result.progress()
             for n, reading in read_lines(em, labels, near, span, pad).items():
-                again.setdefault(n, {})[name] = list(reading)
+                again.setdefault(n, {})[name] = list(reading[:3])
+                starts.setdefault(n, []).append(reading[3])
     out = {
         **key,
         "device": device,
@@ -399,6 +412,7 @@ def read(video: Path, work: Path, timing_path: Path, language: str | None, words
         "seconds": round(time.time() - began),
         "lines": {str(n): rs for n, rs in sorted(lines.items())},
         "again": {str(n): rs for n, rs in sorted(again.items())},
+        "word_starts": {str(n): rs for n, rs in sorted(starts.items())},
     }
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

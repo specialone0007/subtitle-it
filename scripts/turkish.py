@@ -63,6 +63,21 @@ def ordinal_part(text: str) -> bool:
     return bool(ORDINAL_PART_RE.search(lower(text)))
 
 
+# The openings that stand for an English "Uh", "Oh" or "Well".
+OPENERS = set(
+    "a aa aaa ah aha ay e ee eee eh ey eyvah h ha hah haa hay hı hıh hıı hım hımm hmm hm ı ıı ııı ıh işte iyi mm "
+    "mmm neyse o of off oh oha oo ooo öf peki pekâlâ pekala şey tamam uf üf vah valla vallahi vay ya yahu yani".split()
+)
+
+
+def opens_with_sound(text: str) -> bool:
+    """The text opens with a sound or a word that says what an English
+    "Uh", "Oh" or "Well" says ("Şey, ...", "Neyse, ..."). "Neyse ki" is
+    "luckily", so it is neither."""
+    words = [lower(w) for w in WORD_RE.findall(TAG_RE.sub("", text))[:2]]
+    return bool(words) and words[0] in OPENERS and words != ["neyse", "ki"]
+
+
 def _first_word(text: str) -> str:
     m = WORD_RE.search(TAG_RE.sub("", text))
     return lower(m.group()) if m else ""

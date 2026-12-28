@@ -36,8 +36,9 @@ own.
    - `address`: does the speaker say sen or siz to the listener, and does it change? Plain Turkish usage, read from the tone of each scene and not only the relationship on paper: siz to officials, staff, superiors, someone much older shown respect, and in a formal or wary first contact; sen between family, friends, children, adults of about the same age who talk at ease (working side by side, teasing, a quiet or tender moment), and when one side talks down to the other. A pair can shift for one scene and back: give a step where it starts and one where it ends.
    - `voice`: which character speaks the cues with that voice.
    - `name` and `term`: the Turkish you would use. A question that says what an earlier film of the series or the book's Turkish edition uses: take that, unless these cues give a reason not to. The `term:title` question asks for the title the film was released under in Turkey: search for it. A part number reads "Bölüm İki", never "İkinci Bölüm".
-4. A question the cues cannot settle: answer anyway, mark it `guess`, and choose what does least harm if wrong: siz for officials, staff, a formal or wary first contact and someone much older shown respect; sen between adults of about the same age once they talk at ease; names as in the original, but a title, or an animal or a thing before a name, in Turkish: "Captain Mara" is "Kaptan Mara", "Fox Ollie" is "Tilki Ollie".
-5. When you notice a decision the questions miss (a pair who talk to each other, a recurring term), add it under `extra`, at most 5. Never add a `voice` extra: the voices are asked in a round of their own, after the audio step. In the voice round, where every question is a `voice` question, add no `extra`: the first round covers the rest.
+4. A question with `"search": true` is a word its writer could not find. Search for it before you answer: first the original word with the work's Turkish title, then, when that finds nothing, the Turkish publisher, or a sentence or a name that stands beside the word. At most 3 searches a word. It is found when you see it in the Turkish text itself (an excerpt, a quote, the publisher's page), or on two pages that do not copy each other. One fan page or term list is not enough: such lists mix the parts of a series, and a later part can use another word. Give a word you found with a `source`, a few words that say where. A family word ("uncle", "brother") is read from the film, never searched.
+5. A question the cues cannot settle: answer anyway, mark it `guess`, and choose what does least harm if wrong: siz for officials, staff, a formal or wary first contact and someone much older shown respect; sen between adults of about the same age once they talk at ease; names as in the original, but a title, or an animal or a thing before a name, in Turkish: "Captain Mara" is "Kaptan Mara", "Fox Ollie" is "Tilki Ollie".
+6. When you notice a decision the questions miss (a pair who talk to each other, a recurring term), add it under `extra`, at most 5. Never add a `voice` extra: the voices are asked in a round of their own, after the audio step. In the voice round, where every question is a `voice` question, add no `extra`: the first round covers the rest.
 
 ## Write `second.json` in the work folder
 
@@ -46,7 +47,8 @@ Or the file your task names in a `Write to:` line.
 ```json
 {"answers": [
   {"id": "address:Joe>Mara", "answer": [{"from_cue": 1, "form": "sen"}], "evidence": [88, 90], "confidence": "likely"},
-  {"id": "voice:V1", "answer": "Mara", "evidence": [12, 13], "confidence": "sure"}],
+  {"id": "voice:V1", "answer": "Mara", "evidence": [12, 13], "confidence": "sure"},
+  {"id": "term:tide-glass", "answer": "gelgit camı", "evidence": [640], "confidence": "sure", "source": "excerpt of the Turkish edition, chapter 3"}],
  "extra": [
   {"id": "address:Theo>Ruth", "kind": "address", "speaker": "Theo", "listener": "Ruth",
    "question": "Does Theo say sen or siz to Ruth?",
@@ -55,10 +57,12 @@ Or the file your task names in a `Write to:` line.
 
 - An `address` answer is a list of `{"from_cue", "form"}` steps, `form` `sen` or `siz`, with a new step where the form switches.
 - Every other answer is a string.
+- `source` goes only on a word you searched for and found.
 - `confidence` is `sure`, `likely` or `guess`. `evidence` is cue numbers, at most 5.
 - Answer every question in your questions file. Give an `extra` entry a new `id`, a `kind` and a `question`, like the ones in `questions.json`.
 
 ## Reply
 
 Reply in at most 5 lines: how many questions you answered, how many as
-`guess`, and how many you added under `extra`.
+`guess`, how many of the words to search for you found, and how many you
+added under `extra`.

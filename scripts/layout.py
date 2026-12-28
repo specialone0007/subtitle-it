@@ -22,6 +22,10 @@ layout:
   silence before it, and past that into the spare time of a slow cue
   before it, which then ends sooner. A cue whose words line timing heard
   in the soundtrack starts at most SPEECH_LEAD_MS before them.
+- A cue whose Turkish leaves out the sound that the source opens with
+  waits for the next word (`later_start`).
+- A cue with a line per speaker shows the second line when that speaker
+  starts to speak, if that is well after the first one (`in_turn`).
 - Two short cues shown back to back may be shown as one cue
   (`merged_lines`): one speaker's text on at most two lines, or two
   speakers on a line each. `assemble.py check` decides which pairs.
@@ -67,6 +71,13 @@ MAX_LEAD_MS = 500
 # fast 2024 film the full half second showed 153 of 1354 measured lines
 # more than this before their words, and this limit left 59.
 SPEECH_LEAD_MS = 250
+# A cue whose Turkish leaves out the sound the source opens with ("Uh ...")
+# waits for the next word, when that comes at least this much later. On two
+# films 15 lines wait, by 0.3 s to 2.6 s.
+OPENER_MIN_MS = 300
+# The second of two speakers in a cue gets on screen with their own words
+# when these come at least this much after the cue shows.
+IN_TURN_MS = 1400
 # A cue that ends sooner so the next one can start sooner keeps at least
 # this long on screen, and still reads at MAX_CPS at most.
 MIN_SHOWN_MS = 1000
@@ -128,6 +139,16 @@ def available_end(start: int, end: int, next_start: int | None, gap: int, chars:
 def read_ms(chars: int) -> int:
     """How long `chars` characters take to read at MAX_CPS, in ms."""
     return math.ceil(chars * 1000 / MAX_CPS)
+
+
+def later_start(slot: Slot, at: int, next_start: int | None, gap: int) -> int:
+    """`at`, or as much sooner as the slot needs to stay MIN_SHOWN_MS on
+    screen and read at MAX_CPS or less; its own start when that is not at
+    least OPENER_MIN_MS later. Only time to read keeps a cue past its own
+    end (`available_end`), so MIN_SHOWN_MS counts back from there."""
+    end = available_end(at, slot.end, next_start, gap, slot.chars)
+    start = min(at, end - read_ms(slot.chars), slot.end - MIN_SHOWN_MS)
+    return start if start >= slot.start + OPENER_MIN_MS else slot.start
 
 
 def schedule(slots: list[Slot], gap: int) -> None:
@@ -241,6 +262,26 @@ def one_part(lines: list[str]) -> bool:
     one speaker's, or two speakers' that fit on a line each."""
     speakers = srt.turns(lines)
     return len(speakers) < 2 or (len(speakers) == MAX_LINES and fits([one_line(t) for t in speakers]))
+
+
+def in_turn(slot: Slot, lines: list[str], at: int, next_start: int | None, gap: int) -> list[Part] | None:
+    """A cue with a line per speaker as two parts: the first speaker's line
+    alone, then from `at`, when the second one starts to speak, both lines.
+    So no answer shows long before it is spoken, and the first line stays
+    as long as it did. The second line may stay longer, as any fast cue
+    may (`available_end`), and comes as much sooner as it needs to stay
+    MIN_PART_MS and read at MAX_CPS or less. A cue that `schedule` ended
+    sooner for the next one ends there. None, and the cue stays one
+    part, when the second speaker starts less than IN_TURN_MS after it
+    shows, or the first line would be alone for less than MIN_PART_MS."""
+    if at - slot.shown_start < IN_TURN_MS:
+        return None
+    second = _width(lines[-1])
+    end = max(slot.shown_end, available_end(at, min(slot.end, slot.shown_end), next_start, gap, second))
+    at = min(at, end - max(read_ms(second), MIN_PART_MS))
+    if at - slot.shown_start < MIN_PART_MS:
+        return None
+    return [Part(slot.shown_start, at, lines[:1]), Part(at, end, lines)]
 
 
 def merged_lines(first: list[str], second: list[str], speakers: int) -> list[str] | None:
