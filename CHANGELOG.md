@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.30.0 (2026-12-28)
+
+More lines now show at the moment they are said, and an answer no longer
+stands on screen long before it is given. The Turkish gets a second look where
+viewers stumbled most: on lines that are correct but flat, and on lines
+that were made shorter to be readable. A word like "damn" no longer gets
+the same Turkish word every time.
+
+- Where the two speech models disagree on a line, a start that the
+  subtitle files in other languages share now counts (`retime.vote`,
+  `retime.by_tracks`). On two films 41 of 66 lines that were shown 0.5 s
+  to 2.8 s too early now start with their words.
+- A line whose Turkish leaves out the "Uh" or "Well" that the source opens
+  with waits for the next word (`opener_cues`). In a cue with two speakers
+  the second line shows when that speaker starts (`in_turn_cues`).
+- A line that stays up a second or more too long ends sooner, whatever
+  follows it. `retime.py check` lists the lines that nothing could confirm
+  (`unplaced`).
+- An `aligned.json` from an older version is made again.
+- Each listener names the 15 weakest lines it left, and words each one
+  better or says why it stays. A better line goes to each place where the
+  film says the line again on purpose (`copied`). On four parts of two
+  films, listeners changed 46 of the lines viewers stumbled on, up from 13.
+- `assemble.py fastcheck` is new: a second condenser reads each shortened
+  line beside the line before it. On two films it changed 37 of 79 wrong
+  lines.
+- The changes to one sentence are kept or dropped together. A change that
+  a listener gave its row number in place of its cue number goes to its
+  own cue.
+- The second reader searches the web once more for each invented word the
+  bible writer only guessed, and a word it found wins over a guess.
+- The bible writer copies no song lyrics or book passages into its notes,
+  and a writer that was stopped is continued once for the missing files.
+
 ## 0.29.2 (2026-12-26)
 
 A subtitle no longer stays on screen for seconds after its line was said.
