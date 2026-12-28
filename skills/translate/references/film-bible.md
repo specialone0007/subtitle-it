@@ -48,7 +48,13 @@ Mark `hints_bible` with this step's first command.
    `usage.py wait --work 'WORK' --file 'WORK/bible.md' --file 'WORK/glossary.json' --file 'WORK/decisions.json'`
    ("Time And Usage"). If the audio step ends meanwhile, its notice
    reaches you with the result. `songs.json` is not waited for: nothing
-   reads it before step 6.
+   reads it before step 6. When the bible writer's notice says an error
+   or a content filter stopped it and one of its files is missing,
+   continue the same subagent (SendMessage), which keeps what it read; if
+   that is not possible, start it again with the same prompt. Either way
+   add the line `Stopped before these files were written: <paths>. Write
+   only these, one a message.` and wait for its notice. Once only: if it
+   is stopped again, say so in one line and end the run.
 3. When the bible writer is done, run `bible.py questions --work WORK` (it
    writes `WORK/questions.json`) and start the step 5 second reader at
    once, whether or not the audio step is still running. When the audio

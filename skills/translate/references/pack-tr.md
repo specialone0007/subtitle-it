@@ -73,6 +73,7 @@ English habits that give a translation away, one per line:
 - "they" or a plural for things: "They wake me up" (the ship horns) → "Beni uyandırıyor".
 - A tense copied from English: a proposal is "Ya gitsek?", not "Ya gitseydik?".
 - "Evet, efendim" for every "Yes, sir": take the title the bible gives the pair.
+- "damn" and its like are not "lanet" each time: the force goes into the verb or a "ya", "be", "of" ("It's damn cold." → "Amma soğuk ya!"). A strong one stays strong.
 
 ## Form of each cue
 

@@ -185,8 +185,12 @@ One agent reads the whole film once and writes the decisions that every translat
 | Rule | Why |
 | --- | --- |
 | *Sen* and *siz* are read from the tone of each scene, and not only from the relationship on paper | A pair can shift for one scene, such as a cold *siz* in a fight, and shift back |
+| A swear word, a mild insult or an exclamation gets no fixed Turkish word. The bible says what it does in this film and how strong it is, and each scene gets its own Turkish | On two films the bible gave one word for each, and 12 of 61 such lines came out as the same "lanet". Translated again with this rule, the third of one film that held 7 of them had none |
 | The title cards carry the film's Turkish release title, found by web search | It is the name that viewers know |
 | A sequel keeps the words of the earlier film, from that film's work folder. A film from a book uses the terms of the Turkish edition | Viewers already know them |
+| A word seen only on a fan page or in a term list counts as not found, and is marked as a guess | On one film such a list gave a word that the film's own book does not use |
+| The writer never copies song lyrics or a book passage into its files. It names them and gives their cues | The service's content filter can stop a message that copies them. On one film it stopped the writer, and these lines are the likely cause |
+| Each file is written in a message of its own. A stopped writer is continued once, for the missing files only | On that film the writer sent all its files in one message, and all of them were lost |
 
 ### Step 5: Check the Film Bible
 
@@ -195,6 +199,7 @@ One agent reads the whole film once and writes the decisions that every translat
 | Rule | Why |
 | --- | --- |
 | The second reader never sees the bible | A reader who saw the answer would tend to agree with it |
+| The second reader searches the web once more for each invented word that the bible writer only guessed, and says where the word was found. A word that was found wins over a guess | On two films from a book this found all four words where the subtitle differed from the Turkish edition. It costs at most 3 searches a word, and 3 of 4 films have no such word |
 | Where the two differ, a judge reads the cues that both readers name and settles it | The film decides, and not the surer reader |
 | When those cues do not settle it, the judge picks a safe default, and the report lists it | You can check it after watching |
 | The answers about the voices get their own round, with a second reader of their own, who works at the same time as the voice mapper | The voices come in later than the bible |
