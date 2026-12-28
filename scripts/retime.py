@@ -336,10 +336,12 @@ SPOKEN_FORMS = {
 # German "Er kommt". Of 45 lines that open with such a sound and wait for
 # the next word on four films, one had no mark.
 # A sound that says something is no such opening, since the Turkish says
-# it too: a yes or no ("Uh-huh", "Mm-mm"), "Uh-oh", and any of them asked
-# as a question ("Huh?", "Well?").
-_SAYS = r"(?:[aeu]h[-\s]+(?:h?uh|[aeo]h)|h?m+[-\s]+h?m+)\b"
-_SOUND = rf"(?!{_SAYS})(?:uh|um|erm?|ah|oh|eh|mmm?|hmm?|huh|well)\b(?!\s*[.…!]*\?)"
+# it too: two sounds joined by a hyphen, which are a yes, a no or a
+# warning ("Uh-huh", "Mm-mm", "Uh-oh"), the usual ones of these written
+# with a space, and any sound asked as a question ("Huh?", "Well?").
+_NOISE = r"(?:uh|um|erm?|ah|oh|eh|mmm?|hmm?|huh)"
+_SAYS = rf"(?:{_NOISE}-{_NOISE}|[aeu]h\s+(?:h?uh|[aeo]h)|huh\s+uh|(?:um|h?mm?m?)\s+h?mm?m?)\b"
+_SOUND = rf"(?!{_SAYS})(?:{_NOISE}|well)\b(?!\s*[.…!]*\?)"
 OPENERS_RE = re.compile(rf"\W*(?:{_SOUND}\W+)*{_SOUND}\s*(?:[,.…!?;:–—]|--|-(?!\w))", re.I)
 
 HEARD = "heard in the soundtrack"

@@ -1082,7 +1082,13 @@ def test_the_plan_keeps_when_each_word_of_a_heard_line_is_said(tmp_path: Path):
         ("Uh huh, the ferry left.", None),
         ("Uh-uh, the ferry left.", None),  # a no
         ("Mm-mm, the ferry left.", None),
+        ("Huh-uh, the ferry left.", None),
+        ("Um-hmm, the ferry left.", None),
+        ("Hm-hm, the ferry left.", None),
         ("Uh-oh, the ferry left.", None),  # a warning
+        ("Oh-oh, the ferry left.", None),
+        ("Oh uh, the ferry left.", 800),  # two sounds that say nothing
+        ("Uh--uh, the ferry left.", 800),
         ("Huh? The ferry left.", None),  # a question
         ("Well?! Has the ferry left?", None),
         ("Oh, well.", None),  # says nothing else
