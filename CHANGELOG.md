@@ -13,7 +13,8 @@ the same Turkish word every time.
   `retime.by_tracks`). On two films 41 of 66 lines that were shown 0.5 s
   to 2.8 s too early now start with their words.
 - A line whose Turkish leaves out the "Uh" or "Well" that the source opens
-  with waits for the next word (`opener_cues`). In a cue with two speakers
+  with waits for the next word (`opener_cues`). A "Uh-huh" or a "Huh?" says
+  something, so the line shows with it. In a cue with two speakers
   the second line shows when that speaker starts (`in_turn_cues`).
 - A line that stays up a second or more too long ends sooner, whatever
   follows it. `retime.py check` lists the lines that nothing could confirm

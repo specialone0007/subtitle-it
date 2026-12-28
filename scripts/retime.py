@@ -335,7 +335,11 @@ SPOKEN_FORMS = {
 # out. With no mark it is a word of the sentence, as in "Well done" or the
 # German "Er kommt". Of 45 lines that open with such a sound and wait for
 # the next word on four films, one had no mark.
-_SOUND = r"(?:uh|um|erm?|ah|oh|eh|mmm?|hmm?|huh|well)\b"
+# A sound that says something is no such opening, since the Turkish says
+# it too: a yes or no ("Uh-huh", "Mm-mm"), "Uh-oh", and any of them asked
+# as a question ("Huh?", "Well?").
+_SAYS = r"(?:[aeu]h[-\s]+(?:h?uh|[aeo]h)|h?m+[-\s]+h?m+)\b"
+_SOUND = rf"(?!{_SAYS})(?:uh|um|erm?|ah|oh|eh|mmm?|hmm?|huh|well)\b(?!\s*[.…!]*\?)"
 OPENERS_RE = re.compile(rf"\W*(?:{_SOUND}\W+)*{_SOUND}\s*(?:[,.…!?;:–—]|--|-(?!\w))", re.I)
 
 HEARD = "heard in the soundtrack"

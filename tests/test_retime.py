@@ -1074,8 +1074,17 @@ def test_the_plan_keeps_when_each_word_of_a_heard_line_is_said(tmp_path: Path):
         ("Uh, the ferry left.", 400),
         ("Oh well... then the ferry left.", 800),
         ("Uh-- the ferry left.", 400),
-        ("Uh-oh, the ferry left.", 800),
+        ("Uh, yes, the ferry left.", 400),
+        ("Oh, uh-huh, the ferry left.", 400),  # waits for the yes
         ("The ferry left.", None),  # opens with no sound
+        ("Uh-huh, the ferry left.", None),  # a yes
+        ("Mm-hmm. The ferry left.", None),
+        ("Uh huh, the ferry left.", None),
+        ("Uh-uh, the ferry left.", None),  # a no
+        ("Mm-mm, the ferry left.", None),
+        ("Uh-oh, the ferry left.", None),  # a warning
+        ("Huh? The ferry left.", None),  # a question
+        ("Well?! Has the ferry left?", None),
         ("Oh, well.", None),  # says nothing else
         ("Well done, Mara.", None),  # no mark after it: a word of the sentence
         ("Well-known ferries leave.", None),

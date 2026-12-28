@@ -216,6 +216,13 @@ def test_the_first_of_two_speakers_never_waits_for_the_second():
     assert assemble.after_opener(source, ["- Nasıl?", "- Hangisi?"], words) is None
 
 
+def test_a_yes_said_as_a_sound_is_shown_when_it_is_said():
+    words = [("uh", 1000), ("huh", 1200), ("i", 1700), ("know", 1800), ("the", 1900), ("ferry", 2000)]
+    assert assemble.after_opener(["Uh-huh, I know the ferry."], ["Evet, feribotu biliyorum."], words) is None
+    words = [("uh", 1000), ("yes", 1700), ("i", 2000), ("know", 2100)]
+    assert assemble.after_opener(["Uh, yes, I know."], ["Evet, biliyorum."], words) == 1700
+
+
 def test_the_second_speaker_waits_for_their_own_first_word(tmp_path: Path):
     en = "1\n00:00:01,000 --> 00:00:05,000\n- Which ferry?\n- Uh, the last one.\n"
     (tmp_path / "en.srt").write_text(en, encoding="utf-8")
