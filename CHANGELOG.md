@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.30.1 (2026-12-30)
+
+A line no longer shows a second or two early because the line before it
+has the same words, or because of a noise just before it. This was
+rare: on 41 films four lines now start nearer to their words, and no line
+moved away from them. Three of the four had the same words as the line
+before, which could be checked on 11 of the films only.
+
+- Two lines in a row can hold the same words, and a speech model could put
+  the second line on the words of the first. When both models find it
+  elsewhere in the second listen, what the first listen found on those
+  words no longer counts, nor does a transcript that points to them
+  (`retime.own_readings`).
+- One model's reading from the first listen and the other's from the
+  second no longer count as the two agreeing, when they would show a line
+  sooner than the subtitle files in other languages start it
+  (`retime.vote`).
+
 ## 0.30.0 (2026-12-28)
 
 More lines now show at the moment they are said, and an answer no longer
