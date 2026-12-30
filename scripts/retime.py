@@ -202,6 +202,11 @@ GIVE_CPS = 25
 # (over 700 ms) from 42 to 29; 33 lines came nearer and 2 went further off.
 # On three other films it left 24 late, from 28. Changing every number here
 # by a quarter still beat having no vote.
+# One model's reading from the first listen beside the other's from the second
+# may be two guesses at the same noise. Such a pair does not count as the two
+# agreeing when it would show a line sooner that other languages start at its
+# own time. On 41 films, 68,987 lines, this kept one line from being shown
+# 0.8 s early and changed no other.
 # VOTE_TRACKS: on two films, 66 lines shown 0.5 s to 2.8 s too early were
 # checked by ear. The listens had found most of them, but disagreed, so no
 # line moved. With the tracks in the vote 23 of them start with their words.
@@ -230,6 +235,14 @@ VOTE_TRACKS = 3.0
 LATE_LINE_SCORE = 0.5
 LATE_LINE_MS = 2_500
 LATE_LINE_WORDS = 4
+# "Harold took the ladder." and then "Harold took a rope.": lines are read a
+# few at a time, so the last line of one group and the first of the next can
+# both be put on the one "Harold took". This many opening words, or the whole
+# of a shorter line, must be the same, and this many readings must hear the
+# line before say them there. On eleven films, 18,519 lines, `own_readings`
+# brought three lines nearer to their words and moved no other start.
+SAME_WORDS = 2
+SAME_READINGS = 2
 # People say a line's opening twice ("No, no, we can't") where the subtitle
 # writes it once, and the speech models find the words once, often the second
 # time, so the line comes late. The transcript shows the first time. A line
@@ -950,6 +963,62 @@ def scene_times(
     return (undrift(cues, lags) if lags else cues), runs
 
 
+def said_before(cues: list[srt.Cue], starts: dict[int, list[list[int | None]]], words: int) -> dict[int, list[int]]:
+    """When the line before says each line's first `words` words, by the
+    number of the later line. `starts` is `word_starts` of `align.py read`.
+    Only readings that hear the line before near its own time count."""
+    order = sorted((c for c in cues if transcribe.cue_words(c)), key=lambda c: (c.start, c.n))
+    out: dict[int, list[int]] = {}
+    for before, c in itertools.pairwise(order):
+        theirs, opening = transcribe.cue_words(before), transcribe.cue_words(c)[:words]
+        for i in range(len(theirs) - len(opening) + 1):
+            if theirs[i : i + len(opening)] != opening:
+                continue
+            read = [r for r in starts.get(before.n, []) if len(r) == len(theirs) and r[0] is not None]
+            at = sorted(r[i] for r in read if r[i] is not None and abs(r[0] - before.start) <= HEARD_FAR_MS)
+            if at and sum(1 for ms in at if abs(ms - at[len(at) // 2]) <= HEARD_AGREE_MS) >= SAME_READINGS:
+                out.setdefault(c.n, []).append(at[len(at) // 2])
+    return {n: sorted(at) for n, at in out.items()}
+
+
+def own_readings(
+    cues: list[srt.Cue],
+    lines: dict[int, list[tuple[int, int, float]]],
+    again: dict[int, dict[str, tuple[int, int, float]]],
+    readings: dict[int, Reading],
+    starts: dict[int, list[list[int | None]]],
+) -> tuple[dict[int, list[tuple[int, int, float]]], dict[int, Reading]]:
+    """`lines`, the first listen, and Whisper's `readings` without those that
+    put a line on words the line before says (`said_before`). Both models
+    must do so in the first listen, more than HEARD_FAR_MS before the line's
+    own time, and both must agree on a place more than HEARD_FAR_MS away in
+    the second, `again`. Without that the words may be the line's own, and
+    the models may have put the line before in the wrong place. They are its
+    own as well when the transcript has three of them there and the line
+    before says only two."""
+    by_n = {c.n: c for c in cues}
+    agreed = agreed_readings(lines)
+    lines, readings = dict(lines), dict(readings)
+    more = said_before(cues, starts, transcribe.ANCHOR_WORDS)
+    for n, words in said_before(cues, starts, SAME_WORDS).items():
+        second = again.get(n, {})
+        if n not in agreed or not {ENGLISH, MANY} <= second.keys():
+            continue
+        first, at = agreed[n][0], second[ENGLISH][0]
+        if by_n[n].start - first <= HEARD_FAR_MS or _near(words, first, HEARD_AGREE_MS) is None:
+            continue
+        if abs(at - second[MANY][0]) > HEARD_AGREE_MS or _near(words, at, HEARD_FAR_MS) is not None:
+            continue
+        r = readings.get(n)
+        said = r.start + WHISPER_AHEAD_MS if r is not None and r.start is not None else None
+        if said is not None and r.strong and n not in more and abs(said - first) <= HEARD_WHISPER_MS:
+            continue
+        del lines[n]
+        if said is not None and _near(words, said, HEARD_FAR_MS) is not None and abs(said - at) > HEARD_WHISPER_MS:
+            readings[n] = Reading(end=r.end)
+    return lines, readings
+
+
 def hear(
     cues: list[srt.Cue], lines: dict[int, list[tuple[int, int, float]]], readings: dict[int, Reading]
 ) -> tuple[dict[int, tuple[int, int]], dict]:
@@ -1041,6 +1110,7 @@ def vote(
                 out[c.n] = agreed[c.n]
                 continue
         alone = _near(shared, c.start, TRACK_HIT_MS) is None
+        one_listen = [{(ENGLISH, listen), (MANY, listen)} for listen in (1, 2)]
         best = 0.0
         for group in groups:
             start = group[0][1][0]
@@ -1049,7 +1119,10 @@ def vote(
             who = {w for w, _ in group}
             names = {name for name, _ in who}
             points = VOTE_ENGLISH * (ENGLISH in names) + VOTE_MANY * (MANY in names) + VOTE_TOGETHER * (TOGETHER in names)
-            points += VOTE_BOTH * ({ENGLISH, MANY} <= names)
+            both = {ENGLISH, MANY} <= names
+            if c.start - start > EARLY_OK_MS and not alone:
+                both = any(pair <= who for pair in one_listen)
+            points += VOTE_BOTH * both
             points += VOTE_AGAIN * any({(m, 1), (m, 2)} <= who for m in (ENGLISH, MANY))
             points += VOTE_SURE * any(name != TOGETHER and x[2] >= VOTE_SURE_SCORE for (name, _), x in group)
             points -= abs(start - c.start) / VOTE_AWAY_MS + VOTE_NEED
@@ -1289,6 +1362,8 @@ def plan(
     base, runs = scene_times(timing, flat, aligned)
     readings = read_speech(base, flat)
     spoken = len(readings)
+    if aligned and again and starts:
+        aligned, readings = own_readings(base, aligned, again, readings, starts)
     heard, sound = hear(base, aligned, readings) if aligned else ({}, None)
     latest: dict[int, int] = {}
     found: dict[int, tuple[int, int]] = {}

@@ -579,6 +579,97 @@ def test_other_languages_back_a_reading_that_moves_a_line_later():
     assert _voted(-900, first, ALL, tracks=[-500]) == (-900, 0)
 
 
+def test_a_guess_from_each_listen_never_outvotes_the_tracks_at_the_lines_own_time():
+    # A bang 900 ms before the line: neither model finds one place twice.
+    first = [(-1_400, 0.2), (-900, 0.2)]
+    noise = {"english": (-860, 0.2), "many": (-300, 0.1), "together": (-860, 0.1)}
+    early = -900 - retime.LEAD_MS
+    assert _voted(0, first, noise, tracks=[0]) == (0, 0)
+    # They count when no other language starts the line there, and when both
+    # models find that place in one listen, the second or the first.
+    assert _voted(0, first, noise) == (early, 1)
+    one_place = {"english": (-900, 0.2), "many": (-880, 0.1), "together": (-900, 0.1)}
+    assert _voted(0, [(-1_400, 0.2), (700, 0.2)], one_place, tracks=[0]) == (early, 1)
+    apart = {"english": (-300, 0.1), "many": (700, 0.1), "together": (-860, 0.1)}
+    assert _voted(0, [(-900, 0.2), (-720, 0.2)], apart, tracks=[0]) == (early, 1)
+    # And they still settle where a line starts within EARLY_OK_MS.
+    near = {"english": (0, 0.2), "many": (900, 0.1), "together": (1_500, 0.1)}
+    assert _voted(200, [(-900, 0.2), (20, 0.2)], near, tracks=[200]) == (-retime.LEAD_MS, 1)
+
+
+SOLD, NORA = "We sold the old boat. It belongs to Harold.", "It belongs to Nora."
+
+
+def test_a_line_never_takes_the_same_words_from_the_line_before_it():
+    # Both models and the transcript put line 10 on the sixth word of line 9.
+    said = _film(gap=12_000)
+    shown = said[8].start
+    said[8] = _cue(9, shown, shown + 2_400, SOLD)
+    said[9] = _cue(10, shown + 2_500, shown + 4_000, NORA)
+    at = said[9].start
+    word = shown + 5 * STEP
+    sound = _sound(said)
+    sound[10] = [(word, word + 900, 0.9), (word, word + 900, 0.9)]
+    again = {10: {name: (at, at + 900, 0.2) for name in ALL}}
+    starts = {9: [[shown + k * STEP for k in range(9)]] * 5}
+    speech = _speech([c for c in said if c.n != 10])
+    # Without the words of line 9 the plan believes them, as it always did.
+    assert _changed(retime.plan(said, speech, [], sound, again)).get(10)[0] < at - 700
+    plan = retime.plan(said, speech, [], sound, again, starts)
+    assert 10 not in _changed(plan)
+    assert next(h["start"] for h in plan["heard"] if h["n"] == 10) == at
+
+
+def _readings_kept(first=(0, 20), second=(2_000, 2_020), whisper=-200, late=2_500, before=SOLD, heard=(0,) * 5, off=0, score=0.9):
+    """Whether line 2, NORA, keeps its first listen and Whisper's reading.
+    Times are in ms from "It" of line 1, `before`: where the two models find
+    line 2 in the `first` and the `second` listen, where `whisper` hears it
+    and when it is shown (`late`). The five readings of line 1 hear "It"
+    that far off (`heard`), and line 1 is said `off` ms after it is shown.
+    `score` is how sure the first listen is."""
+    it = 20_000
+    k = 5
+    cues = [_cue(1, it - k * STEP - off, it + 900, before), _cue(2, it + late, it + late + 1_500, NORA)]
+    starts = {1: [[it + (i - k) * STEP + (ms if i >= k else 0) for i in range(len(before.split()))] for ms in heard]}
+    lines = {2: [(it + ms, it + ms + 900, score) for ms in first]}
+    again = {2: {name: (it + ms, it + ms + 900, 0.2) for name, ms in zip(("english", "many"), second)}}
+    lines, readings = retime.own_readings(cues, lines, again, {2: Reading(it + whisper, it + 900, True)}, starts)
+    return 2 in lines, readings[2].start is not None
+
+
+def test_what_the_first_listen_finds_goes_only_when_the_second_listen_shows_it_wrong():
+    kept, gone = (True, True), (False, False)
+    assert _readings_kept() == gone
+    # The models find it beside those words. Or one of them is somewhere else
+    # or finds nothing. Or the second listen is split, has one model only, or
+    # finds nearly the same place: the line may follow its twin.
+    assert _readings_kept(first=(250, 270)) == kept
+    assert _readings_kept(first=(2_000, 20)) == _readings_kept(first=(0, 2_020)) == _readings_kept(first=(0,)) == kept
+    assert _readings_kept(second=(2_000, 2_300)) == _readings_kept(second=(2_000,)) == kept
+    assert _readings_kept(second=(0, 20)) == _readings_kept(second=(460, 460)) == kept
+    # The line is shown at the words, as when it is said twice in a row, or
+    # no model was sure of it there, so nothing would have moved it.
+    assert _readings_kept(late=500) == _readings_kept(score=0.1) == kept
+    # A transcript that hears the line elsewhere keeps its say, and so does
+    # one that hears it where the second listen does, just after the words.
+    assert _readings_kept(whisper=1_800) == _readings_kept(second=(700, 720), whisper=400) == (False, True)
+
+
+def test_the_line_before_must_be_heard_saying_the_same_words():
+    kept = (True, True)
+    assert _readings_kept(before="We sold the old boat. Nobody misses it now.") == kept
+    assert _readings_kept(before="We sold the old boat. It rained on Harold.", whisper=1_800) == kept
+    # Two words are enough, but not where the transcript hears a third one
+    # that only line 2 says: then the place is its own.
+    two = "We sold the old boat. It belongs with Harold."
+    assert _readings_kept(before=two, whisper=1_800) == (False, True)
+    assert _readings_kept(before=two) == kept
+    # One reading of the five hears them there, or line 1 itself is heard far
+    # from where it is shown and may be on the words of line 2.
+    assert _readings_kept(heard=(-900, -400, 0, 400, 900)) == kept
+    assert _readings_kept(off=700) == kept
+
+
 def _shown_early(right, wrong=(), said_before=False, languages=2):
     """The plan of a film whose lines `right` and `wrong` are shown 500 ms
     before their speech. The other languages start the first at their
