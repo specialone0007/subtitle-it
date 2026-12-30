@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.30.2 (2026-12-31)
+
+Jokes, idioms and slang now sound more like spoken Turkish. The notes
+that the translators follow used to give Turkish words for each of them,
+sometimes built from the English picture, and those words went into the
+subtitle. The notes now say what the line means and does. They give
+Turkish words only when people really say them.
+
+- The bible writer adds Turkish to an idiom, a pun or a slang word only
+  when Turkish people say it in such a scene. A slang name for the same
+  people gets one Turkish word for all its scenes. None of them is a
+  `term` decision, so the `term rendering` check no longer forces one.
+- An old-style film gets no words that people hear only in dubbed films.
+- The translator, the reviewer and the listener treat the bible's Turkish
+  for an idiom, a joke or a slang word as a suggestion. Names, terms and
+  sen/siz stay fixed.
+- On the idiom lines of three films, two blind judges both liked the new
+  wording better on 81 lines and the old wording on 48. They split or saw
+  no difference on the other 164.
+
 ## 0.30.1 (2026-12-30)
 
 A line no longer shows a second or two early because the line before it

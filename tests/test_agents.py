@@ -227,6 +227,42 @@ def test_a_swear_word_gets_no_fixed_turkish_word():
     assert '"damn" and its like are not "lanet" each time' in pack
 
 
+def test_an_idiom_gets_its_meaning_and_no_turkish_built_from_its_picture():
+    # On one 2026 film the bible gave a jab and its reply Turkish words made
+    # from the English picture, and a slang word for a gangster as a fixed
+    # term. The translator wrote them, the reviewer kept them "because of
+    # the bible".
+    writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
+    rule = writer.split("8. Slang and idioms:")[1].split("\n9. ")[0].split("\n\n")[0]
+    assert "when you have words that Turkish people really say in such a scene" in rule
+    assert "a pun or a play on words that you can make work in Turkish" in rule
+    # Translators work at the same time, so a name that comes back is agreed here.
+    assert "comes back in several scenes" in rule and "gets one Turkish word with all its cues" in rule
+    assert "Never build a Turkish phrase from the English picture" in rule
+    assert "Nothing in this section is a `term` decision, a Glossary line or a `glossary.json` entry" in rule
+    template = writer.split("## Slang and idioms\n")[1].split("## Titles and names")[0]
+    joke = next(ln for ln in template.split("\n") if "the tide brought in" in ln)
+    assert "→" not in joke
+    world = writer.split("\n9. The film's world and register:")[1].split("\n10. ")[0]
+    assert "dubbed films" in world
+
+
+def test_no_reader_keeps_a_line_because_the_bible_words_the_idiom_so():
+    listener = (AGENTS / "listener.md").read_text(encoding="utf-8")
+    leave = " ".join(listener.split("Leave a line you stopped on only")[1].split("\n\n")[0].split())
+    assert "Turkish for an idiom, a joke or a slang word is no reason to leave it" in leave
+    better = listener.split("## Writing a better line\n")[1].split("\n## ")[0]
+    # What stays fixed is still named.
+    assert "Keep the bible's names, sen/siz and terms." in better
+    assert "is a suggestion" in better and "change both lines or neither" in better
+    assert "slang name for people that comes back in other scenes keeps the bible's word" in better
+    reviewer = (AGENTS / "reviewer.md").read_text(encoding="utf-8")
+    assert "the Turkish that section gives is a suggestion" in reviewer
+    translator = (AGENTS / "translator.md").read_text(encoding="utf-8")
+    assert "Where an entry gives only the meaning" in translator
+    assert "keep its word for people or a thing that comes back in other scenes" in translator
+
+
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
     text = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     q7 = text.split("7. **Too fast?**")[1].split("\n\n")[0]

@@ -188,11 +188,18 @@ One agent reads the whole film once and writes the decisions that every translat
 | --- | --- |
 | *Sen* and *siz* are read from the tone of each scene, and not only from the relationship on paper | A pair can shift for one scene, such as a cold *siz* in a fight, and shift back |
 | A swear word, a mild insult or an exclamation gets no fixed Turkish word. The bible says what it does in this film and how strong it is, and each scene gets its own Turkish | On two films the bible gave one word for each, and 12 of 61 such lines came out as the same "lanet". Translated again with this rule, the third of one film that held 7 of them had none |
+| An idiom, a joke or a slang word gets its meaning and what the speaker does with it. It gets Turkish words only when people really say them in such a scene, and a pun when it works in Turkish. None of them is a fixed term | On one film the bible built a jab and its reply from the English picture, and fixed one word for a gangster's men. The check forced that word on 5 lines, and all of them read like a dubbed film. See the measurement below |
+| A slang name for the same people gets one Turkish word for all its scenes | Translators work at the same time. Without an agreed word, one of them picked a word that both judges misread |
+| An old-style film leaves out today's slang, and also the words that people hear only in dubbed films | Such words were meant to sound old, and they sounded like a translation |
 | The title cards carry the film's Turkish release title, found by web search | It is the name that viewers know |
 | A sequel keeps the words of the earlier film, from that film's work folder. A film from a book uses the terms of the Turkish edition | Viewers already know them |
 | A word seen only on a fan page or in a term list counts as not found, and is marked as a guess | On one film such a list gave a word that the film's own book does not use |
 | The writer never copies song lyrics or a book passage into its files. It names them and gives their cues | The service's content filter can stop a message that copies them. On one film it stopped the writer, and these lines are the likely cause |
 | Each file is written in a message of its own. A stopped writer is continued once, for the missing files only | On that film the writer sent all its files in one message, and all of them were lost |
+
+**Measured.** The idiom lines of three films were translated twice, once with notes from the old rules and once with notes from the new ones. Two judges, who did not know which was which, compared the 293 lines that differed. Both liked the new wording better on 81 lines and the old wording on 48, and the new wording was ahead on each film.
+
+An earlier wording of the rule left out nearly all Turkish. It was ahead on one film and level on another, where it had lost a good pun. That is why a pun that works in Turkish stays in the notes.
 
 ### Step 5: Check the Film Bible
 
@@ -381,6 +388,7 @@ The reviewers catch what is missing, but not always what sounds translated. So a
 | --- | --- |
 | A line that reads like a translation gets a rewrite with a reason | The reason lets the second opinion judge the change |
 | At the end of the part, the listener picks the 15 weakest lines it has not changed. It writes each one better. It may keep one when two other wordings are both worse, and says why | A careful reader forgives a line that is correct but flat. See the measurement below |
+| The bible's Turkish for an idiom, a joke or a slang word is a suggestion. Names, terms and sen or siz stay as the bible gives them | The bible is written before anyone hears the scene in Turkish. On two parts, a listener with this rule replaced 2 such lines where a listener without it had kept the English picture, and a blind judge clearly liked both. The other changes came out level, 45 against 47 |
 | A word that many viewers would not know gets a plain one | A viewer cannot stop to look it up |
 | `assemble.py listengate` runs the checks without the changes and with them, and drops each change that adds a problem | A rewrite that sounds better can still break a rule |
 | A change quotes the line it replaces. When the quote does not match the numbered line, the script looks at the line on that row of the file and at the lines just before and after. If one of them alone matches, the change goes there. Else it is dropped | Listeners sometimes write the row of their file as the number. In all saved films 13 changes were dropped this way, and this places 11 of them |

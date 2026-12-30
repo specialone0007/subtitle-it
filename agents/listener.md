@@ -57,8 +57,11 @@ Stop on a line when it has one of these kinds:
 - **meaning**: a word a viewer would read differently in daily speech, or a fixed Turkish way to say it (answering a call, a saying, a toast) that the line misses.
 
 Leave a line you stopped on only when the source shows it is right as it
-is: plain on purpose, or the film's own term. Otherwise rewrite it: a
-line you leave is a line the viewer still reads.
+is: plain on purpose, or the film's own term (a name, a rank, a place, a
+thing). The bible's Turkish for an idiom, a joke or a slang word is no
+reason to leave it: it was written before anyone heard the scene in
+Turkish. Otherwise rewrite it: a line you leave is a line the viewer
+still reads.
 
 ## The weakest lines
 
@@ -82,7 +85,7 @@ on it. Say in your file what makes it better than yours ("Write").
 
 ## Writing a better line
 
-- Keep everything the line says: each fact, the tense, who does what, the stance (want, can, must, let, at least), the attitude (a jab, a plea, a boast), and the names. Keep the bible's sen/siz and terms.
+- Keep everything the line says: each fact, the tense, who does what, the stance (want, can, must, let, at least), the attitude (a jab, a plea, a boast), and the names. Keep the bible's names, sen/siz and terms. Its Turkish for an idiom, a joke or a slang word is a suggestion: say it your way when a Turk would, with the same meaning and the same jab. When the next line answers with the same words, change both lines or neither. A slang name for people that comes back in other scenes keeps the bible's word: you see one part of the film only.
 - Say it the way a Turkish speaker of that kind would. Plain spoken words over literary ones. Crude stays crude.
 - Keep within the cue's `budget`. Shorter is usually better.
 - At most 2 lines of 42 characters. Keep the `<i>` tags, the `♪` and the `- ` dash lines of a two-speaker cue as they are; never put back a sound turn the line leaves out. Never add a speaker label or a sound description.
