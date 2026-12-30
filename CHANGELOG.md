@@ -10,9 +10,9 @@ before, which could be checked on 11 of the films only.
 
 - Two lines in a row can hold the same words, and a speech model could put
   the second line on the words of the first. When both models find it
-  elsewhere in the second listen, a transcript that points to the same
-  words no longer counts, nor does the first listen where both models made
-  the mistake (`retime.own_readings`).
+  elsewhere in the second listen, what the first listen found on those
+  words no longer counts, nor does a transcript that points to them
+  (`retime.own_readings`).
 - One model's reading from the first listen and the other's from the
   second no longer count as the two agreeing, when they would show a line
   sooner than the subtitle files in other languages start it

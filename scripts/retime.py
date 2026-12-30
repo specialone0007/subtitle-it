@@ -989,36 +989,32 @@ def own_readings(
     starts: dict[int, list[list[int | None]]],
 ) -> tuple[dict[int, list[tuple[int, int, float]]], dict[int, Reading]]:
     """`lines`, the first listen, and Whisper's `readings` without those that
-    put a line on words the line before says (`said_before`). A model must do
-    so in the first listen, more than HEARD_FAR_MS before the line's own
-    time, and both must agree on a place more than HEARD_FAR_MS away in the
-    second, `again`. Without that the words may be the line's own, and the
-    models may have put the line before in the wrong place. They are its own
-    as well when the transcript has three of them there and the line before
-    says only two. A model alone there needs the transcript to be believed
-    (`hear`), so only the transcript's start goes: the other model may have
-    found the right place."""
+    put a line on words the line before says (`said_before`), VOTE_NEAR_MS or
+    less from them, as `vote` counts readings together. The line must be
+    shown more than HEARD_FAR_MS after them, and both models must agree on a
+    place that far away in the second listen, `again`. Without that the words
+    may be the line's own, and the models may have put the line before in the
+    wrong place. They are its own as well when the transcript has three of
+    them there and the line before says only two. A model that heard the line
+    somewhere else keeps its reading."""
     by_n = {c.n: c for c in cues}
-    agreed = agreed_readings(lines)
     lines, readings = dict(lines), dict(readings)
     more = said_before(cues, starts, transcribe.ANCHOR_WORDS)
     for n, words in said_before(cues, starts, SAME_WORDS).items():
         second = again.get(n, {})
         if not {ENGLISH, MANY} <= second.keys():
             continue
-        found = [agreed[n][0]] if n in agreed else [x[0] for x in lines.get(n, []) if x[2] >= HEARD_MIN_SCORE]
-        first = next((ms for ms in found if _near(words, ms, HEARD_AGREE_MS) is not None), None)
-        at = second[ENGLISH][0]
-        if first is None or by_n[n].start - first <= HEARD_FAR_MS:
+        there = [x for x in lines.get(n, []) if _near(words, x[0], VOTE_NEAR_MS) is not None]
+        if not there or by_n[n].start - there[0][0] <= HEARD_FAR_MS:
             continue
+        first, at = there[0][0], second[ENGLISH][0]
         if abs(at - second[MANY][0]) > HEARD_AGREE_MS or _near(words, at, HEARD_FAR_MS) is not None:
             continue
         r = readings.get(n)
         said = r.start + WHISPER_AHEAD_MS if r is not None and r.start is not None else None
         if said is not None and r.strong and n not in more and abs(said - first) <= HEARD_WHISPER_MS:
             continue
-        if n in agreed:
-            del lines[n]
+        lines[n] = [x for x in lines[n] if x not in there]
         if said is not None and _near(words, said, HEARD_FAR_MS) is not None and abs(said - at) > HEARD_WHISPER_MS:
             readings[n] = Reading(end=r.end)
     return lines, readings

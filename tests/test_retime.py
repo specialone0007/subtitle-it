@@ -600,10 +600,10 @@ def test_a_guess_from_each_listen_never_outvotes_the_tracks_at_the_lines_own_tim
 SOLD, NORA = "We sold the old boat. It belongs to Harold.", "It belongs to Nora."
 
 
-@pytest.mark.parametrize("right", [None, 0, 1, "nothing"])
-def test_a_line_never_takes_the_same_words_from_the_line_before_it(right):
-    # The transcript and the models put line 10 on the sixth word of line 9.
-    # Or the model at `right` finds its real place, or the second "nothing".
+@pytest.mark.parametrize("first", [(0, 0), (-80, 80), (0, None), (None, 0), (0,)])
+def test_a_line_never_takes_the_same_words_from_the_line_before_it(first):
+    # The transcript and the models put line 10 on the sixth word of line 9,
+    # each model `first` ms off it. None is a model that finds line 10.
     said = _film(gap=12_000)
     shown = said[8].start
     said[8] = _cue(9, shown, shown + 2_400, SOLD)
@@ -611,7 +611,7 @@ def test_a_line_never_takes_the_same_words_from_the_line_before_it(right):
     at = said[9].start
     word = shown + 5 * STEP
     sound = _sound(said)
-    sound[10] = [(at if k == right else word, word + 3_400, 0.9) for k in range(1 if right == "nothing" else 2)]
+    sound[10] = [(at if ms is None else word + ms, word + 3_400, 0.9) for ms in first]
     again = {10: {name: (at, at + 900, 0.2) for name in ALL}}
     starts = {9: [[shown + k * STEP for k in range(9)]] * 5}
     speech = _speech([c for c in said if c.n != 10])
@@ -620,6 +620,23 @@ def test_a_line_never_takes_the_same_words_from_the_line_before_it(right):
     plan = retime.plan(said, speech, [], sound, again, starts)
     assert 10 not in _changed(plan)
     assert next(h["start"] for h in plan["heard"] if h["n"] == 10) == at
+
+
+def test_two_models_a_little_apart_on_those_words_are_no_vote_for_them():
+    # Line 10 is shown 600 ms too soon, and the transcript missed it.
+    said = _film(gap=12_000)
+    shown = said[8].start
+    said[8] = _cue(9, shown, shown + 2_400, SOLD)
+    said[9] = _cue(10, shown + 2_500, shown + 4_000, NORA)
+    at, word = said[9].start, shown + 5 * STEP
+    sound = _sound(said)
+    sound[10] = [(word - 80, word + 900, 0.9), (word + 80, word + 900, 0.9)]
+    again = {10: {name: (at, at + 900, 0.2) for name in ALL}}
+    starts = {9: [[shown + k * STEP for k in range(9)]] * 5}
+    speech = _speech([c for c in said if c.n != 10])
+    cues = _moved(said, 10, -600)
+    assert _changed(retime.plan(cues, speech, [], sound, again)).get(10)[0] < at - 700
+    assert _changed(retime.plan(cues, speech, [], sound, again, starts)).get(10, (at - 600,))[0] >= at - 600
 
 
 def _readings_kept(
@@ -634,7 +651,8 @@ def _readings_kept(
     strong=True,
     line=NORA,
 ):
-    """Whether line 2, `line`, keeps its first listen and Whisper's reading.
+    """How many readings of the first listen line 2, `line`, keeps, and
+    whether it keeps the start that Whisper gives it.
     Times are in ms from "It" of line 1, `before`: where the two models find
     line 2 in the `first` and the `second` listen, where `whisper` hears it,
     None for no start and () for no reading, if it is `strong`, and when it
@@ -649,39 +667,35 @@ def _readings_kept(
     again = {2: {name: (it + ms, it + ms + 900, 0.2) for name, ms in zip(("english", "many"), second)}}
     said = {} if whisper == () else {2: Reading(None if whisper is None else it + whisper, it + 900, strong)}
     lines, readings = retime.own_readings(cues, lines, again, said, starts)
-    return 2 in lines, 2 in readings and readings[2].start is not None
+    assert 2 not in readings or readings[2].end == it + 900
+    return len(lines[2]), 2 in readings and readings[2].start is not None
 
 
 def test_what_the_first_listen_finds_goes_only_when_the_second_listen_shows_it_wrong():
-    kept, gone = (True, True), (False, False)
-    assert _readings_kept() == gone
-    # One model alone is there, the other somewhere else or nowhere: only the
-    # transcript that backs it goes.
-    alone = {"first": (2_000, 20)}, {"first": (0, 2_020)}, {"first": (0,)}
-    assert [_readings_kept(**one) for one in alone] == [(True, False)] * 3
+    kept, gone = (2, True), (0, False)
+    assert _readings_kept() == _readings_kept(first=(-80, 80)) == _readings_kept(score=0.1) == gone
+    # One model alone is there: the other keeps what it found.
+    assert _readings_kept(first=(2_000, 20)) == _readings_kept(first=(0, 2_020)) == (1, False)
+    assert _readings_kept(first=(0,)) == gone
     # The models find it beside those words. Or the second listen is split,
     # has one model only, or finds nearly the same place: the line may follow
     # its twin.
     assert _readings_kept(first=(250, 270)) == _readings_kept(first=(250, 2_000)) == kept
     assert _readings_kept(second=(2_000, 2_300)) == _readings_kept(second=(2_000,)) == kept
     assert _readings_kept(second=(0, 20)) == _readings_kept(second=(460, 460)) == kept
-    # The line is shown at the words, as when it is said twice in a row, or
-    # no model was sure of it there, so nothing would have moved it.
-    assert _readings_kept(late=500) == _readings_kept(score=0.1) == _readings_kept(first=(0,), score=0.1) == kept
-    assert _readings_kept(first=(0,), late=500) == kept
+    # The line is shown at the words, as when it is said twice in a row.
+    assert _readings_kept(late=500) == kept
     # A transcript that hears the line elsewhere keeps its say, and so does
     # one that hears it where the second listen does, just after the words.
-    assert _readings_kept(whisper=1_800) == _readings_kept(second=(700, 720), whisper=400) == (False, True)
-    assert _readings_kept(first=(0,), whisper=1_800) == kept
+    assert _readings_kept(whisper=1_800) == _readings_kept(second=(700, 720), whisper=400) == (0, True)
 
 
 def test_the_first_listen_goes_without_a_sure_transcript_too():
-    gone = (False, False)
-    assert _readings_kept(strong=False) == gone
+    gone = (0, False)
     two = "We sold the old boat. It belongs with Harold."
     for before in (SOLD, two):
+        assert _readings_kept(before=before, strong=False) == gone
         assert _readings_kept(before=before, whisper=None) == _readings_kept(before=before, whisper=()) == gone
-    assert _readings_kept(first=(0,), strong=False) == (True, False)
     # A short second line is matched whole. When the line before says the
     # words twice, either time counts.
     assert _readings_kept(line="Harold!", first=(3 * STEP, 3 * STEP), whisper=3 * STEP - 200) == gone
@@ -691,14 +705,15 @@ def test_the_first_listen_goes_without_a_sure_transcript_too():
 
 
 def test_the_line_before_must_be_heard_saying_the_same_words():
-    kept = (True, True)
+    kept = (2, True)
     assert _readings_kept(before="We sold the old boat. Nobody misses it now.") == kept
     assert _readings_kept(before="We sold the old boat. It rained on Harold.", whisper=1_800) == kept
     # Two words are enough, but not where the transcript hears a third one
     # that only line 2 says: then the place is its own.
     two = "We sold the old boat. It belongs with Harold."
-    assert _readings_kept(before=two, whisper=1_800) == (False, True)
-    assert _readings_kept(before=two) == _readings_kept(before=two, first=(0,)) == kept
+    assert _readings_kept(before=two, whisper=1_800) == (0, True)
+    assert _readings_kept(before=two) == kept
+    assert _readings_kept(before=two, first=(0,)) == (1, True)
     # One reading of the five hears them there, or line 1 itself is heard far
     # from where it is shown and may be on the words of line 2.
     assert _readings_kept(heard=(-900, -400, 0, 400, 900)) == kept
