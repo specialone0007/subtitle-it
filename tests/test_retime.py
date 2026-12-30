@@ -639,6 +639,24 @@ def test_two_models_a_little_apart_on_those_words_are_no_vote_for_them():
     assert _changed(retime.plan(cues, speech, [], sound, again, starts)).get(10, (at - 600,))[0] >= at - 600
 
 
+def test_the_reading_that_is_left_stays_its_own_models():
+    # The English model is on the words of line 9 and goes. The other one and
+    # the joint answer are 400 ms before line 10, which is shown on time: too
+    # little against the English model and the other one in the second listen.
+    said = _film(gap=12_000)
+    shown = said[8].start
+    said[8] = _cue(9, shown, shown + 2_000, SOLD)
+    said[9] = _cue(10, shown + 2_500, shown + 4_000, NORA)
+    at, word = said[9].start, shown + 5 * STEP
+    sound = _sound(said)
+    del sound[9]
+    sound[10] = [(word, word + 900, 0.9), (at - 400, at + 900, 0.9)]
+    again = {10: {name: (at - 400 * (name == "together"), at + 900, 0.2) for name in ALL}}
+    starts = {9: [[shown + k * STEP for k in range(9)]] * 5}
+    speech = _speech([c for c in said if c.n not in (9, 10)])
+    assert _changed(retime.plan(said, speech, [], sound, again, starts)).get(10, (at,))[0] == at
+
+
 def _readings_kept(
     first=(0, 20),
     second=(2_000, 2_020),
@@ -668,7 +686,7 @@ def _readings_kept(
     said = {} if whisper == () else {2: Reading(None if whisper is None else it + whisper, it + 900, strong)}
     lines, readings = retime.own_readings(cues, lines, again, said, starts)
     assert 2 not in readings or readings[2].end == it + 900
-    return len(lines[2]), 2 in readings and readings[2].start is not None
+    return sum(x is not None for x in lines[2]), 2 in readings and readings[2].start is not None
 
 
 def test_what_the_first_listen_finds_goes_only_when_the_second_listen_shows_it_wrong():

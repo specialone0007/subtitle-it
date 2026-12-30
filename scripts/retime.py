@@ -938,12 +938,12 @@ def settle(
     return out, given_up, held
 
 
-def agreed_readings(lines: dict[int, list[tuple[int, int, float]]]) -> dict[int, tuple[int, int]]:
+def agreed_readings(lines: dict[int, list[tuple[int, int, float] | None]]) -> dict[int, tuple[int, int]]:
     """Each line's (start, end) where two speech models agree on its start
     (HEARD_AGREE_MS), one of them sure of its letters (HEARD_MIN_SCORE)."""
     agreed: dict[int, tuple[int, int]] = {}
     for n, rs in lines.items():
-        for x, y in itertools.combinations(rs, 2):
+        for x, y in itertools.combinations([x for x in rs if x], 2):
             if abs(x[0] - y[0]) <= HEARD_AGREE_MS and max(x[2], y[2]) >= HEARD_MIN_SCORE:
                 agreed[n] = (min(x[0], y[0]), max(x[1], y[1]))
                 break
@@ -987,7 +987,7 @@ def own_readings(
     again: dict[int, dict[str, tuple[int, int, float]]],
     readings: dict[int, Reading],
     starts: dict[int, list[list[int | None]]],
-) -> tuple[dict[int, list[tuple[int, int, float]]], dict[int, Reading]]:
+) -> tuple[dict[int, list[tuple[int, int, float] | None]], dict[int, Reading]]:
     """`lines`, the first listen, and Whisper's `readings` without those that
     put a line on words the line before says (`said_before`), VOTE_NEAR_MS or
     less from them, as `vote` counts readings together. The line must be
@@ -995,8 +995,8 @@ def own_readings(
     place that far away in the second listen, `again`. Without that the words
     may be the line's own, and the models may have put the line before in the
     wrong place. They are its own as well when the transcript has three of
-    them there and the line before says only two. A model that heard the line
-    somewhere else keeps its reading."""
+    them there and the line before says only two. A reading that goes leaves
+    None in its place, since `vote` tells the models apart by it."""
     by_n = {c.n: c for c in cues}
     lines, readings = dict(lines), dict(readings)
     more = said_before(cues, starts, transcribe.ANCHOR_WORDS)
@@ -1014,21 +1014,21 @@ def own_readings(
         said = r.start + WHISPER_AHEAD_MS if r is not None and r.start is not None else None
         if said is not None and r.strong and n not in more and abs(said - first) <= HEARD_WHISPER_MS:
             continue
-        lines[n] = [x for x in lines[n] if x not in there]
+        lines[n] = [None if x in there else x for x in lines[n]]
         if said is not None and _near(words, said, HEARD_FAR_MS) is not None and abs(said - at) > HEARD_WHISPER_MS:
             readings[n] = Reading(end=r.end)
     return lines, readings
 
 
 def hear(
-    cues: list[srt.Cue], lines: dict[int, list[tuple[int, int, float]]], readings: dict[int, Reading]
+    cues: list[srt.Cue], lines: dict[int, list[tuple[int, int, float] | None]], readings: dict[int, Reading]
 ) -> tuple[dict[int, tuple[int, int]], dict]:
     """The lines the soundtrack reads, as cue number to the (start, end)
     of its speech, and what was counted. `lines` gives each cue the
     (start, end, score) each speech model found for its words, the model
     to trust first coming first (align.py). `readings` are Whisper's."""
     by_n = {c.n: c for c in cues}
-    lines = {n: rs for n, rs in lines.items() if n in by_n and rs}
+    lines = {n: found for n, rs in lines.items() if n in by_n and (found := [x for x in rs if x])}
 
     def near(n: int, start: int) -> bool:
         return abs(start - by_n[n].start) <= HEARD_FAR_MS
@@ -1072,7 +1072,7 @@ def hear(
 
 def vote(
     cues: list[srt.Cue],
-    lines: dict[int, list[tuple[int, int, float]]],
+    lines: dict[int, list[tuple[int, int, float] | None]],
     again: dict[int, dict[str, tuple[int, int, float]]],
     heard: dict[int, tuple[int, int]],
     readings: dict[int, Reading],
@@ -1081,17 +1081,18 @@ def vote(
 ) -> dict[int, tuple[int, int]]:
     """The (start, end) of each line not in `heard` that both listens
     together place (VOTE_NEED). `lines` is the first listen, the English
-    model's reading first; `again` is the second, by the reader's name;
-    `ahead` is Whisper's lead; `shared` holds the starts that two other
-    languages or more agree on (VOTE_TRACKS). A line shown long after both
-    models heard it in the first listen needs no vote (LATE_LINE_MS)."""
+    model's reading first, None for one that does not count; `again` is the
+    second, by the reader's name; `ahead` is Whisper's lead; `shared` holds
+    the starts that two other languages or more agree on (VOTE_TRACKS). A
+    line shown long after both models heard it in the first listen needs no
+    vote (LATE_LINE_MS)."""
     out: dict[int, tuple[int, int]] = {}
     agreed = agreed_readings(lines)
     for c in cues:
         first, second = lines.get(c.n, []), again.get(c.n)
         if c.n in heard or not second:
             continue
-        said = [((ENGLISH, 1), r) for r in first[:1]] + [((MANY, 1), r) for r in first[1:2]]
+        said = [((name, 1), r) for name, r in zip((ENGLISH, MANY), first) if r]
         said += [((name, 2), r) for name, r in second.items()]
         said.sort(key=lambda x: x[1][0])
         groups: list[list] = []
@@ -1144,13 +1145,13 @@ def ends_read(n: int, start: int, lines: dict, again: dict) -> list[int]:
     """The ends, sorted, of the readings that hear line `n` from `start`:
     `lines` and `again` are the two listens, as `vote` takes them."""
     read = [*lines.get(n, []), *again.get(n, {}).values()]
-    return sorted(e for s, e, _ in read if abs(s - start) <= VOTE_NEAR_MS and e > start)
+    return sorted(x[1] for x in read if x and abs(x[0] - start) <= VOTE_NEAR_MS and x[1] > start)
 
 
 def backed_ends(
     cues: list[srt.Cue],
     heard: dict[int, tuple[int, int]],
-    lines: dict[int, list[tuple[int, int, float]]],
+    lines: dict[int, list[tuple[int, int, float] | None]],
     again: dict[int, dict[str, tuple[int, int, float]]],
     flat: list[tuple[int, int, str]],
     ahead: int,
@@ -1193,7 +1194,7 @@ def lingering(
     found: dict[int, tuple[int, int]],
     flat: list[tuple[int, int, str]],
     ahead: int,
-    lines: dict[int, list[tuple[int, int, float]]],
+    lines: dict[int, list[tuple[int, int, float] | None]],
     again: dict[int, dict[str, tuple[int, int, float]]],
 ) -> dict[int, tuple[int, int]]:
     """The (start, end) of each heard line that `shown` keeps up long after
