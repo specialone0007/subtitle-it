@@ -9,9 +9,11 @@ subtitle. The notes now say what the line means and does. They give
 Turkish words only when people really say them.
 
 - The bible writer adds Turkish to an idiom, a pun or a slang word only
-  when Turkish people say it in such a scene. A slang name for the same
-  people gets one Turkish word for all its scenes. None of them is a
-  `term` decision, so the `term rendering` check no longer forces one.
+  when Turkish people say it in such a scene. None of them is a `term`
+  decision, so the `term rendering` check no longer forces one.
+- A slang name for a group of people gets one Turkish word for all its
+  scenes, and the translator, the reviewer, the listener and the condenser
+  keep it. One person's nickname stays a `term` decision.
 - An old-style film gets no words that people hear only in dubbed films.
 - The translator, the reviewer and the listener treat the bible's Turkish
   for an idiom, a joke or a slang word as a suggestion. Names, terms and

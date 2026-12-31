@@ -245,6 +245,25 @@ def test_an_idiom_gets_its_meaning_and_no_turkish_built_from_its_picture():
     assert "→" not in joke
     world = writer.split("\n9. The film's world and register:")[1].split("\n10. ")[0]
     assert "dubbed films" in world
+    # An arrow in that section is a rule for the whole film (`bible.text_rules`).
+    assert "Slang itself goes under Slang and idioms (step 8), never here with a `→`" in world
+    # What the speaker does with the line, and what a reply does with it.
+    assert "what the speaker does with it (teases, brags, threatens)" in rule
+    assert "say what the reply does" in rule
+
+
+def test_a_nickname_is_a_term_and_slang_for_a_group_is_not():
+    writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
+    terms = writer.split("\n7. List recurring terms")[1].split("\n8. ")[0]
+    slang = writer.split("\n8. Slang and idioms:")[1].split("\n9. ")[0].split("\n\n")[0]
+    assert "one person's nickname" in terms
+    assert "A slang word for a group of people that comes back" in slang
+    # Step 8 speaks of a nickname once, to send it to step 7.
+    assert slang.count("nickname") == 1
+    assert "One person's nickname is a name, and goes in as a term (step 7)" in slang
+    second = (AGENTS / "second-reader.md").read_text(encoding="utf-8")
+    extra = second.split("\n6. When you notice")[1].split("\n\n")[0]
+    assert "Slang and idioms are no terms" in extra and "never add one" in extra
 
 
 def test_no_reader_keeps_a_line_because_the_bible_words_the_idiom_so():
@@ -258,9 +277,16 @@ def test_no_reader_keeps_a_line_because_the_bible_words_the_idiom_so():
     assert "slang name for people that comes back in other scenes keeps the bible's word" in better
     reviewer = (AGENTS / "reviewer.md").read_text(encoding="utf-8")
     assert "the Turkish that section gives is a suggestion" in reviewer
+    # Each reader sees one part of the film: two of them must not give the
+    # same people two names.
+    assert "slang name for people that comes back in other scenes keeps the bible's word" in reviewer
+    condenser = (AGENTS / "condenser.md").read_text(encoding="utf-8")
+    assert "its word for people with a slang name that comes back in other scenes" in condenser
     translator = (AGENTS / "translator.md").read_text(encoding="utf-8")
     assert "Where an entry gives only the meaning" in translator
     assert "keep its word for people or a thing that comes back in other scenes" in translator
+    assert "write better words when this scene has them" in translator
+    assert "When a reply plays on the line before, write the two together" in translator
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():

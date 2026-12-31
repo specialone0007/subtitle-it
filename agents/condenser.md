@@ -54,7 +54,7 @@ does: a line the viewer can almost read beats one that lost its sense.
 - Never change a line whose `may` is empty, and never make a line longer.
 - At most 2 lines of 42 characters a cue. Keep the `<i>` tags, the `♪`, and the `- ` dash lines of a two-speaker cue: a cue keeps as many dash lines as it has.
 - A line that gives way to another voice is short on purpose: keep it short, and keep the "..." where its sentence is cut off; never move a left-out line's words into it.
-- Keep the bible's sen/siz and terms, and the speaker's tone: crude stays crude, as the preferences say.
+- Keep the bible's sen/siz and terms, its word for people with a slang name that comes back in other scenes, and the speaker's tone: crude stays crude, as the preferences say.
 - A sentence spread over several cues stays one sentence: each part appears exactly once, a verb waiting one cue at most.
 
 ## Second look
