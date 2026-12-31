@@ -219,6 +219,8 @@ def test_a_swear_word_gets_no_fixed_turkish_word():
     writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
     rule = writer.split("8. Slang and idioms:")[1].split("\n9. ")[0]
     assert "gets no fixed Turkish word" in rule and "no `term` decision and no `glossary.json` entry" in rule
+    assert "Only a curse made up for the film's world is a term of its own" in rule
+    assert "A swear word that the film makes a joke of is no term" in rule
     template = writer.split("## Slang and idioms\n")[1].split("## Titles and names")[0]
     swear = next(ln for ln in template.split("\n") if ln.startswith('- "damn"'))
     # An arrow would make the check look for one word in every cue.
