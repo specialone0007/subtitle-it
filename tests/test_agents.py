@@ -252,12 +252,14 @@ def test_an_idiom_gets_its_meaning_and_no_turkish_built_from_its_picture():
     assert "say what the reply does" in rule
 
 
-def test_a_nickname_is_a_term_and_slang_for_a_group_is_not():
+def test_a_nickname_is_a_term_and_slang_is_not():
     writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
     terms = writer.split("\n7. List recurring terms")[1].split("\n8. ")[0]
     slang = writer.split("\n8. Slang and idioms:")[1].split("\n9. ")[0].split("\n\n")[0]
     assert "one person's nickname" in terms
-    assert "A slang word for a group of people that comes back" in slang
+    assert "Slang that names a person, a group or a thing and comes back in several scenes" in slang
+    # No example fixes slang as a term either (an informer called a rat).
+    assert "muhbir" not in terms
     # Step 8 speaks of a nickname once, to send it to step 7.
     assert slang.count("nickname") == 1
     assert "One person's nickname is a name, and goes in as a term (step 7)" in slang
@@ -267,6 +269,9 @@ def test_a_nickname_is_a_term_and_slang_for_a_group_is_not():
 
 
 def test_no_reader_keeps_a_line_because_the_bible_words_the_idiom_so():
+    # Each of these agents sees one part of the film: two of them must not
+    # give the same person, group or thing two names.
+    agreed = "slang that names a person, a group or a thing and comes back in other scenes"
     listener = (AGENTS / "listener.md").read_text(encoding="utf-8")
     leave = " ".join(listener.split("Leave a line you stopped on only")[1].split("\n\n")[0].split())
     assert "Turkish for an idiom, a joke or a slang word is no reason to leave it" in leave
@@ -274,17 +279,15 @@ def test_no_reader_keeps_a_line_because_the_bible_words_the_idiom_so():
     # What stays fixed is still named.
     assert "Keep the bible's names, sen/siz and terms." in better
     assert "is a suggestion" in better and "change both lines or neither" in better
-    assert "slang name for people that comes back in other scenes keeps the bible's word" in better
+    assert f"{agreed} keeps the bible's word" in better
     reviewer = (AGENTS / "reviewer.md").read_text(encoding="utf-8")
     assert "the Turkish that section gives is a suggestion" in reviewer
-    # Each reader sees one part of the film: two of them must not give the
-    # same people two names.
-    assert "slang name for people that comes back in other scenes keeps the bible's word" in reviewer
+    assert f"{agreed} keeps the bible's word" in reviewer
     condenser = (AGENTS / "condenser.md").read_text(encoding="utf-8")
-    assert "its word for people with a slang name that comes back in other scenes" in condenser
+    assert f"its word for {agreed}" in condenser
     translator = (AGENTS / "translator.md").read_text(encoding="utf-8")
     assert "Where an entry gives only the meaning" in translator
-    assert "keep its word for people or a thing that comes back in other scenes" in translator
+    assert f"keep its word for {agreed}" in translator
     assert "write better words when this scene has them" in translator
     assert "When a reply plays on the line before, write the two together" in translator
 
