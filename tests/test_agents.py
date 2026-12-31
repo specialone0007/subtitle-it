@@ -219,12 +219,79 @@ def test_a_swear_word_gets_no_fixed_turkish_word():
     writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
     rule = writer.split("8. Slang and idioms:")[1].split("\n9. ")[0]
     assert "gets no fixed Turkish word" in rule and "no `term` decision and no `glossary.json` entry" in rule
+    assert "Only a curse made up for the film's world is a term of its own" in rule
+    assert "A swear word that the film makes a joke of is no term" in rule
     template = writer.split("## Slang and idioms\n")[1].split("## Titles and names")[0]
     swear = next(ln for ln in template.split("\n") if ln.startswith('- "damn"'))
     # An arrow would make the check look for one word in every cue.
     assert "→" not in swear and "no fixed word" in swear
     pack = (ROOT / "skills" / "translate" / "references" / "pack-tr.md").read_text(encoding="utf-8")
     assert '"damn" and its like are not "lanet" each time' in pack
+
+
+def test_an_idiom_gets_its_meaning_and_no_turkish_built_from_its_picture():
+    # On one 2026 film the bible gave a jab and its reply Turkish words made
+    # from the English picture, and a slang word for a gangster as a fixed
+    # term. The translator wrote them, the reviewer kept them "because of
+    # the bible".
+    writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
+    rule = writer.split("8. Slang and idioms:")[1].split("\n9. ")[0].split("\n\n")[0]
+    assert "when you have words that Turkish people really say in such a scene" in rule
+    assert "a pun or a play on words that you can make work in Turkish" in rule
+    # Translators work at the same time, so a name that comes back is agreed here.
+    assert "comes back in several scenes" in rule and "gets one Turkish word with all its cues" in rule
+    assert "Never build a Turkish phrase from the English picture" in rule
+    assert "Nothing in this section is a `term` decision, a Glossary line or a `glossary.json` entry" in rule
+    template = writer.split("## Slang and idioms\n")[1].split("## Titles and names")[0]
+    joke = next(ln for ln in template.split("\n") if "the tide brought in" in ln)
+    assert "→" not in joke
+    world = writer.split("\n9. The film's world and register:")[1].split("\n10. ")[0]
+    assert "dubbed films" in world
+    # An arrow in that section is a rule for the whole film (`bible.text_rules`).
+    assert "Slang itself goes under Slang and idioms (step 8), never here with a `→`" in world
+    # What the speaker does with the line, and what a reply does with it.
+    assert "what the speaker does with it (teases, brags, threatens)" in rule
+    assert "say what the reply does" in rule
+
+
+def test_a_nickname_is_a_term_and_slang_is_not():
+    writer = (AGENTS / "bible-writer.md").read_text(encoding="utf-8")
+    terms = writer.split("\n7. List recurring terms")[1].split("\n8. ")[0]
+    slang = writer.split("\n8. Slang and idioms:")[1].split("\n9. ")[0].split("\n\n")[0]
+    assert "one person's nickname" in terms
+    assert "Slang that names a person, a group or a thing and comes back in several scenes" in slang
+    # No example fixes slang as a term either (an informer called a rat).
+    assert "muhbir" not in terms
+    # Step 8 speaks of a nickname once, to send it to step 7.
+    assert slang.count("nickname") == 1
+    assert "One person's nickname is a name, and goes in as a term (step 7)" in slang
+    second = (AGENTS / "second-reader.md").read_text(encoding="utf-8")
+    extra = second.split("\n6. When you notice")[1].split("\n\n")[0]
+    assert "Slang and idioms are no terms" in extra and "never add one" in extra
+
+
+def test_no_reader_keeps_a_line_because_the_bible_words_the_idiom_so():
+    # Each of these agents sees one part of the film: two of them must not
+    # give the same person, group or thing two names.
+    agreed = "slang that names a person, a group or a thing and comes back in other scenes"
+    listener = (AGENTS / "listener.md").read_text(encoding="utf-8")
+    leave = " ".join(listener.split("Leave a line you stopped on only")[1].split("\n\n")[0].split())
+    assert "Turkish for an idiom, a joke or a slang word is no reason to leave it" in leave
+    better = listener.split("## Writing a better line\n")[1].split("\n## ")[0]
+    # What stays fixed is still named.
+    assert "Keep the bible's names, sen/siz and terms." in better
+    assert "is a suggestion" in better and "change both lines or neither" in better
+    assert f"{agreed} keeps the bible's word" in better
+    reviewer = (AGENTS / "reviewer.md").read_text(encoding="utf-8")
+    assert "the Turkish that section gives is a suggestion" in reviewer
+    assert f"{agreed} keeps the bible's word" in reviewer
+    condenser = (AGENTS / "condenser.md").read_text(encoding="utf-8")
+    assert f"its word for {agreed}" in condenser
+    translator = (AGENTS / "translator.md").read_text(encoding="utf-8")
+    assert "Where an entry gives only the meaning" in translator
+    assert f"keep its word for {agreed}" in translator
+    assert "write better words when this scene has them" in translator
+    assert "When a reply plays on the line before, write the two together" in translator
 
 
 def test_the_reviewer_puts_natural_turkish_before_reading_speed():
